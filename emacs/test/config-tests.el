@@ -2013,7 +2013,7 @@
                          "(add-hook 'c++-ts-mode-hook #'mcg-cpp-mode-setup)"
                          "(add-hook 'c-ts-mode-hook #'mcg-cpp-setup-keybindings)"
                          "(add-hook 'c++-ts-mode-hook #'mcg-cpp-setup-keybindings)"
-                         "(setq-local c-ts-mode-indent-offset 4)"))
+                         "(setq-local c-ts-mode-indent-offset width)"))
         (goto-char (point-min))
         (should (search-forward snippet nil t))))
     (with-temp-buffer
@@ -2023,16 +2023,35 @@
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
 
-(ert-deftest mcg-cpp-mode-setup-pins-ts-indent-to-four ()
-  "Running the mode setup in a buffer pins the ts indent offset to 4."
+(ert-deftest mcg-cpp-mode-setup-pins-ts-indent-to-format-width ()
+  "Mode setup keeps classic and ts indent in sync with clang-format width."
   (require 'init-cpp)
-  (when (fboundp 'c++-ts-mode)
+  (let ((mcg-cpp-indent-from-clang-format nil)
+        (mcg-cpp-indent-width 2))
     (with-temp-buffer
-      (c++-ts-mode)
+      (c++-mode)
       (cl-letf (((symbol-function 'mcg-cpp-schedule-lsp) (lambda () nil)))
         (mcg-cpp-mode-setup))
-      (should (eq c-basic-offset 4))
-      (should (eq c-ts-mode-indent-offset 4)))))
+      (should (eq c-basic-offset 2))
+      (when (boundp 'c-ts-mode-indent-offset)
+        (should (eq c-ts-mode-indent-offset 2))))))
+
+(ert-deftest mcg-cpp-indent-width-follows-clang-format ()
+  "The effective clang-format IndentWidth wins over the fallback width."
+  (require 'init-cpp)
+  (when (and (executable-find "clang-format")
+             mcg-cpp-indent-from-clang-format)
+    (let* ((dir (make-temp-file "mcg-cpp-indent" t))
+           (config (expand-file-name ".clang-format" dir))
+           (file (expand-file-name "probe.cpp" dir)))
+      (unwind-protect
+          (progn
+            (with-temp-file config
+              (insert "---\nLanguage: Cpp\nIndentWidth: 3\n...\n"))
+            (with-temp-buffer
+              (setq buffer-file-name file)
+              (should (eq (mcg-cpp--indent-width) 3))))
+        (delete-directory dir t)))))
 
 (ert-deftest mcg-cpp-single-file-run-builds-and-executes-with-cxx23 ()
   (require 'init-cpp)

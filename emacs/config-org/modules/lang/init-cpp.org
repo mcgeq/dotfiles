@@ -65,6 +65,21 @@
   :type '(repeat string)
   :group 'mcg)
 
+(defcustom mcg-cpp-indent-from-clang-format t
+  "Derive C/C++ indentation from clang-format's effective IndentWidth.
+When non-nil, `mcg-cpp-mode-setup' asks clang-format for the width in
+effect for the current file's directory, so hand-typed indentation matches
+what `C-c C-f' produces.  Set to nil to always use `mcg-cpp-indent-width'."
+  :type 'boolean
+  :group 'mcg)
+
+(defcustom mcg-cpp-indent-width 2
+  "Fallback C/C++ indentation width.
+Used when `mcg-cpp-indent-from-clang-format' is nil, clang-format is not
+installed, or it does not report an IndentWidth."
+  :type 'integer
+  :group 'mcg)
+
 (defcustom mcg-cpp-single-file-link-siblings t
   "Non-nil means link same-directory sibling sources in single-file builds.
 When building a lone C/C++ file, other sources in the same directory with a
@@ -124,14 +139,34 @@ compile just the current file."
     (derived-mode-p 'c-mode 'c-ts-mode 'c++-mode 'c++-ts-mode
                     'objc-mode 'objc-ts-mode)))
 
+(defun mcg-cpp--indent-width-from-clang-format ()
+  "Return the effective clang-format IndentWidth for the current file, or nil."
+  (when (and buffer-file-name
+             mcg-cpp-indent-from-clang-format
+             (executable-find "clang-format"))
+    (let ((default-directory (file-name-directory buffer-file-name)))
+      (with-temp-buffer
+        (when (eq 0 (ignore-errors
+                      (call-process "clang-format" nil t nil "-dump-config")))
+          (goto-char (point-min))
+          (when (re-search-forward "^IndentWidth:[[:space:]]*\\([0-9]+\\)" nil t)
+            (let ((width (string-to-number (match-string 1))))
+              (when (> width 0) width))))))))
+
+(defun mcg-cpp--indent-width ()
+  "Return the C/C++ indentation width to use in the current buffer."
+  (or (mcg-cpp--indent-width-from-clang-format)
+      mcg-cpp-indent-width))
+
 (defun mcg-cpp-mode-setup ()
   "Setup function for C/C++ major modes."
-  (setq-local indent-tabs-mode nil)
-  (setq-local c-basic-offset 4)
-  ;; tree-sitter C/C++ modes use c-ts-mode-indent-offset instead of
-  ;; c-basic-offset (default 2), so pin it to keep the two paths in sync.
-  (when (boundp 'c-ts-mode-indent-offset)
-    (setq-local c-ts-mode-indent-offset 4))
+  (let ((width (mcg-cpp--indent-width)))
+    (setq-local indent-tabs-mode nil)
+    (setq-local c-basic-offset width)
+    ;; tree-sitter C/C++ modes use c-ts-mode-indent-offset instead of
+    ;; c-basic-offset; keep both paths in sync with clang-format.
+    (when (boundp 'c-ts-mode-indent-offset)
+      (setq-local c-ts-mode-indent-offset width)))
   (add-hook 'kill-buffer-hook #'mcg-cpp--cancel-lsp-attach-timer nil t)
   (mcg-cpp-schedule-lsp))
 

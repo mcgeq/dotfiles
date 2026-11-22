@@ -508,16 +508,18 @@ OV is the overlay object."
 (defun mcg-editor-setup-language-indent ()
   "Setup language-specific indentation."
   ;; Languages with 4-space indentation
-  (dolist (hook '(c-mode-hook c-ts-mode-hook c++-mode-hook c++-ts-mode-hook
-                  java-mode-hook
+  (dolist (hook '(java-mode-hook
                   haskell-mode-hook asm-mode-hook sh-mode-hook
                   ruby-mode-hook rust-mode-hook python-mode-hook
                   python-ts-mode-hook))
     (add-hook hook (lambda ()
                      (setq indent-tabs-mode nil)
                      (mcg-editor--adjust-languages-indent 4))))
+  ;; C/C++ default to 2 spaces; the cpp module refines this per project from
+  ;; clang-format's IndentWidth when it loads.
   ;; Languages with 2-space indentation
-  (dolist (hook '(web-mode-hook js-mode-hook js-ts-mode-hook
+  (dolist (hook '(c-mode-hook c-ts-mode-hook c++-mode-hook c++-ts-mode-hook
+                  web-mode-hook js-mode-hook js-ts-mode-hook
                   typescript-ts-mode-hook tsx-ts-mode-hook
                   json-mode-hook css-mode-hook scss-mode-hook))
     (add-hook hook (lambda ()

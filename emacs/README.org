@@ -693,7 +693,11 @@ by default), so a program split across e.g. =main.cpp= and =Log.cpp= runs with
 =C-c C-r=; set that option to nil to compile only the current file. Tree-sitter
 modes (=c-ts-mode=/=c++-ts-mode=) are used when their grammars are available,
 otherwise =c-mode=/=c++-mode=; bindings and formatting (=clang-format=) work in
-all four.
+all four. Indentation defaults to 2 spaces and follows the effective
+=IndentWidth= reported by =clang-format -dump-config= for the file's directory,
+so typed indentation matches the formatter. Set
+=mcg-cpp-indent-from-clang-format= to nil to always use =mcg-cpp-indent-width=
+(2 by default).
 
 ** LSP Navigation
 

@@ -585,7 +585,10 @@ C++ 用 =clang++/g++= 加 =-std=c++23=，并带 =-Wall -Wextra -g=。
 默认开启），因此分散在 =main.cpp= 与 =Log.cpp= 等文件中的程序用 =C-c C-r=
 即可运行；把该选项设为 nil 则只编译当前文件。有对应 grammar 时使用
 tree-sitter 的 =c-ts-mode=/=c++-ts-mode=，否则用 =c-mode=/=c++-mode=；
-四种模式下的按键和 =clang-format= 格式化均可用。
+四种模式下的按键和 =clang-format= 格式化均可用。缩进默认 2 空格，并会读取
+=clang-format -dump-config= 报告的实际 =IndentWidth=，使手敲缩进与格式化结果
+保持一致；把 =mcg-cpp-indent-from-clang-format= 设为 nil 则始终使用
+=mcg-cpp-indent-width=（默认 2）。
 
 ** LSP 导航
 
