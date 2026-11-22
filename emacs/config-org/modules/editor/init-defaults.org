@@ -562,9 +562,12 @@ OV is the overlay object."
   (mcg-log "Configured auto-fill"))
 #+end_src
 
-** Smart Kill Configuration
+** Kill Configuration
 
-为编程和 Markdown 模式提供结构优先的 `C-k`，并在 Org 模式保留默认 `C-k`。
+`C-k` 保持 vanilla Emacs 行为（从光标删除到行尾）。结构化删除（删一个 sexp）
+仍可通过 `C-M-k` 手动触发；`M-k` 绑定到 `kill-whole-line`，一次删除整行（含换行），
+在终端里也能可靠按下。`mcg-smart-kill-mode` 保留但默认不启用，需要结构优先 `C-k`
+的用户可在 private 配置中自行开启。
 
 #+begin_src emacs-lisp
 ;;; ============================================================
@@ -607,17 +610,22 @@ In Org mode, keep default `C-k` behavior and use `C-M-k` for sexp kill."
   :keymap mcg-smart-kill-mode-map)
 
 (defun mcg-editor--setup-smart-kill-keybindings ()
-  "Setup smart kill keybindings for different major modes."
-  ;; Programming and Markdown modes: use smart structural kill via minor mode.
-  (add-hook 'prog-mode-hook #'mcg-smart-kill-mode)
-  (add-hook 'markdown-mode-hook #'mcg-smart-kill-mode)
+  "Setup kill keybindings.
+`C-k' keeps the vanilla kill-to-end-of-line behavior everywhere.  `M-k'
+kills the whole line regardless of point position.  `C-M-k' provides
+structural sexp kill in programming and Org buffers.  The structural-first
+`mcg-smart-kill-mode' is defined but not enabled automatically; users who
+prefer it can turn it on from their private config."
+  ;; M-k: kill the whole line (terminal-friendly alternative to C-S-backspace).
+  (global-set-key (kbd "M-k") #'kill-whole-line)
 
-  ;; Org: keep default C-k behavior, ensure C-M-k is structural kill.
-  (add-hook 'org-mode-hook
-            (lambda ()
-              (local-set-key (kbd "C-M-k") #'kill-sexp)))
+  ;; C-M-k: structural sexp kill in programming and Org buffers.
+  (dolist (hook '(prog-mode-hook org-mode-hook))
+    (add-hook hook
+              (lambda ()
+                (local-set-key (kbd "C-M-k") #'kill-sexp))))
 
-  (mcg-log "Configured smart kill keybindings"))
+  (mcg-log "Configured kill keybindings"))
 #+end_src
 
 ** Commands

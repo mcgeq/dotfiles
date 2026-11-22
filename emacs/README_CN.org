@@ -581,8 +581,11 @@ C/C++ 的 =cpp= 模块提供 =C-c C-c b/r/t/c=（构建/运行/测试/清理）�
 =C-c C-r=（编译并运行当前文件）。它会先探测 CMake presets、=CMakeLists.txt=
 和 =Makefile=，找不到时回退到单文件编译：C 用 =clang=/=gcc= 加 =-std=c17=，
 C++ 用 =clang++/g++= 加 =-std=c++23=，并带 =-Wall -Wextra -g=。
-有对应 grammar 时使用 tree-sitter 的 =c-ts-mode=/=c++-ts-mode=，否则用
-=c-mode=/=c++-mode=；四种模式下的按键和 =clang-format= 格式化均可用。
+单文件模式下会自动把同目录的兄弟源文件一起链接（=mcg-cpp-single-file-link-siblings=，
+默认开启），因此分散在 =main.cpp= 与 =Log.cpp= 等文件中的程序用 =C-c C-r=
+即可运行；把该选项设为 nil 则只编译当前文件。有对应 grammar 时使用
+tree-sitter 的 =c-ts-mode=/=c++-ts-mode=，否则用 =c-mode=/=c++-mode=；
+四种模式下的按键和 =clang-format= 格式化均可用。
 
 ** LSP 导航
 

@@ -12,6 +12,13 @@ Chinese version: [[file:KEYBINDINGS.zh-CN.org][KEYBINDINGS.zh-CN.org]]
 
 * Global Bindings
 
+** Basic editing
+| Key | Command | Notes |
+|-----+---------+-------|
+| C-k | kill-line | Delete from point to end of line (vanilla behavior) |
+| M-k | kill-whole-line | Delete the whole line including newline; terminal-friendly |
+| C-M-k | kill-sexp | Delete one sexp (programming and Org buffers) |
+
 ** Consult / Minibuffer
 | Key | Command | Notes |
 |-----+---------+-------|

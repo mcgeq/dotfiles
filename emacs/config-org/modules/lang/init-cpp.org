@@ -65,6 +65,16 @@
   :type '(repeat string)
   :group 'mcg)
 
+(defcustom mcg-cpp-single-file-link-siblings t
+  "Non-nil means link same-directory sibling sources in single-file builds.
+When building a lone C/C++ file, other sources in the same directory with a
+matching extension are compiled and linked too, so a program split across
+files (for example main.cpp plus Log.cpp) can be run with `C-c C-r' without a
+build system.  C++ matches .cpp/.cc/.cxx/.C; C matches .c only.  Set to nil to
+compile just the current file."
+  :type 'boolean
+  :group 'mcg)
+
 (defcustom mcg-cpp-cmake-preset "default-debug"
   "CMake preset used when a project has CMakePresets.json."
   :type 'string
@@ -346,6 +356,29 @@
          (user-error "Makefile has no clean target")))
       (_ nil)))))
 
+(defun mcg-cpp--source-extension-regexp (c-source-p)
+  "Return regexp matching source extensions for C or C++ builds."
+  (if c-source-p "\\.c\\'" "\\.\\(?:cpp\\|cc\\|cxx\\)\\'"))
+
+(defun mcg-cpp--sibling-sources (file c-source-p)
+  "Return same-directory source files to link with FILE.
+Match extensions by language, exclude FILE itself, and ignore files that
+are not regular.  Return an empty list when `mcg-cpp-single-file-link-siblings'
+is nil or the directory cannot be read."
+  (when mcg-cpp-single-file-link-siblings
+    (let* ((path (expand-file-name file))
+           (dir (file-name-directory path))
+           (regexp (mcg-cpp--source-extension-regexp c-source-p))
+           (siblings nil))
+      (when (file-directory-p dir)
+        (dolist (name (directory-files dir nil nil t))
+          (let ((candidate (expand-file-name name dir)))
+            (when (and (string-match-p regexp (downcase name))
+                       (file-regular-p candidate)
+                       (not (equal candidate path)))
+              (push candidate siblings)))))
+      (sort siblings #'string<))))
+
 (defun mcg-cpp--single-file-command (file action)
   "Return the shell command for building ACTION of single FILE."
   (let* ((c-source-p (mcg-cpp--c-source-file-p file))
@@ -361,11 +394,13 @@
            (output (expand-file-name
                     (concat stem (if (eq system-type 'windows-nt) ".exe" ""))
                     dir))
+           (sources (cons path (mcg-cpp--sibling-sources path c-source-p)))
+           (source-args (mapconcat #'shell-quote-argument sources " "))
            (build (format "%s %s %s %s -o %s"
                           (shell-quote-argument compiler)
                           standard
                           (mapconcat #'shell-quote-argument mcg-cpp-warning-flags " ")
-                          (shell-quote-argument path)
+                          source-args
                           (shell-quote-argument output))))
       (pcase action
         ('build build)
@@ -486,6 +521,8 @@ C/C++ workflows:
   CMakeLists.txt    -> cmake -S . -B build/<preset> && cmake --build ...
   Makefile          -> make / make run / make test / make clean
   Single file       -> clang/clang++ or gcc/g++ with -std=c17 / -std=c++23
+                       Same-directory sibling sources are linked in by default
+                       (mcg-cpp-single-file-link-siblings); set to nil for one file.
 
 KEYS:
   C-c C-c b    Build current file or project

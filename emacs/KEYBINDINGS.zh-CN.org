@@ -11,6 +11,13 @@
 
 * 全局快捷键
 
+** 基础编辑
+| 快捷键 | 命令 | 说明 |
+|--------+------+------|
+| C-k | kill-line | 从光标删除到行尾（vanilla 行为） |
+| M-k | kill-whole-line | 一次删除整行（含换行），终端可用 |
+| C-M-k | kill-sexp | 删除一个 sexp（编程与 Org buffer） |
+
 ** Consult / Minibuffer
 | 快捷键 | 命令 | 说明 |
 |--------+------+------|

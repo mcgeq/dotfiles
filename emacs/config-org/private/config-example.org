@@ -125,6 +125,23 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;; (setq mcg-cpp-compiler-cxx '("g++"))
 ;; (setq mcg-cpp-warning-flags '("-Wall" "-Wextra" "-Wpedantic" "-g"))
 ;; (setq mcg-cpp-cmake-preset "default-debug")
+;; Link same-directory sibling sources in single-file builds (default: t).
+;; Disable to compile only the current file.
+;; (setq mcg-cpp-single-file-link-siblings nil)
+
+;; C/C++: format-on-save vs auto-save.
+;; With `mcg-format-on-save' enabled, auto-save (1s idle) also runs clang-format
+;; on every save, which reformats half-written statements.  To keep auto-save
+;; but exclude C/C++ from save-time formatting, drop the four C/C++ modes.
+;; Format explicitly with C-c r f when a snippet is complete.
+;; (with-eval-after-load 'init-format
+;;   (setq mcg-format-on-save-modes
+;;         (cl-remove-if
+;;          (lambda (mode)
+;;            (memq mode '(c-mode c-ts-mode c++-mode c++-ts-mode)))
+;;          mcg-format-on-save-modes)))
+;; To slow auto-save down globally instead (seconds):
+;; (setq mcg-auto-save-idle 10)
 
 ;; Enable Zig LSP when zls is available
 ;; Default: mcg-zig-enable-lsp = t

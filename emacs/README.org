@@ -687,9 +687,13 @@ For C/C++, the =cpp= module adds =C-c C-c b/r/t/c= (build/run/test/clean) and
 =C-c C-r= (compile and run the current file). It detects CMake presets,
 =CMakeLists.txt=, and =Makefile= before falling back to a single-file compile:
 C uses =clang=/=gcc= with =-std=c17=, C++ uses =clang++/g++= with =-std=c++23=,
-plus =-Wall -Wextra -g=. Tree-sitter modes (=c-ts-mode=/=c++-ts-mode=) are used
-when their grammars are available, otherwise =c-mode=/=c++-mode=; bindings and
-formatting (=clang-format=) work in all four.
+plus =-Wall -Wextra -g=. In single-file mode, sibling sources in the same
+directory are linked in automatically (=mcg-cpp-single-file-link-siblings=, on
+by default), so a program split across e.g. =main.cpp= and =Log.cpp= runs with
+=C-c C-r=; set that option to nil to compile only the current file. Tree-sitter
+modes (=c-ts-mode=/=c++-ts-mode=) are used when their grammars are available,
+otherwise =c-mode=/=c++-mode=; bindings and formatting (=clang-format=) work in
+all four.
 
 ** LSP Navigation
 

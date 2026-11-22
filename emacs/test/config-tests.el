@@ -2058,6 +2058,33 @@
           (should (equal (cdr result) (file-name-as-directory dir))))
       (delete-directory dir t))))
 
+(ert-deftest mcg-cpp-single-file-links-sibling-sources ()
+  (require 'init-cpp)
+  (let* ((dir (make-temp-file "mcg-cpp-siblings" t))
+         (file (expand-file-name "hello.cpp" dir))
+         (sibling (expand-file-name "Log.cpp" dir))
+         (header (expand-file-name "helper.hpp" dir))
+         (result nil))
+    (unwind-protect
+        (progn
+          (with-temp-file file (insert "int main() { return 0; }\n"))
+          (with-temp-file sibling (insert "void Log() {}\n"))
+          (with-temp-file header (insert "#pragma once\n"))
+          (cl-letf (((symbol-function 'executable-find)
+                     (lambda (name)
+                       (and (equal name "clang++") "clang++")))
+                    ((symbol-function 'mcg-compile--run)
+                     (lambda (command root)
+                       (setq result (cons command root)))))
+            (with-temp-buffer
+              (setq buffer-file-name file)
+              (mcg/cpp-run)))
+          (should result)
+          (should (string-match-p "hello\\.cpp" (car result)))
+          (should (string-match-p "Log\\.cpp" (car result)))
+          (should-not (string-match-p "helper\\.hpp" (car result))))
+      (delete-directory dir t))))
+
 (ert-deftest mcg-zig-deferred-trigger-uses-safe-mode-dispatch ()
   (let ((modules-source
          (expand-file-name "config-org/core/core-modules.org" mcg-emacs-dir))
@@ -3033,6 +3060,29 @@
   (require 'init-defaults)
   (should (eq switch-to-buffer-in-dedicated-window 'pop))
   (should switch-to-buffer-obey-display-actions))
+
+(ert-deftest mcg-editor-kill-keys-are-vanilla-plus-whole-line ()
+  "C-k deletes to end of line; M-k deletes the whole line."
+  (let ((source (expand-file-name "config-org/modules/editor/init-defaults.org"
+                                  mcg-emacs-dir)))
+    (with-temp-buffer
+      (insert-file-contents source)
+      (dolist (snippet '("(global-set-key (kbd \"M-k\") #'kill-whole-line)"
+                         "(kbd \"C-M-k\") #'kill-sexp"))
+        (goto-char (point-min))
+        (should (search-forward snippet nil t)))
+      ;; smart-kill must not be auto-enabled on prog/markdown hooks.
+      (goto-char (point-min))
+      (should-not (search-forward "(add-hook 'prog-mode-hook #'mcg-smart-kill-mode)" nil t))
+      (goto-char (point-min))
+      (should-not (search-forward "(add-hook 'markdown-mode-hook #'mcg-smart-kill-mode)" nil t))))
+  (require 'init-defaults)
+  (mcg-editor--setup-smart-kill-keybindings)
+  (should (eq (key-binding (kbd "M-k")) #'kill-whole-line))
+  (with-temp-buffer
+    (prog-mode)
+    (should-not (bound-and-true-p mcg-smart-kill-mode))
+    (should (memq (key-binding (kbd "C-k")) '(kill-line kill-visual-line)))))
 
 (ert-deftest mcg-hl-todo-module-is-registered-as-editor ()
   (let ((source (expand-file-name "config-org/init.org" mcg-emacs-dir)))
