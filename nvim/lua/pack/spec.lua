@@ -22,18 +22,8 @@ function M.get_base_specs()
     { src = "https://github.com/lewis6991/gitsigns.nvim", name = "gitsigns.nvim", start = true },
     { src = "https://github.com/folke/trouble.nvim", name = "trouble.nvim", start = true },
     { src = "https://github.com/folke/todo-comments.nvim", name = "todo-comments.nvim", start = true },
-    {
-      src = "https://github.com/saghen/blink.lib",
-      name = "blink.lib",
-      start = true,
-      version = vim.version.range("2.*"),
-    },
-    {
-      src = "https://github.com/saghen/blink.cmp",
-      name = "blink.cmp",
-      start = true,
-      version = vim.version.range("2.*"),
-    },
+    { src = "https://github.com/saghen/blink.lib", name = "blink.lib", start = true },
+    { src = "https://github.com/saghen/blink.cmp", name = "blink.cmp", start = true },
     { src = "https://github.com/rafamadriz/friendly-snippets", name = "friendly-snippets", start = true },
     { src = "https://github.com/nvim-treesitter/nvim-treesitter", name = "nvim-treesitter", start = true },
     {
