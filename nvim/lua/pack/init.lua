@@ -182,6 +182,19 @@ local function schedule_startup_pack_health(load_errors, specs)
   })
 end
 
+local function setup_native_build_hooks()
+  -- vim.pack has no build spec field; rebuild native libraries on install/update.
+  vim.api.nvim_create_autocmd("PackChanged", {
+    callback = function(ev)
+      if ev.data.spec.name ~= "blink.cmp" then return end
+      if ev.data.kind ~= "install" and ev.data.kind ~= "update" then return end
+      if not ev.data.active then vim.cmd.packadd("blink.cmp") end
+      local ok, cmp = pcall(require, "blink.cmp")
+      if ok and type(cmp.build) == "function" then cmp.build():pwait() end
+    end,
+  })
+end
+
 function M.setup()
   require("pack.commands").setup()
   require("pack.ui").setup()
@@ -191,6 +204,8 @@ function M.setup()
     vim.notify("`git` is not available on PATH, skipping vim.pack bootstrap.", vim.log.levels.WARN)
     return
   end
+
+  setup_native_build_hooks()
 
   local specs = collect_specs()
 
