@@ -1,0 +1,112 @@
+#+TITLE: Pyim Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-pyim.el :lexical t
+
+* Pyim Module
+
+在终端 (TUI) Emacs 中提供 pyim 中文输入法，解决 Windows 终端无法唤起系统 IME 的问题。
+
+相关扩展位于 =emacs/site-lisp/extensions/input/=：
+- =pyim=          输入法框架（全拼/双拼/五笔等）
+- =pyim-basedict= 默认词库（约 10 万词条）
+- =xr=            pyim 依赖的正则库（此 Emacs 构建未内置，取自 GNU ELPA）
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-pyim.el --- pyim input method configuration -*- lexical-binding: t; -*-
+
+;;; Commentary:
+;; Configure pyim from:
+;; emacs/site-lisp/extensions/input/pyim
+;; emacs/site-lisp/extensions/input/pyim-basedict
+;; emacs/site-lisp/extensions/input/xr
+;;
+;; C-\ toggles the input method (Emacs default binding).  In terminal Emacs
+;; candidates are shown in the minibuffer because posframe/popup need a GUI.
+
+;;; Code:
+
+(require 'core-lib)
+#+end_src
+
+** Variables
+
+#+begin_src emacs-lisp
+(defgroup mcg-pyim nil
+  "MCG pyim input method settings."
+  :group 'mcg)
+
+(defcustom mcg-pyim-enable t
+  "Whether to enable the pyim input method."
+  :type 'boolean
+  :group 'mcg-pyim)
+
+(defcustom mcg-pyim-default-scheme 'quanpin
+  "Default pyim input scheme (quanpin, shuangpin, wubi, etc.)."
+  :type 'symbol
+  :group 'mcg-pyim)
+
+(defcustom mcg-pyim-set-default t
+  "Whether to make pyim the default input method for C-\\."
+  :type 'boolean
+  :group 'mcg-pyim)
+#+end_src
+
+** Setup
+
+#+begin_src emacs-lisp
+(defun mcg--setup-pyim ()
+  "Setup pyim with its default dictionary and terminal-friendly display."
+  (when (and mcg-pyim-enable
+             (mcg-require-extension "pyim" t))
+    ;; Default dictionary (2.7M .pyim shipped with the repo).
+    (when (mcg-require-extension "pyim-basedict" t)
+      (pyim-basedict-enable))
+
+    ;; Input scheme.
+    (setq pyim-default-scheme mcg-pyim-default-scheme)
+
+    ;; Keep pyim's word caches inside this config's cache dir instead of
+    ;; the default ~/.emacs.d/pyim, matching the rest of the setup.
+    (when (boundp 'pyim-dcache-directory)
+      (setq pyim-dcache-directory
+            (expand-file-name "pyim/dcache/" mcg-cache-dir))
+      (unless (file-directory-p pyim-dcache-directory)
+        (make-directory pyim-dcache-directory t)))
+
+    ;; Terminal (TUI) Emacs has no posframe/popup; use the minibuffer so
+    ;; candidates are visible when typing Chinese in a terminal.
+    (when (not (display-graphic-p))
+      (setq pyim-page-tooltip 'minibuffer))
+
+    ;; Make pyim the default so C-\ switches straight into it.
+    (when mcg-pyim-set-default
+      (setq default-input-method "pyim"))
+
+    (mcg-log "pyim configured")))
+#+end_src
+
+** Toggle Command
+
+#+begin_src emacs-lisp
+(defun mcg/toggle-pyim ()
+  "Toggle pyim input method on and off."
+  (interactive)
+  (if (and (boundp 'current-input-method) current-input-method)
+      (deactivate-input-method)
+    (activate-input-method "pyim")))
+#+end_src
+
+** Initialize
+
+#+begin_src emacs-lisp
+(mcg--setup-pyim)
+#+end_src
+
+** Provide
+
+#+begin_src emacs-lisp
+(provide 'init-pyim)
+;;; init-pyim.el ends here
+#+end_src

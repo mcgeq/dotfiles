@@ -17,6 +17,7 @@
 | C-k | kill-line | 从光标删除到行尾（vanilla 行为） |
 | M-k | kill-whole-line | 一次删除整行（含换行），终端可用 |
 | C-M-k | kill-sexp | 删除一个 sexp（编程与 Org buffer） |
+| C-\ | toggle-input-method | 切换 pyim 中文输入（默认全拼；内置绑定） |
 
 ** Consult / Minibuffer
 | 快捷键 | 命令 | 说明 |
@@ -255,6 +256,9 @@
 | C-c C-t | mcg/zig-test | 测试当前 Zig 文件 |
 | C-c C-d d | mcg/zig-doc | 打开 Zig 文档 |
 | C-c C-d s | mcg/zig-std-doc | 打开 Zig 标准库文档 |
+
+Zig LSP 默认通过 lsp-bridge 使用 zig-analyzer，可在 private 配置中通过
+=mcg-zig-lsp-server= 切回 =zls=。标准 LSP 按键（M-.、M-?、C-c r r）同样适用。
 
 ** Web
 | 快捷键 | 命令 | 说明 |

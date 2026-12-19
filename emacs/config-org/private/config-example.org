@@ -134,16 +134,17 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;; (setq mcg-cpp-indent-from-clang-format nil)
 ;; (setq mcg-cpp-indent-width 2)
 
-;; C/C++: format-on-save vs auto-save.
-;; With `mcg-format-on-save' enabled, auto-save (1s idle) also runs clang-format
-;; on every save, which reformats half-written statements.  To keep auto-save
-;; but exclude C/C++ from save-time formatting, drop the four C/C++ modes.
+;; C/C++ and Zig: format-on-save vs auto-save.
+;; With `mcg-format-on-save' enabled, auto-save (1s idle) also formats on every
+;; save, which reformats half-written statements.  To keep auto-save but exclude
+;; C/C++ and Zig from save-time formatting, drop their modes from the list.
 ;; Format explicitly with C-c r f when a snippet is complete.
 ;; (with-eval-after-load 'init-format
 ;;   (setq mcg-format-on-save-modes
 ;;         (cl-remove-if
 ;;          (lambda (mode)
-;;            (memq mode '(c-mode c-ts-mode c++-mode c++-ts-mode)))
+;;            (memq mode '(c-mode c-ts-mode c++-mode c++-ts-mode
+;;                         zig-mode zig-ts-mode)))
 ;;          mcg-format-on-save-modes)))
 ;; To slow auto-save down globally instead (seconds):
 ;; (setq mcg-auto-save-idle 10)
@@ -153,6 +154,21 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;; Default: mcg-zig-warn-missing-zls = nil
 ;; (setq mcg-zig-enable-lsp nil)
 ;; (setq mcg-zig-warn-missing-zls t)
+;;
+;; Zig LSP server: zig-analyzer (default) or zls.  Both run through lsp-bridge.
+;; Default: mcg-zig-lsp-server = 'zig-analyzer
+;; (setq mcg-zig-lsp-server 'zls)
+;; zig-analyzer supports only Zig 0.17.0/0.17.1 for build.zig projects.  If the
+;; zig on PATH is a different version, point this at a dedicated 0.17 install
+;; instead of replacing the global zig:
+;; (setq mcg-zig-analyzer-zig-path "D:/tools/zig-0.17.1/zig.exe")
+;; Optional absolute path to the server binary (auto-detected by default):
+;; (setq mcg-zig-analyzer-executable "D:/path/to/zig-analyzer.exe")
+;; Zig auto-format on save is OFF by default.  With auto-save (1s idle) it can
+;; run zig fmt on a half-written struct/statement and corrupt the buffer.
+;; Format explicitly with C-c r f (or C-c C-f) instead.
+;; Default: mcg-zig-format-on-save = nil
+;; (setq mcg-zig-format-on-save t)   ; only if you disable auto-save first
 
 #+end_src
 

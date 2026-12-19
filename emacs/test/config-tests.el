@@ -2175,6 +2175,47 @@
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
 
+(ert-deftest mcg-zig-analyzer-server-selection-is-configurable ()
+  (let ((core-source (expand-file-name "config-org/core/core-dev-tools.org" mcg-emacs-dir))
+        (zig-source (expand-file-name "config-org/modules/lang/init-zig.org" mcg-emacs-dir)))
+    (with-temp-buffer
+      (insert-file-contents core-source)
+      (dolist (snippet '("(defcustom mcg-zig-lsp-server 'zig-analyzer"
+                         "(defcustom mcg-zig-analyzer-executable nil"
+                         "(defcustom mcg-zig-analyzer-zig-path nil"
+                         "(defun mcg-zig-analyzer--ensure-langserver-config"
+                         ":languageId \"zig\""))
+        (goto-char (point-min))
+        (should (search-forward snippet nil t))))
+    (with-temp-buffer
+      (insert-file-contents zig-source)
+      (dolist (snippet '("(defun mcg-zig--server-available-p"
+                         "(mcg-zig--analyzer-executable)"
+                         "(mcg-zig--ensure-langserver)"))
+        (goto-char (point-min))
+        (should (search-forward snippet nil t))))))
+
+(ert-deftest mcg-zig-analyzer-langserver-config-points-to-server ()
+  "Generated zls.json uses zig-analyzer command and optional zig.path."
+  (require 'core-dev-tools)
+  (let ((mcg-zig-analyzer-executable "/tmp/zig-analyzer")
+        (mcg-zig-analyzer-zig-path "/tmp/zig-0.17.1")
+        (mcg-zig-lsp-server 'zig-analyzer)
+        ;; Pretend the executable exists by stubbing file-executable-p is not
+        ;; possible here; build the plist through internal helpers instead.
+        config)
+    (cl-letf (((symbol-function 'file-executable-p)
+               (lambda (f) (string-prefix-p "/tmp/" f))))
+      (setq config (mcg-zig-analyzer--langserver-config))
+      (should config)
+      (should (equal (plist-get config :name) "zls"))
+      (should (equal (plist-get config :languageId) "zig"))
+      (should (equal (aref (plist-get config :command) 0) "/tmp/zig-analyzer"))
+      (should (equal (plist-get (plist-get (plist-get config :initializationOptions)
+                                           :zig)
+                                :path)
+                     "/tmp/zig-0.17.1")))))
+
 (ert-deftest mcg-web-biome-is-opt-in-not-default-formatting ()
   (let ((format-source
          (expand-file-name "config-org/modules/editor/init-format.org" mcg-emacs-dir))

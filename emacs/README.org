@@ -60,6 +60,7 @@ and generated configuration can be rebuilt from this repo.
    - [[https://www.gnu.org/software/emacs/manual/html_node/emacs/Several-Buffers.html][ibuffer]]: Built-in buffer overview and project filtering
    - [[https://github.com/manateelazycat/awesome-tray][Awesome-tray]]: Lightweight status display
    - [[https://github.com/minad/consult][Consult]]: Fast navigation and project search
+   - [[https://github.com/tumashu/pyim][Pyim]]: Chinese input in terminal Emacs (C-\ to toggle, quanpin by default)
    - Markdown is deferred and Vale is optional for prose diagnostics
 
 * 📦 Installation
@@ -174,7 +175,7 @@ emacs/
 | ui         |       6 | Theme, tray, font, icons, pulse feedback; dashboard is optional |
 | editor     |       8 | Editing defaults, TODO highlights, buffer overview |
 | completion |       8 | Vertico, Consult, snippets, actions |
-| tools      |      12 | Git, search, LSP bridge, project    |
+| tools      |      13 | Git, search, LSP bridge, project, pyim input |
 | enhance    |       2 | Help and recent file enhancements   |
 | org        |      13 | Org, agenda, capture, export, Hugo  |
 | writing    |       2 | Markdown editing and optional Vale prose diagnostics |
@@ -258,7 +259,7 @@ site-lisp/extensions/
 ├── completion/     # Completion system (vertico, consult, marginalia, orderless, embark)
 ├── editor/         # Editor features (vundo, hl-todo)
 ├── git/            # Git integration (magit, with-editor, jujutsu)
-├── input/          # Child-frame popups (posframe)
+├── input/          # Child-frame popups (posframe) and Chinese input (pyim, pyim-basedict, xr)
 ├── lsp/            # LSP and language support (lsp-bridge, web-mode, zig-mode, treesit-auto)
 ├── org/            # Org-mode extensions (org-modern, ox-hugo, org-download)
 ├── search/         # Search tools (blink-search, color-rg, consult-todo)
@@ -837,6 +838,12 @@ live in the =cpp= module. Compile and doctor use the same rules even before
 language modules load. Required package/setup failures are recorded by the
 module loader; explicitly optional integrations retain their fallbacks.
 Failed file-triggered loads remain retryable on the next visit.
+
+Zig LSP runs through lsp-bridge and defaults to the standalone =zig-analyzer=
+server, with =zls= still selectable. =mcg-zig-lsp-server= chooses the server;
+=mcg-zig-analyzer-executable= locates the binary, and
+=mcg-zig-analyzer-zig-path= can point at a dedicated Zig 0.17 install for
+build.zig projects (zig-analyzer only supports Zig 0.17.0/0.17.1 there).
 
 #+begin_src emacs-lisp
 (setq mcg-ui-theme 'ef-dream)

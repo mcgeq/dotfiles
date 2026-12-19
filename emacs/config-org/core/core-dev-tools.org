@@ -281,6 +281,87 @@ Return non-nil when `lsp-bridge-mode' is available afterwards."
   (fboundp 'lsp-bridge-mode))
 #+end_src
 
+** Zig LSP Server Selection
+
+Shared options used by both the Zig language module and lsp-bridge.  Kept here
+so private/config.el can choose the server before either module loads.
+
+#+begin_src emacs-lisp
+(defcustom mcg-zig-lsp-server 'zig-analyzer
+  "Zig LSP server used through lsp-bridge.
+`zig-analyzer' uses the standalone zig-analyzer server; `zls' keeps the
+original Zig Language Server.  Can be overridden in private/config.el."
+  :type '(choice (const zig-analyzer) (const zls))
+  :group 'mcg)
+
+(defcustom mcg-zig-analyzer-executable nil
+  "Path to the zig-analyzer server executable.
+When nil, the server is looked up in the vendored extension directory, then
+in `executable-find'."
+  :type '(choice (const nil) string)
+  :group 'mcg)
+
+(defcustom mcg-zig-analyzer-zig-path nil
+  "Path to a Zig 0.17.x executable for zig-analyzer, or nil to use PATH.
+zig-analyzer only supports Zig 0.17.0/0.17.1 for build.zig projects; set this
+to a dedicated 0.17 install without changing the global `zig' in PATH."
+  :type '(choice (const nil) string)
+  :group 'mcg)
+
+(defvar mcg-zig-analyzer-extension-dir nil
+  "Directory of the vendored zig-analyzer server, set by `mcg-init-paths'.")
+
+(defun mcg-zig--analyzer-executable ()
+  "Return the zig-analyzer executable path, or nil when unavailable."
+  (let* ((dir (or mcg-zig-analyzer-extension-dir
+                  (when (boundp 'mcg-emacs-dir)
+                    (expand-file-name "site-lisp/extensions/lsp/zig-analyzer"
+                                      mcg-emacs-dir))))
+         (name (if (eq system-type 'windows-nt) "zig-analyzer.exe" "zig-analyzer"))
+         (vendored (when dir (expand-file-name name dir))))
+    (cond
+     ((and mcg-zig-analyzer-executable
+           (file-executable-p mcg-zig-analyzer-executable))
+      mcg-zig-analyzer-executable)
+     ((and vendored (file-executable-p vendored)) vendored)
+     (t (executable-find "zig-analyzer")))))
+
+(defun mcg-zig-analyzer--langserver-config ()
+  "Build the lsp-bridge langserver plist for zig-analyzer.
+Returns nil when no executable is available.  `zig.path' is included only
+when `mcg-zig-analyzer-zig-path' points to a real executable."
+  (let ((exe (mcg-zig--analyzer-executable)))
+    (when exe
+      (let ((init-options
+             (when (and mcg-zig-analyzer-zig-path
+                        (file-executable-p mcg-zig-analyzer-zig-path))
+               (list :zig (list :path mcg-zig-analyzer-zig-path)))))
+        (list :name "zls"
+              :languageId "zig"
+              :command (vector exe "--stdio")
+              :initializationOptions (or init-options (make-hash-table :test 'equal))
+              :settings (make-hash-table :test 'equal))))))
+
+(defun mcg-zig-analyzer--ensure-langserver-config ()
+  "Write a user zls.json that points lsp-bridge at zig-analyzer.
+Only active when `mcg-zig-lsp-server' is `zig-analyzer' and an executable is
+found.  Returns the path written, or nil.  lsp-bridge reads this override from
+`mcg-lsp-user-langserver-dir' in preference to its built-in zls.json."
+  (when (eq mcg-zig-lsp-server 'zig-analyzer)
+    (let ((config (mcg-zig-analyzer--langserver-config)))
+      (when config
+        (let* ((dir (or (and (boundp 'mcg-lsp-user-langserver-dir)
+                             mcg-lsp-user-langserver-dir)
+                        (when (boundp 'mcg-emacs-dir)
+                          (expand-file-name "langservers" mcg-emacs-dir))))
+               (path (expand-file-name "zls.json" dir)))
+          (when dir
+            (unless (file-directory-p dir) (make-directory dir t))
+            (with-temp-file path
+              (insert (json-encode config)))
+            path))))))
+#+end_src
+
 ** Zig Commands
 
 #+begin_src emacs-lisp

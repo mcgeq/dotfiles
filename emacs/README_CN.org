@@ -56,6 +56,7 @@
    - [[https://www.gnu.org/software/emacs/manual/html_node/emacs/Several-Buffers.html][ibuffer]]: 内置缓冲区总览与项目过滤
    - [[https://github.com/manateelazycat/awesome-tray][Awesome-tray]]: 轻量状态栏
    - [[https://github.com/minad/consult][Consult]]: 快速跳转和项目搜索
+   - [[https://github.com/tumashu/pyim][Pyim]]: 终端 Emacs 中文输入（C-\ 切换，默认全拼）
    - Markdown 按需加载，Vale 默认关闭，可按项目启用文稿诊断
 
 * 📦 安装
@@ -168,7 +169,7 @@ emacs/
 | ui         |      6 | 主题、状态栏、字体、图标、定位闪烁；Dashboard 可选 |
 | editor     |      8 | 编辑默认值、TODO 高亮、缓冲区总览 |
 | completion |      8 | Vertico、Consult、片段、动作 |
-| tools      |     12 | Git、搜索、LSP bridge、项目  |
+| tools      |     13 | Git、搜索、LSP bridge、项目、pyim 输入 |
 | enhance    |      2 | Help 和最近文件增强          |
 | org        |     13 | Org、agenda、capture、导出、Hugo |
 | writing    |      2 | Markdown 编辑、可选 Vale 文稿诊断 |
@@ -246,7 +247,7 @@ site-lisp/extensions/
 ├── completion/     # 补全系统 (vertico, consult, marginalia, orderless, embark)
 ├── editor/         # 编辑器功能 (vundo, hl-todo)
 ├── git/            # Git 集成 (magit, with-editor, jujutsu)
-├── input/          # 子窗口弹窗 (posframe)
+├── input/          # 子窗口弹窗 (posframe) 与中文输入 (pyim, pyim-basedict, xr)
 ├── lsp/            # LSP 和语言支持 (lsp-bridge, web-mode, zig-mode, treesit-auto)
 ├── org/            # Org-mode 扩展 (org-modern, ox-hugo, org-download)
 ├── search/         # 搜索工具 (blink-search, color-rg, consult-todo)
@@ -656,6 +657,11 @@ Python 工具与格式化命令、Web 格式化检测及 Zig 构建命令统一�
 位于 =cpp= 模块。语言模块尚未加载时，compile 和 doctor 也使用相同规则。
 必需包缺失或初始化失败会由模块加载器记录；明确标为可选的集成仍可回退。
 文件触发加载失败后，下次访问仍可重试。
+
+Zig 的 LSP 通过 lsp-bridge 提供，默认使用独立的 =zig-analyzer= 服务端，也可切回
+=zls=。=mcg-zig-lsp-server= 用于选择服务端，=mcg-zig-analyzer-executable= 指定
+可执行文件，=mcg-zig-analyzer-zig-path= 可为 build.zig 项目指向单独的 Zig 0.17
+安装（zig-analyzer 对这类项目仅支持 Zig 0.17.0/0.17.1）。
 
 #+begin_src emacs-lisp
 (setq mcg-ui-theme 'ef-dream)

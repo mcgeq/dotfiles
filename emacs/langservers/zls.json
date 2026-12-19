@@ -1,0 +1,1 @@
+{"name":"zls","languageId":"zig","command":["d:/config/dotfiles/emacs/site-lisp/extensions/lsp/zig-analyzer/zig-analyzer.exe","--stdio"],"initializationOptions":{"zig":{"path":"D:/scoop/apps/zig/0.17.1/zig.exe"}},"settings":{}}

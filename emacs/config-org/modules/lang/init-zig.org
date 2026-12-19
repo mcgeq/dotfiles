@@ -17,7 +17,7 @@
 ;;; Commentary:
 ;; Zig language support module for MCG Emacs:
 ;; - zig-mode / zig-ts-mode configuration
-;; - zls (Zig Language Server) LSP integration (via lsp-bridge)
+;; - LSP integration via lsp-bridge (zig-analyzer by default, zls optional)
 ;; - zig build integration
 ;; - Format on save with zig fmt
 ;;
@@ -40,11 +40,14 @@
 ;;; Variables
 ;;; ============================================================
 
-(defvar mcg-zig-format-on-save t
-  "Whether to format Zig files on save using zig fmt.")
+(defvar mcg-zig-format-on-save nil
+  "Whether to format Zig files on save using zig fmt.
+Off by default: auto-save fires while a statement is still half-written, and
+running zig fmt at that point corrupts the buffer.  Format explicitly with
+`C-c r f' (or `C-c C-f') when a snippet is complete.")
 
 (defcustom mcg-zig-enable-lsp t
-  "Whether Zig buffers should enable lsp-bridge when zls is available."
+  "Whether Zig buffers should enable lsp-bridge when the configured server is available."
   :type 'boolean
   :group 'mcg)
 
@@ -97,6 +100,10 @@
   (subword-mode 1)
 
   (add-hook 'kill-buffer-hook #'mcg-zig--cancel-lsp-attach-timer nil t)
+  ;; Make sure lsp-bridge has a langserver entry for the selected server
+  ;; before any deferred attach fires.
+  (when (eq mcg-zig-lsp-server 'zig-analyzer)
+    (mcg-zig-analyzer--ensure-langserver-config))
   (mcg-zig-schedule-lsp)
 
   (mcg-log "Zig mode setup complete"))
@@ -113,6 +120,29 @@
              (not mcg-zig--missing-zls-warned))
     (setq mcg-zig--missing-zls-warned t)
     (mcg-log-warning "zls executable not found; Zig LSP disabled")))
+
+(defun mcg-zig--server-available-p ()
+  "Return non-nil when the configured Zig LSP server executable is available."
+  (if (eq mcg-zig-lsp-server 'zig-analyzer)
+      (mcg-zig--analyzer-executable)
+    (mcg-zig--zls-available-p)))
+
+(defun mcg-zig--warn-missing-server ()
+  "Warn once when the configured Zig LSP server is unavailable."
+  (if (eq mcg-zig-lsp-server 'zig-analyzer)
+      (when (and mcg-zig-warn-missing-zls
+                 (not mcg-zig--missing-zls-warned))
+        (setq mcg-zig--missing-zls-warned t)
+        (mcg-log-warning "zig-analyzer executable not found; Zig LSP disabled"))
+    (mcg-zig--warn-missing-zls)))
+
+(defun mcg-zig--ensure-langserver ()
+  "Provide the selected server to lsp-bridge and warn when unavailable."
+  (if (eq mcg-zig-lsp-server 'zig-analyzer)
+      (or (mcg-zig-analyzer--ensure-langserver-config)
+          (mcg-zig--warn-missing-server))
+    (or (mcg-zig--zls-available-p)
+        (mcg-zig--warn-missing-server))))
 
 (defun mcg-zig--buffer-p (&optional buffer)
   "Return non-nil when BUFFER is a Zig editing buffer."
@@ -132,7 +162,7 @@
       (setq mcg-zig--lsp-attach-timer nil)
       (when (and mcg-zig-enable-lsp
                  (mcg-zig--buffer-p)
-                 (mcg-zig--zls-available-p)
+                 (mcg-zig--server-available-p)
                  (fboundp 'lsp-bridge-mode)
                  (not (bound-and-true-p lsp-bridge-mode)))
         (lsp-bridge-mode 1)))))
@@ -142,8 +172,8 @@
   (cond
    ((not mcg-zig-enable-lsp)
     nil)
-   ((not (mcg-zig--zls-available-p))
-    (mcg-zig--warn-missing-zls))
+   ((not (mcg-zig--ensure-langserver))
+    (mcg-zig--warn-missing-server))
    ((and (mcg-lsp--ensure-bridge-loaded)
          (not (bound-and-true-p lsp-bridge-mode)))
     (lsp-bridge-mode 1))))
@@ -154,8 +184,8 @@
   (cond
    ((not mcg-zig-enable-lsp)
     nil)
-   ((not (mcg-zig--zls-available-p))
-    (mcg-zig--warn-missing-zls))
+   ((not (mcg-zig--ensure-langserver))
+    (mcg-zig--warn-missing-server))
    ((not (mcg-lsp--ensure-bridge-loaded))
     nil)
    ((bound-and-true-p lsp-bridge-mode)
@@ -366,18 +396,24 @@ DOCUMENTATION:
   C-c C-d d    - Open Zig docs
   C-c C-d s    - Open std lib docs
 
-LSP COMMANDS (via lsp-bridge with zls):
+LSP COMMANDS (via lsp-bridge):
   M-.          - Go to definition
   M-,          - Return from definition
   M-?          - Find references
   C-c r r      - Rename symbol
   C-c r f      - Format buffer
 
+SERVER: zig-analyzer (default) or zls
+  - Switch with M-x customize-variable RET mcg-zig-lsp-server
+  - zig-analyzer needs Zig 0.17.0/0.17.1; set mcg-zig-analyzer-zig-path
+    to a dedicated 0.17 executable if your PATH has a different version.
+
 ═══════════════════════════════════════════
 
 INSTALLATION:
   - Zig: https://ziglang.org/download/
-  - ZLS: https://github.com/zigtools/zls
+  - zig-analyzer: https://github.com/jinzhongjia/zig-analyzer
+  - ZLS (optional): https://github.com/zigtools/zls
 
 ═══════════════════════════════════════════
 ")))

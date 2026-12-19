@@ -157,6 +157,7 @@
    (compile :load idle)
    diagnostics
    posframe
+   pyim
    sort-tab
    auto-save
    (blink-search :load idle)

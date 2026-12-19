@@ -18,6 +18,7 @@ Chinese version: [[file:KEYBINDINGS.zh-CN.org][KEYBINDINGS.zh-CN.org]]
 | C-k | kill-line | Delete from point to end of line (vanilla behavior) |
 | M-k | kill-whole-line | Delete the whole line including newline; terminal-friendly |
 | C-M-k | kill-sexp | Delete one sexp (programming and Org buffers) |
+| C-\ | toggle-input-method | Toggle pyim Chinese input (quanpin; built-in binding) |
 
 ** Consult / Minibuffer
 | Key | Command | Notes |
@@ -254,6 +255,10 @@ Supports =c-mode=/=c++-mode= as well as tree-sitter =c-ts-mode=/=c++-ts-mode= (a
 | C-c C-t | mcg/zig-test |
 | C-c C-d d | mcg/zig-doc |
 | C-c C-d s | mcg/zig-std-doc |
+
+Zig LSP uses lsp-bridge with zig-analyzer by default; switch with
+=mcg-zig-lsp-server= (to =zls=) in private config. Standard LSP keys (M-.,
+M-?, C-c r r) apply.
 
 ** Web
 | Key | Command |
