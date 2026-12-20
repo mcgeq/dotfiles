@@ -28,7 +28,7 @@ end
 
 local function current_cwd() return workspace.cwd() end
 
-local function project_root() return workspace.current_root(0) end
+local function project_root() return workspace.search_root(0) end
 
 local function ensure_session_dir()
   local dir = config_dir()

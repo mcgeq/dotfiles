@@ -144,8 +144,10 @@ Biome 项目自动检测，不参与前端模式。
 
 项目和根目录：
 
-- `:ProjectInfo` 显示 cwd、检测到的项目根目录、当前缓冲区根目录和会话状态
+- `:ProjectInfo` 显示 cwd、搜索根目录、检测到的项目根目录、当前缓冲区根目录和会话状态
 - `:ProjectRoot` 将当前工作目录设置为当前缓冲区的项目根目录
+- `:ProjectUp` 将当前工作目录上移一级
+- `:ProjectRootSelect` 从 cwd 及其上级目录中选择搜索根目录
 - `:ProjectSelect` 选择已知项目并切换 cwd
 - `:ProjectSessionSelect` 选择已知项目、切换 cwd 并在存在时加载其保存的会话
 
@@ -294,6 +296,8 @@ C++ / CMake 扩展：
 
 - `<leader>Pi` 显示当前项目和根目录信息
 - `<leader>Pr` 将 cwd 设置为当前缓冲区的项目根目录
+- `<leader>Pu` 将 cwd 上移一级
+- `<leader>PR` 从 cwd 及其上级目录中选择搜索根目录
 - `<leader>Pp` 选择已知项目
 - `<leader>PS` 选择已知项目并自动加载保存的会话
 

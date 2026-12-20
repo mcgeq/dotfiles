@@ -7,7 +7,7 @@ function M.setup()
   local ok_input, input = pcall(require, "snacks.input")
   local workspace = require "core.workspace"
 
-  local function project_root() return workspace.current_root(0) end
+  local function project_root() return workspace.search_root(0) end
 
   local function project_files() snacks.picker.files { cwd = project_root() } end
 
@@ -41,7 +41,7 @@ function M.setup()
             key = "f",
             icon = " ",
             desc = "Find Files",
-            action = function() snacks.picker.files() end,
+            action = project_files,
           },
           {
             key = "r",

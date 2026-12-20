@@ -285,8 +285,10 @@ Sessions are stored under `stdpath("data") .. "/session"` by default and named f
 
 Project and root helpers live under `<leader>P*`:
 
-- `<leader>Pi`: show cwd, detected project root, buffer root, and session status
+- `<leader>Pi`: show cwd, search root, detected project root, buffer root, and session status
 - `<leader>Pr`: set the current working directory to the current buffer project root
+- `<leader>Pu`: move the current working directory one directory up
+- `<leader>PR`: pick cwd or an ancestor directory as the search root
 - `<leader>Pp`: pick a known project and switch cwd
 - `<leader>PS`: pick a known project, switch cwd, and load its saved session if one exists
 
@@ -294,8 +296,12 @@ Matching commands are also available:
 
 - `:ProjectInfo`
 - `:ProjectRoot`
+- `:ProjectUp`
+- `:ProjectRootSelect`
 - `:ProjectSelect`
 - `:ProjectSessionSelect`
+
+Project-wide pickers, grep, explorer, and sessions use `workspace.search_root()`: the project root detected from cwd (falling back to the current buffer's project root, then cwd). Opening nested files therefore does not shrink the search scope; use `<leader>Pu` or `<leader>PR` to widen it to parent directories.
 
 Known projects are gathered conservatively from the current cwd, open buffer roots, and saved workspace sessions, so the picker stays useful without pulling in another project plugin.
 

@@ -175,6 +175,18 @@ function M.setup()
   )
 
   vim.api.nvim_create_user_command(
+    "ProjectUp",
+    function() workspace.cd_parent() end,
+    { desc = "Move the current working directory one directory up" }
+  )
+
+  vim.api.nvim_create_user_command(
+    "ProjectRootSelect",
+    function() workspace.select_root() end,
+    { desc = "Select cwd or an ancestor directory as the working directory" }
+  )
+
+  vim.api.nvim_create_user_command(
     "ProjectSelect",
     function() workspace.select() end,
     { desc = "Pick a known project and switch the current working directory" }

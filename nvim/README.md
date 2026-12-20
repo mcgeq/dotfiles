@@ -144,8 +144,10 @@ Workspace sessions:
 
 Projects and roots:
 
-- `:ProjectInfo` show cwd, detected project root, current buffer root, and session status
+- `:ProjectInfo` show cwd, search root, detected project root, current buffer root, and session status
 - `:ProjectRoot` set the current working directory to the current buffer project root
+- `:ProjectUp` move the current working directory one level up
+- `:ProjectRootSelect` pick cwd or an ancestor directory as the search root
 - `:ProjectSelect` pick a known project and switch cwd
 - `:ProjectSessionSelect` pick a known project, switch cwd, and load its saved session if present
 
@@ -295,6 +297,8 @@ Projects and roots:
 
 - `<leader>Pi` show current project and root info
 - `<leader>Pr` set cwd to the current buffer project root
+- `<leader>Pu` move cwd one directory up
+- `<leader>PR` pick cwd or an ancestor as the search root
 - `<leader>Pp` select a known project
 - `<leader>PS` select a known project and load its saved session if present
 

@@ -68,6 +68,7 @@ end
 
 function M.project_root(target)
   target = target or vim.api.nvim_get_current_buf()
+  if type(target) == "number" and not M.buffer_path(target) then return nil end
   local root = vim.fs.root(target, M.PROJECT_ROOT_MARKERS)
   if root then return M.normalize(root) end
   return nil
@@ -81,6 +82,18 @@ function M.cwd_project_root()
 end
 
 function M.current_root(bufnr) return M.project_root(bufnr) or M.buffer_dir(bufnr) or M.cwd() end
+
+--- Root used by project-wide pickers, grep, explorer and sessions.
+--- Anchored to cwd so opening deeply nested files never shrinks the search scope.
+function M.search_root(bufnr)
+  local cwd_root = M.cwd_project_root()
+  if cwd_root then return cwd_root end
+
+  local buffer_root = M.project_root(bufnr or 0)
+  if buffer_root then return buffer_root end
+
+  return M.cwd()
+end
 
 function M.buffer_roots()
   local roots = {}
@@ -107,6 +120,7 @@ function M.info(bufnr)
   return {
     cwd = cwd,
     cwd_root = cwd_root or cwd,
+    search_root = M.search_root(bufnr),
     buffer_dir = buffer_dir,
     buffer_root = buffer_root,
     current_root = M.current_root(bufnr),
@@ -238,6 +252,52 @@ function M.cd_to_current_root(opts)
   return M.cd(target, opts)
 end
 
+function M.cd_parent(opts)
+  local cwd = M.cwd()
+  local parent = M.normalize(vim.fn.fnamemodify(cwd, ":h"))
+  if not parent or M.same_path(parent, cwd) then
+    vim.notify("Already at the filesystem root.", vim.log.levels.WARN, { title = "Projects" })
+    return false
+  end
+  return M.cd(parent, opts)
+end
+
+function M.root_candidates()
+  local items = {}
+  local seen = {}
+  local current = M.cwd()
+
+  while current and not seen[current] do
+    seen[current] = true
+    local marker_root = vim.fs.root(current, M.PROJECT_ROOT_MARKERS)
+    table.insert(items, {
+      root = current,
+      marker = marker_root ~= nil and M.same_path(marker_root, current),
+    })
+
+    local parent = M.normalize(vim.fn.fnamemodify(current, ":h"))
+    if not parent or M.same_path(parent, current) then break end
+    current = parent
+  end
+
+  return items
+end
+
+function M.select_root(opts)
+  local items = M.root_candidates()
+  if #items == 0 then return end
+
+  vim.ui.select(items, {
+    prompt = "Search root",
+    format_item = function(item)
+      local tag = item.marker and " [project]" or ""
+      return ("%s  %s%s"):format(M.dir_label(item.root), item.root, tag)
+    end,
+  }, function(choice)
+    if choice then M.cd(choice.root, opts) end
+  end)
+end
+
 function M.select(opts)
   opts = opts or {}
   local items = M.known_projects()
@@ -264,6 +324,7 @@ function M.show_info()
     "",
     "Cwd:         " .. info.cwd,
     "Cwd root:    " .. info.cwd_root,
+    "Search root: " .. info.search_root,
     "Buffer dir:  " .. (info.buffer_dir or "n/a"),
     "Buffer root: " .. (info.buffer_root or "n/a"),
     "Active root: " .. info.current_root,
