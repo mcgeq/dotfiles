@@ -81,7 +81,13 @@ return {
   name = "clangd",
   ensure_installed = true,
   config = {
-    cmd = build_cmd,
+    cmd = function(dispatchers, config)
+      return vim.lsp.rpc.start(build_cmd(), dispatchers, {
+        cwd = config.cmd_cwd,
+        env = config.cmd_env,
+        detached = config.detached,
+      })
+    end,
     capabilities = {
       offsetEncoding = { "utf-8" },
     },
