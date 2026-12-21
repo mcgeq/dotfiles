@@ -1,0 +1,12 @@
+
+Startup time: 294.46ms
+==========================================
+Module Loading Report
+==========================================
+Total modules: 26
+Failed: 1
+Total load time: 125.15ms
+
+Failed modules:
+  ✗ modules/ui/appearance
+==========================================
