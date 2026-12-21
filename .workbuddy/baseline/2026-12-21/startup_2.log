@@ -1,0 +1,334 @@
+
+
+times in msec
+ clock   self+sourced   self:  sourced script
+ clock   elapsed:              other lines
+
+000.000  000.000: --- VIM STARTING ---
+007.000  007.000: locale set
+007.000  000.000: GUI prepared
+007.000  000.000: clipboard setup
+007.000  000.000: window checked
+021.000  014.000: inits 1
+034.000  013.000: parsing arguments
+034.000  000.000: expanding arguments
+047.000  013.000: shell init
+2056.000  2009.000: Warning delay
+2057.000  001.000: Termcap init
+2057.000  000.000: inits 2
+2057.000  000.000: init highlight
+2089.000  025.000  025.000: sourcing D:/config/dotfiles/vimrc/bootstrap/constants.vim
+2089.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/bootstrap/environment.vim
+2121.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\colors\lists\default.vim
+2122.000  004.000  003.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syncolor.vim
+2123.000  007.000  003.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\synload.vim
+2131.000  006.000  006.000: sourcing D:\scoop\apps\vim-nightly\current\filetype.vim
+2135.000  002.000  002.000: sourcing D:\scoop\apps\vim-nightly\current\autoload\dist\ft.vim
+2140.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\autoload\dist\script.vim
+2141.000  003.000  003.000: sourcing D:\scoop\apps\vim-nightly\current\scripts.vim
+2143.000  029.000  011.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syntax.vim
+2145.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\syntax/nosyntax.vim
+2148.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syncolor.vim
+2149.000  003.000  002.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\synload.vim
+2149.000  006.000  002.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syntax.vim
+2150.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\filetype.vim
+2153.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\ftplugin.vim
+2156.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\indent.vim
+2157.000  044.000  009.000: sourcing D:/config/dotfiles/vimrc/bootstrap/settings.vim
+2158.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/local/user_env.vim
+2159.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/core/error_handler.vim
+2160.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/core/utils.vim
+2161.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/core/loader.vim
+2162.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/core/keymap.vim
+2163.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/core/module.vim
+2164.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/core/workspace.vim
+2165.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/core/runner.vim
+2165.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/core/health.vim
+2167.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/modules/ui/appearance.vim
+2178.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\colors\lists\default.vim
+2184.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syncolor.vim
+2186.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syncolor.vim
+2188.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syncolor.vim
+2189.000  007.000  006.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\molokai\colors\molokai.vim
+2189.000  014.000  006.000: sourcing D:/config/dotfiles/vimrc/modules/ui/colorscheme.vim
+2191.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/ui/airline.vim
+2193.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/modules/ui/startify.vim
+2194.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/modules/ui/whichkey.vim
+2199.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\autoload\coc.vim
+2199.000  004.000  004.000: sourcing D:/config/dotfiles/vimrc/modules/lsp/coc.vim
+2200.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/git/gutter.vim
+2221.000  021.000  021.000: sourcing D:/config/dotfiles/vimrc/modules/navigation/clap.vim
+2229.000  007.000  007.000: sourcing D:/config/dotfiles/vimrc/modules/navigation/vista.vim
+2230.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/modules/terminal/floaterm.vim
+2231.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/modules/editor/tabsize.vim
+2231.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/commenter.vim
+2232.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/modules/editor/snippets.vim
+2232.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/multi-cursor.vim
+2233.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/match-pair.vim
+2233.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/whitespace.vim
+2234.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/tags.vim
+2243.000  004.000  004.000: sourcing D:\config\dotfiles\vimrc\config\mapping\basic.vim
+2245.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\config\mapping\editor.vim
+2248.000  002.000  002.000: sourcing D:\config\dotfiles\vimrc\config\mapping\git.vim
+2256.000  007.000  007.000: sourcing D:\config\dotfiles\vimrc\config\mapping\lsp.vim
+2264.000  008.000  008.000: sourcing D:\config\dotfiles\vimrc\config\mapping\navigation.vim
+2266.000  002.000  002.000: sourcing D:\config\dotfiles\vimrc\config\mapping\runner.vim
+2267.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\config\mapping\terminal.vim
+2268.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\config\mapping\ui.vim
+2271.000  002.000  002.000: sourcing D:\config\dotfiles\vimrc\config\mapping\workspace.vim
+2272.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/local/user_settings.vim
+2273.000  210.000  060.000: sourcing D:/config/dotfiles/vimrc/init.vim
+2273.000  212.000  002.000: sourcing $HOME\vimfiles\vimrc
+2273.000  004.000: sourcing vimrc file(s)
+2298.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\getscriptPlugin.vim
+2300.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\gzip.vim
+2301.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\logiPat.vim
+2302.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\manpager.vim
+2303.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\matchparen.vim
+2314.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\pack\dist\opt\netrw\plugin\netrwPlugin.vim
+2314.000  010.000  009.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\netrwPlugin.vim
+2319.000  004.000  004.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\openPlugin.vim
+2319.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\rrhelper.vim
+2320.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\spellfile.vim
+2321.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\tarPlugin.vim
+2322.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\tohtml.vim
+2323.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\tutor.vim
+2325.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\vimballPlugin.vim
+2327.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\zipPlugin.vim
+2327.000  038.000: loading plugins
+2339.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\autoload\coc\rpc.vim
+2344.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\autoload\coc\util.vim
+2355.000  004.000  004.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\autoload\coc\api.vim
+2356.000  023.000  019.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\plugin\coc.vim
+2359.000  002.000  002.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\fugitive\plugin\fugitive.vim
+2360.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\fugitive\ftdetect\fugitive.vim
+2365.000  003.000  003.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\nerdcommenter\plugin\nerdcommenter.vim
+2372.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\ultisnips\autoload\UltiSnips\map_keys.vim
+2604.000  237.000  237.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\ultisnips\plugin\UltiSnips.vim
+2605.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\ultisnips\ftdetect\snippets.vim
+2610.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\init.vim
+2615.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\parts.vim
+2619.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\formatter\short_path.vim
+2626.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\util.vim
+2626.000  020.000  018.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\plugin\airline.vim
+2628.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline-themes\plugin\airline-themes.vim
+2630.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-better-whitespace\plugin\better-whitespace.vim
+2634.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-clap\autoload\clap\job\daemon.vim
+2643.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-clap\autoload\clap.vim
+2662.000  024.000  023.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-clap\autoload\clap\maple.vim
+2662.000  031.000  007.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-clap\plugin\clap.vim
+2669.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline.vim
+2670.000  005.000  005.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-devicons\plugin\webdevicons.vim
+2678.000  006.000  006.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-easymotion\plugin\EasyMotion.vim
+2680.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-floaterm\plugin\floaterm.vim
+2684.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gitgutter\autoload\gitgutter\utility.vim
+2688.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gitgutter\autoload\gitgutter\highlight.vim
+2690.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gitgutter\autoload\gitgutter\async.vim
+2691.000  010.000  008.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gitgutter\plugin\gitgutter.vim
+2694.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gutentags\plugin\gutentags.vim
+2701.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\matchparen.vim
+2704.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\autoload\matchup.vim
+2706.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\autoload\matchup\perf.vim
+2709.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\autoload\matchup\loader.vim
+2712.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\autoload\matchup\matchparen.vim
+2713.000  017.000  014.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\plugin\matchup.vim
+2714.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-snippets\plugin\vimsnippets.vim
+2715.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-startify\plugin\startify.vim
+2717.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-surround\plugin\surround.vim
+2721.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-visual-multi\autoload\vm\plugs.vim
+2723.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-visual-multi\autoload\vm\maps.vim
+2726.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-visual-multi\autoload\vm\maps\all.vim
+2728.000  009.000  007.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-visual-multi\plugin\visual-multi.vim
+2730.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-which-key\plugin\which_key.vim
+2732.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vista.vim\plugin\vista.vim
+2732.000  039.000: loading packages
+2733.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\after\plugin\matchit.vim
+2734.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\ultisnips\after\plugin\UltiSnips_after.vim
+2735.000  003.000: loading after plugins
+2735.000  000.000: inits 3
+2735.000  000.000: reading viminfo
+2735.000  000.000: setting raw mode
+
+
+times in msec
+ clock   self+sourced   self:  sourced script
+ clock   elapsed:              other lines
+
+000.000  000.000: --- VIM STARTING ---
+006.000  006.000: locale set
+006.000  000.000: GUI prepared
+006.000  000.000: clipboard setup
+006.000  000.000: window checked
+019.000  013.000: inits 1
+025.000  006.000: parsing arguments
+025.000  000.000: expanding arguments
+026.000  001.000: shell init
+026.000  000.000: inits 2
+026.000  000.000: init highlight
+059.000  028.000  028.000: sourcing D:/config/dotfiles/vimrc/bootstrap/constants.vim
+059.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/bootstrap/environment.vim
+089.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\colors\lists\default.vim
+090.000  004.000  003.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syncolor.vim
+090.000  006.000  002.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\synload.vim
+101.000  008.000  008.000: sourcing D:\scoop\apps\vim-nightly\current\filetype.vim
+107.000  003.000  003.000: sourcing D:\scoop\apps\vim-nightly\current\autoload\dist\ft.vim
+113.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\autoload\dist\script.vim
+113.000  003.000  002.000: sourcing D:\scoop\apps\vim-nightly\current\scripts.vim
+115.000  033.000  013.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syntax.vim
+117.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\syntax/nosyntax.vim
+120.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syncolor.vim
+121.000  002.000  002.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\synload.vim
+122.000  007.000  005.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syntax.vim
+123.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\filetype.vim
+126.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\ftplugin.vim
+129.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\indent.vim
+130.000  050.000  010.000: sourcing D:/config/dotfiles/vimrc/bootstrap/settings.vim
+131.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/local/user_env.vim
+132.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/core/error_handler.vim
+132.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/core/utils.vim
+133.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/core/loader.vim
+134.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/core/keymap.vim
+135.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/core/module.vim
+136.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/core/workspace.vim
+137.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/core/runner.vim
+137.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/core/health.vim
+139.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/ui/appearance.vim
+145.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\colors\lists\default.vim
+150.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syncolor.vim
+152.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syncolor.vim
+155.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\syntax\syncolor.vim
+156.000  007.000  006.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\molokai\colors\molokai.vim
+156.000  014.000  006.000: sourcing D:/config/dotfiles/vimrc/modules/ui/colorscheme.vim
+156.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/ui/airline.vim
+158.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/modules/ui/startify.vim
+159.000  001.000  001.000: sourcing D:/config/dotfiles/vimrc/modules/ui/whichkey.vim
+165.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\autoload\coc.vim
+165.000  005.000  005.000: sourcing D:/config/dotfiles/vimrc/modules/lsp/coc.vim
+166.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/git/gutter.vim
+186.000  019.000  019.000: sourcing D:/config/dotfiles/vimrc/modules/navigation/clap.vim
+196.000  009.000  009.000: sourcing D:/config/dotfiles/vimrc/modules/navigation/vista.vim
+197.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/terminal/floaterm.vim
+198.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/tabsize.vim
+199.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/commenter.vim
+199.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/snippets.vim
+200.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/multi-cursor.vim
+201.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/match-pair.vim
+201.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/whitespace.vim
+202.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/modules/editor/tags.vim
+211.000  004.000  004.000: sourcing D:\config\dotfiles\vimrc\config\mapping\basic.vim
+213.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\config\mapping\editor.vim
+217.000  003.000  003.000: sourcing D:\config\dotfiles\vimrc\config\mapping\git.vim
+225.000  007.000  007.000: sourcing D:\config\dotfiles\vimrc\config\mapping\lsp.vim
+234.000  008.000  008.000: sourcing D:\config\dotfiles\vimrc\config\mapping\navigation.vim
+236.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\config\mapping\runner.vim
+238.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\config\mapping\terminal.vim
+239.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\config\mapping\ui.vim
+242.000  002.000  002.000: sourcing D:\config\dotfiles\vimrc\config\mapping\workspace.vim
+243.000  000.000  000.000: sourcing D:/config/dotfiles/vimrc/local/user_settings.vim
+244.000  215.000  056.000: sourcing D:/config/dotfiles/vimrc/init.vim
+244.000  217.000  002.000: sourcing C:/Users/mcgeq/vimfiles/vimrc
+244.000  001.000: sourcing vimrc file(s)
+270.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\getscriptPlugin.vim
+272.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\gzip.vim
+273.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\logiPat.vim
+274.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\manpager.vim
+275.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\matchparen.vim
+285.000  001.000  001.000: sourcing D:\scoop\apps\vim-nightly\current\pack\dist\opt\netrw\plugin\netrwPlugin.vim
+286.000  010.000  009.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\netrwPlugin.vim
+292.000  005.000  005.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\openPlugin.vim
+293.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\rrhelper.vim
+294.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\spellfile.vim
+295.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\tarPlugin.vim
+296.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\tohtml.vim
+297.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\tutor.vim
+298.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\vimballPlugin.vim
+299.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\zipPlugin.vim
+299.000  037.000: loading plugins
+310.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\autoload\coc\rpc.vim
+315.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\autoload\coc\util.vim
+326.000  004.000  004.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\autoload\coc\api.vim
+328.000  023.000  017.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\plugin\coc.vim
+331.000  002.000  002.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\fugitive\plugin\fugitive.vim
+332.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\fugitive\ftdetect\fugitive.vim
+336.000  003.000  003.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\nerdcommenter\plugin\nerdcommenter.vim
+341.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\ultisnips\autoload\UltiSnips\map_keys.vim
+575.000  238.000  238.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\ultisnips\plugin\UltiSnips.vim
+576.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\ultisnips\ftdetect\snippets.vim
+581.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\init.vim
+585.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\parts.vim
+589.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\formatter\short_path.vim
+595.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\util.vim
+595.000  018.000  017.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\plugin\airline.vim
+599.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline-themes\plugin\airline-themes.vim
+605.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-better-whitespace\plugin\better-whitespace.vim
+612.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-clap\autoload\clap\job\daemon.vim
+624.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-clap\autoload\clap.vim
+640.000  024.000  023.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-clap\autoload\clap\maple.vim
+640.000  033.000  009.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-clap\plugin\clap.vim
+648.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline.vim
+650.000  007.000  007.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-devicons\plugin\webdevicons.vim
+658.000  006.000  006.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-easymotion\plugin\EasyMotion.vim
+660.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-floaterm\plugin\floaterm.vim
+665.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gitgutter\autoload\gitgutter\utility.vim
+670.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gitgutter\autoload\gitgutter\highlight.vim
+674.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gitgutter\autoload\gitgutter\async.vim
+675.000  014.000  013.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gitgutter\plugin\gitgutter.vim
+677.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gutentags\plugin\gutentags.vim
+685.000  000.000  000.000: sourcing D:\scoop\apps\vim-nightly\current\plugin\matchparen.vim
+688.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\autoload\matchup.vim
+690.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\autoload\matchup\perf.vim
+694.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\autoload\matchup\loader.vim
+695.000  016.000  014.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\plugin\matchup.vim
+697.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-snippets\plugin\vimsnippets.vim
+699.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-startify\plugin\startify.vim
+703.000  002.000  002.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-surround\plugin\surround.vim
+707.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-visual-multi\autoload\vm\plugs.vim
+709.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-visual-multi\autoload\vm\maps.vim
+711.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-visual-multi\autoload\vm\maps\all.vim
+713.000  009.000  008.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-visual-multi\plugin\visual-multi.vim
+715.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-which-key\plugin\which_key.vim
+717.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vista.vim\plugin\vista.vim
+718.000  045.000: loading packages
+719.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\after\plugin\matchit.vim
+721.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\ultisnips\after\plugin\UltiSnips_after.vim
+722.000  004.000: loading after plugins
+722.000  000.000: inits 3
+723.000  001.000: reading viminfo
+723.000  000.000: setting raw mode
+723.000  000.000: waiting for return
+723.000  000.000: start termcap
+729.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\coc.nvim\autoload\coc\window.vim
+734.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions.vim
+738.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\quickfix.vim
+742.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\term.vim
+748.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\hunks.vim
+752.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\vista.vim
+756.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\branch.vim
+760.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\fugitiveline.vim
+765.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\coc.vim
+770.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\whitespace.vim
+791.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\wordcount.vim
+795.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\tabline.vim
+799.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\tabline\autoshow.vim
+804.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\tabline\tabs.vim
+808.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\tabline\buffers.vim
+812.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\gutentags.vim
+816.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\keymap.vim
+826.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\searchcount.vim
+852.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\section.vim
+857.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\highlighter.vim
+869.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\themes.vim
+870.000  005.000  005.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline-themes\autoload\airline\themes\molokai.vim
+916.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline-themes\autoload\airline\themes\molokai.vim
+921.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\msdos.vim
+983.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\builder.vim
+988.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\default.vim
+1005.000  001.000  001.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gitgutter\autoload\gitgutter\hunk.vim
+1020.000  008.000  008.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\fugitive\autoload\fugitive.vim
+1024.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gutentags\autoload\gutentags.vim
+1046.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-matchup\autoload\matchup\re.vim
+1046.000  302.000: opening buffers
+1050.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-gitgutter\autoload\gitgutter.vim
+1050.000  004.000: BufEnter autocommands
+1050.000  000.000: editing files in windows
+1055.000  000.000  000.000: sourcing D:\config\dotfiles\vimrc\pack\mcge\start\vim-airline\autoload\airline\extensions\tabline\buflist.vim
