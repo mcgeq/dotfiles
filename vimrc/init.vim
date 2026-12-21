@@ -80,6 +80,7 @@ SourceFilesIfReadable([
 const core_dir = config_root .. '/core'
 
 SourceFilesIfReadable([
+  core_dir .. '/compat.vim',
   core_dir .. '/error_handler.vim',
   core_dir .. '/utils.vim',
   core_dir .. '/loader.vim',
@@ -88,6 +89,7 @@ SourceFilesIfReadable([
   core_dir .. '/workspace.vim',
   core_dir .. '/runner.vim',
   core_dir .. '/health.vim',
+  config_root .. '/config/native.vim',
 ])
 
 SourceFilesIfReadable([
