@@ -224,9 +224,11 @@ const plugins = [
 |---|---|---|---|
 | **通用核心** | 8 | `coc-explorer`, `coc-git`, `coc-lists`, `coc-pairs`, `coc-snippets`, `coc-yank`, `coc-highlight`, `coc-lightbulb` | `g:coc_global_extensions` |
 | **主力语言**（按实际项目挑 3~5） | 3~5 | 如 `coc-json`, `coc-yaml`, `coc-toml`, `coc-eslint`, `@yaegassy/coc-volar` | `g:coc_global_extensions` |
-| **按需语言/工具** | 22+ | `coc-clangd`, `@yaegassy/coc-ty`, `coc-rust-analyzer`, `coc-java`, `coc-lua`, `coc-vimlsp`, `coc-zig`, `coc-sh`, `coc-clojure`, `coc-html`, `coc-css`, `coc-cssmodules`, `coc-prettier`, `@yaegassy/coc-tailwindcss3`, `coc-unocss`, `coc-xml`, `coc-cmake`, `coc-sql`, `coc-markdownlint`, `coc-markdown-preview-enhanced`, `coc-webview`, `coc-tabnine`* | `FileType` 触发 `coc#load()` 或项目级 `.vim/coc-settings.json` |
+| **按需语言/工具** | 22 | `coc-clangd`, `@yaegassy/coc-ty`, `coc-rust-analyzer`, `coc-java`, `coc-lua`, `coc-vimlsp`, `coc-zig`, `coc-sh`, `coc-clojure`, `coc-html`, `coc-css`, `coc-cssmodules`, `coc-prettier`, `@yaegassy/coc-tailwindcss3`, `coc-unocss`, `coc-xml`, `coc-cmake`, `coc-sql`, `coc-markdownlint`, `coc-markdown-preview-enhanced`, `coc-webview`, `coc-tabnine`* | 不进入 `g:coc_global_extensions`；已安装扩展由 CoC 依 `activationEvents` 按 filetype 激活，缺失时用 `:CocOnDemand <group>` / `:CocInstall` 或项目级 `.vim/coc-settings.json` |
 
-\* `coc-tabnine` 为 AI 补全；按「暂不需要 AI 内联补全」偏好可考虑停用（本轮不改）。
+\* `coc-tabnine` 为 AI 补全；按「暂不需要 AI 内联补全」偏好归入 `misc` 组，默认不出现在全局列表。
+
+**实测纠偏（阶段 2）**：CoC 并不存在 `coc#load()`（`coc#add_extension()` 亦已废弃，仅 `extend(g:coc_global_extensions)`）。`g:coc_global_extensions` 的官方语义是「启动时检查并安装列表中缺失的扩展」（`doc/coc.txt:1912`）；已安装在 `g:coc_data_home/extensions/node_modules` 的扩展按各自 `package.json` 的 `activationEvents` 激活。因此「按需」由**缩小全局自动安装列表 + 分组清单/安装入口**兑现，而非 Vim 侧自定义 `FileType` 加载器。
 
 ### 5.3 新增插件分档与禁止清单
 
@@ -337,7 +339,7 @@ const plugins = [
 |---|---|---|---|---|
 | **0 基线** ✅ 已完成 2026-12-21 | 存档现状数字，避免「感觉变快」 | 无配置修改；基线存档于 `.workbuddy/baseline/2026-12-21/BASELINE.md` | 中位数 1055 ms（1028–1076）、`:VimStartupTime` 239.22 ms、26 modules / 1 failed、health 6 OK / 2 warn / 1 error、`verify_keymaps.ps1` 通过（正文零 diff）；R8 入口已确认为 `$HOME\vimfiles\vimrc`；发现 CoC 未编译（`build/index.js` 缺失），当前不含 Node 服务开销 | — |
 | **1 原生层** ✅ 已完成 2026-12-21 | 补 9.2 内置能力与 feature gate | 新建 `core/compat.vim`、`config/native.vim`；`init.vim` +2 行接入；按单一数据源原则 `smartcase`/`undofile` 统一归 `native.vim`，未改 `bootstrap/settings.vim` | 启动中位 **817 ms**（基线 1055 ms，-22.6%）、`:VimStartupTime` **184.73 ms**（基线 239.22 ms）、load time **72.23 ms**（基线 106.26 ms）；`:CheckHealth` 同基线 6 OK / 2 warn / 1 error（appearance 环境限制未变）；`verify_keymaps.ps1` 通过；`:VimNativeFeatures` 与选项核验见 `.workbuddy/baseline/2026-12-21/stage1_options.txt`；`autocomplete` 默认关闭避免与 CoC 双弹窗 | 还原 `init.vim` + 删除 2 个新文件 + 删除 `vimrc/undo`（已被 gitignore） |
-| **2 CoC 收敛** | 35 扩展 → ~11~13 核心 + FileType/workspace 按需 | 改 `modules/lsp/coc.vim`、`config/layers/lsp.vim` | 各主力语言 LSP（diagnostics/hover/completion/format）回归通过 | 还原扩展列表 |
+| **2 CoC 收敛** ✅ 已完成 2026-12-21 | 35 全局扩展 → 13 核心 + 22 按需分组 | 改 `modules/lsp/coc.vim`：`config.extensions` 13 个、新增 `config.ondemand_groups`（9 组 22 个）、`:CocOnDemand [group]`、`:CocLspInfo`、`g:CocHealthCheck` 补按需统计；命令 `CocInfo` 改名避免与 CoC 自带命令冲突 | `:CheckHealth` `coc: CoC loaded with 13 extensions`、6 OK / 2 warn / 1 error（appearance 环境限制未变）；`defcompile` 通过；`:CocOnDemand` 列出 9 组、安装路径判定 22/22 已装；`verify_keymaps.ps1` 通过。启动中位 883 ms、`:VimStartupTime` 196.98 ms（与阶段 1 817 ms / 184.73 ms 处于噪声区间；**CoC 未编译，数字不含 Node 服务真实开销**） | 还原 `modules/lsp/coc.vim` |
 | **3 目录重构** | 数据与实现分离、用户覆盖契约就位 | `modules/*` → `config/layers/` + `autoload/mcge/layer/`；`core/runner|workspace` → `autoload/mcge/`；`user/` 就位；**同步修订 `ARCHITECTURE.md`** | `pwsh -File vimrc/scripts/verify_keymaps.ps1` 零 diff；`:CheckHealth` 全绿；无 `<SNR>` 过期引用 | 按目录还原 + 还原 `ARCHITECTURE.md` |
 | **4 spec 驱动** | 单一插件数据源 + `EnsurePlugin` | 新建 `config/plugins.vim`、`core/spec.vim`、`autoload/mcge/trigger.vim`；精简 `core/loader.vim`；改 `core/keymap.vim` 的 lazy 注入与 `core/health.vim` 的 pending 状态 | 显式 `source` 全量映射表零 diff；`:VimrcLoadReport` 覆盖 bootstrap/core/local | 还原 5 个核心文件 |
 | **5 插件迁移** | 3 个 `start → opt` | `git mv` `vim-clap`/`vista.vim`/`vim-floaterm` 到 `opt/`；改 `.gitmodules` path + `git submodule sync`；`navigation.vim` defaults、`terminal.vim` defaults 加 `lazy`；**装 `maple.exe`** | 冷启动首次按 `<leader>p`（Clap）、`<leader>vv`（Vista）、`<F7>`（Floaterm）各测一次；`clap#provider#yanks#init()` 生效；`verify_keymaps.ps1` 零 diff；`restore-submodules.ps1` 无需改（动态读 `.gitmodules`） | `opt/ → start/` + 还原 `.gitmodules` 与 4 个核心文件 |

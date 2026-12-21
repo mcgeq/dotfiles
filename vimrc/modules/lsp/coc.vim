@@ -15,35 +15,10 @@ var config = {
   enabled: true,
   config_home: g:mcge_customvimrcdir .. "/config",
   data_home: g:mcge_customvimrcdir .. "/coc-data",
+  # 启动期全局扩展：仅通用核心 + 高频主力语言；其余放 ondemand_groups
+  # 由 CoC 依据扩展 package.json 的 activationEvents 按 filetype 激活
   extensions: [
-    # 语言服务
-    "coc-clangd",              # C/C++
-    "@yaegassy/coc-ty",        # Python (ty)
-    "coc-rust-analyzer",       # Rust
-    "coc-java",                # Java
-    "coc-lua",                 # Lua
-    "coc-vimlsp",              # VimScript
-    "coc-zig",                 # Zig
-    "coc-sh",                  # Shell
-    "coc-clojure",             # Clojure
-    
-    # Web 开发
-    "coc-html",                # HTML
-    "coc-css",                 # CSS
-    "coc-cssmodules",          # CSS Modules
-    "coc-eslint",              # ESLint
-    "coc-prettier",            # Prettier（保留配置入口，默认关闭）
-    "@yaegassy/coc-tailwindcss3",  # TailwindCSS v3 (推荐，活跃维护)
-    "coc-unocss",              # UnoCSS
-    "@yaegassy/coc-volar",     # Vue 3 (推荐，Volar 语言服务器)
-    
-    # 数据格式
-    "coc-json",                # JSON
-    "coc-yaml",                # YAML
-    "coc-xml",                 # XML
-    "coc-toml",                # TOML
-    
-    # 工具和增强
+    # 通用核心 (8)
     "coc-explorer",            # 文件浏览器
     "coc-git",                 # Git 集成
     "coc-highlight",           # 高亮
@@ -52,16 +27,29 @@ var config = {
     "coc-pairs",               # 自动配对
     "coc-snippets",            # 代码片段
     "coc-yank",                # 剪贴板历史
-    "coc-tabnine",             # AI 补全
-    "coc-webview",             # Webview 支持
-    
-    # 其他
-    "coc-cmake",               # CMake
-    "coc-sql",                 # SQL
-    "coc-markdownlint",        # Markdown Lint
-    "coc-markdown-preview-enhanced",  # Markdown 预览
-    # 注意：coc-clang-format-style-options 已移除，clang-format 由 clangd 内置提供
+
+    # 主力语言 (5)
+    "coc-json",                # JSON
+    "coc-yaml",                # YAML
+    "coc-toml",                # TOML
+    "coc-eslint",              # ESLint
+    "@yaegassy/coc-volar",     # Vue 3 (Volar)
   ],
+
+  # 按需扩展分组：不进入 g:coc_global_extensions，避免启动期全量检查/安装
+  # 已安装扩展仍由 CoC 按 activationEvents 激活；缺失时用 :CocOnDemand <group> 安装
+  ondemand_groups: [
+    {name: 'c_cpp',       filetypes: 'c,cpp', desc: 'C/C++ (clangd)', extensions: ['coc-clangd']},
+    {name: 'python',      filetypes: 'python', desc: 'Python (ty)', extensions: ['@yaegassy/coc-ty']},
+    {name: 'rust',        filetypes: 'rust', desc: 'Rust', extensions: ['coc-rust-analyzer']},
+    {name: 'jvm_clojure', filetypes: 'java,clojure', desc: 'Java / Clojure', extensions: ['coc-java', 'coc-clojure']},
+    {name: 'script',      filetypes: 'lua,vim,vimscript,sh,zig', desc: 'Lua / Vim / Shell / Zig', extensions: ['coc-lua', 'coc-vimlsp', 'coc-sh', 'coc-zig']},
+    {name: 'web_style',   filetypes: 'html,css,scss,less,sass,vue', desc: 'HTML / CSS / Tailwind / UnoCSS', extensions: ['coc-html', 'coc-css', 'coc-cssmodules', '@yaegassy/coc-tailwindcss3', 'coc-unocss']},
+    {name: 'formatter',   filetypes: 'javascript,typescript,json,css,html,markdown,vue', desc: 'Prettier (默认关闭)', extensions: ['coc-prettier']},
+    {name: 'data_docs',   filetypes: 'xml,markdown,cmake,sql', desc: 'XML / Markdown / CMake / SQL', extensions: ['coc-xml', 'coc-markdownlint', 'coc-markdown-preview-enhanced', 'coc-cmake', 'coc-sql']},
+    {name: 'misc',        filetypes: '*', desc: 'Webview / AI 补全 (按偏好默认停用)', extensions: ['coc-webview', 'coc-tabnine']},
+  ],
+  # 注意：coc-clang-format-style-options 已移除，clang-format 由 clangd 内置提供
 }
 
 # 检查 CoC 是否可用
@@ -192,8 +180,63 @@ def DefineCocCommands()
   # 重启 CoC
   command! -nargs=0 CocRestart call g:CocRestartService()
   
-  # 显示 CoC 信息
-  command! -nargs=0 CocInfo call g:PrintCocInfo()
+  # 显示配置侧 CoC 分级信息（避免与 CoC 自带 :CocInfo 冲突）
+  command! -nargs=0 CocLspInfo call g:PrintCocInfo()
+
+  # 查询/安装按需扩展分组
+  command! -nargs=? -complete=customlist,g:CocOndemandComplete CocOnDemand call g:CocInstallOndemand(<q-args>)
+enddef
+
+# 返回全部按需扩展 ID（去重）
+def g:CocOndemandExtensionIds(): list<string>
+  var ids: list<string> = []
+  for group in config.ondemand_groups
+    for id in group.extensions
+      if index(ids, id) == -1
+        add(ids, id)
+      endif
+    endfor
+  endfor
+  return ids
+enddef
+
+def g:CocExtensionInstalled(id: string): bool
+  return isdirectory(config.data_home .. '/extensions/node_modules/' .. id)
+enddef
+
+def g:CocOndemandComplete(arglead: string, cmdline: string, cursorpos: number): list<string>
+  return filter(map(copy(config.ondemand_groups), (_, grp) => grp.name), (_, name) => name =~# '^' .. arglead)
+enddef
+
+# 无参数列出按需分组；带组名安装该组尚未安装的扩展
+def g:CocInstallOndemand(group_name: string = '')
+  if group_name ==# '' || group_name ==# '?'
+    echo 'CoC on-demand extension groups (:CocOnDemand <group>):'
+    for group in config.ondemand_groups
+      echo $'  {printf("%-12s", group.name)} {printf("%-38s", group.desc)} {group.filetypes}'
+    endfor
+    return
+  endif
+
+  const matched = filter(copy(config.ondemand_groups), (_, grp) => grp.name ==# group_name)
+  if empty(matched)
+    echo $'Unknown on-demand group: {group_name} (use :CocOnDemand to list)'
+    return
+  endif
+
+  if !g:CommandExists('CocInstall')
+    echo 'CocInstall unavailable: CoC service not ready'
+    return
+  endif
+
+  for id in matched[0].extensions
+    if g:CocExtensionInstalled(id)
+      echo $'  already installed: {id}'
+    else
+      echo $'  installing: {id}'
+      execute 'CocInstall ' .. id
+    endif
+  endfor
 enddef
 
 # 显示 CoC 信息
@@ -201,16 +244,21 @@ def g:PrintCocInfo()
   echo '=========================================='
   echo 'CoC LSP Information'
   echo '=========================================='
-  
+
   if IsCocLoaded()
+    const ondemand_ids = g:CocOndemandExtensionIds()
+    const installed = len(filter(copy(ondemand_ids), (_, id) => g:CocExtensionInstalled(id)))
     echo '  Status: ✓ Running'
-    echo $'  Extensions: {len(config.extensions)}'
+    echo $'  Global extensions: {len(config.extensions)}'
+    echo $'  On-demand groups: {len(config.ondemand_groups)}'
+    echo $'  On-demand installed: {installed}/{len(ondemand_ids)}'
     echo $'  Config home: {config.config_home}'
     echo $'  Data home: {config.data_home}'
+    echo '  Inspect on-demand groups: :CocOnDemand'
   else
     echo '  Status: ✗ Not loaded'
   endif
-  
+
   echo '=========================================='
 enddef
 
@@ -224,6 +272,8 @@ def g:CocHealthCheck(): dict<any>
   return g:BuildManagedModuleHealth('coc', 'CoC LSP', config, {
     available: IsCocLoaded(),
     extensions_count: len(config.extensions),
+    ondemand_groups: len(config.ondemand_groups),
+    ondemand_extensions: len(g:CocOndemandExtensionIds()),
     status: IsCocLoaded() ? 'running' : 'not loaded',
   })
 enddef

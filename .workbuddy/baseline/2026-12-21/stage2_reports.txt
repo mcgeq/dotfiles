@@ -1,0 +1,38 @@
+
+Startup time: 196.98ms
+==========================================
+Module Loading Report
+==========================================
+Total modules: 26
+Failed: 1
+Total load time: 74.49ms
+
+Failed modules:
+  ✗ modules/ui/appearance
+==========================================
+
+╔════════════════════════════════════════╗
+║    Vim Configuration Health Check     ║
+╚════════════════════════════════════════╝
+
+  Core
+  ✓ vim_version: Vim 902
+  ✓ directories: All required directories present
+  ✓ core_files: All core files present
+  ⚠ executables: Missing optional executables
+      - bat - Better cat
+  ✓ python: Python 3 available: 3.13.14
+  ✓ encoding: Encoding: UTF-8
+  ✗ module_loading: 1 module(s) failed to load
+      - modules/ui/appearance
+  ⚠ performance: Startup time warning: 196.98ms
+      - Threshold: 150ms
+  ✓ coc: CoC loaded with 13 extensions
+
+─────────────────────────────────────────
+  ✓ OK: 6
+  ⚠ Warnings: 2
+  ✗ Errors: 1
+─────────────────────────────────────────
+
+Vim 9.2+ | native: autocomplete, completeopt, diffanchors, findfunc, popupwin, smartcase, smoothscroll, termguicolors, textprop, undofile, wildtrigger

@@ -1,0 +1,19 @@
+
+--- CocLspInfo ---
+==========================================
+CoC LSP Information
+==========================================
+  Status: ✓ Running
+  Global extensions: 13
+  On-demand groups: 9
+  On-demand installed: 22/22
+  Config home: D:/config/dotfiles/vimrc/config
+  Data home: D:/config/dotfiles/vimrc/coc-data
+  Inspect on-demand groups: :CocOnDemand
+==========================================
+--- CocOnDemand web_style (all installed, no CocInstall call) ---
+  already installed: coc-html
+  already installed: coc-css
+  already installed: coc-cssmodules
+  already installed: @yaegassy/coc-tailwindcss3
+  already installed: coc-unocss

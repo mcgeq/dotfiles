@@ -1,0 +1,2 @@
+
+{'status': 'running', 'available': v:true, 'module_id': 'coc', 'override_keys': [], 'name': 'CoC LSP', 'has_overrides': v:false, 'enabled': v:true, 'extensions_count': 13, 'config_keys': ['config_home', 'data_home', 'enabled', 'extensions', 'ondemand_groups'], 'ondemand_groups': 9, 'ondemand_extensions': 22}

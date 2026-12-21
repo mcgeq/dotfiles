@@ -1,0 +1,4 @@
+==> Regenerating keymap docs
+==> Validating keymaps.md encoding
+==> Running git diff --check
+==> Keymap verification passed
