@@ -82,11 +82,15 @@ SourceFilesIfReadable([
   core_dir .. '/loader.vim',
   core_dir .. '/keymap.vim',
   core_dir .. '/module.vim',
+  core_dir .. '/spec.vim',
   core_dir .. '/workspace.vim',
   core_dir .. '/runner.vim',
   core_dir .. '/health.vim',
   config_root .. '/config/native.vim',
 ])
+
+# 插件清单单一数据源（core/spec.vim 负责解析、深合并与 feature gate）
+g:LoadFile(config_root .. '/config/plugins.vim')
 
 # 用户覆盖契约：必须在各层配置加载前生效
 SourceFilesIfReadable([
