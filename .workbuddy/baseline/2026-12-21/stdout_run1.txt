@@ -1,0 +1,5 @@
+Vim: Warning: Output is not to a terminal
+Vim: Warning: Input is not from a terminal
+Failed to load D:/config/dotfiles/vimrc/modules/ui/appearance.vim: Vim(set):E954: 24-bit colors are not supported on this environment: termguicolors
+[coc.nvim] build/index.js not found, please install dependencies and compile coc.nvim by: npm ci
+Press ENTER or type command to continue1 module(s) failed to load. Run :VimrcLoadReport for details.Health check found issues. Run :CheckHealth for details.

@@ -1,0 +1,8 @@
+
+Cfilter=2
+osc52=0
+hlyank_au=
+--- Autocommands ---
+hlyank  TextYankPost
+    *         HighlightedYank()
+plugins_with_editorconfig=0

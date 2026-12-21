@@ -1,0 +1,19 @@
+
+smartcase=true ignorecase=true infercase=true
+undofile=true undodir=D:/config/dotfiles/vimrc/undo
+completeopt=menuone,noselect,fuzzy,nearest
+complete=.^5,w^5,b^5,u^5
+wildoptions=pum wildmode=noselect:lastused,full
+autocomplete=false autocompletedelay=0 autocompletetimeout=80
+smoothscroll=true scrolloff=5 virtualedit=block
+native_initialized=true
+cmdline_autocmd:
+
+--- Autocommands ---
+mcge_native_cmdline  CmdlineChanged
+    [:\/\?]   call wildtrigger()
+cnoremap_up:
+
+
+c  <Up>        * wildmenumode() ? "\<C-E>\<Up>" : "\<Up>"
+native_features=Vim 9.2+ | native: autocomplete, completeopt, diffanchors, findfunc, popupwin, smartcase, smoothscroll, termguicolors, textprop, undofile, wildtrigger
