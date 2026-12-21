@@ -1,0 +1,6 @@
+A(13) n=8 wall_med=1735ms wall_mean=1722ms inner_med=626ms inner_mean=626ms ok={'1'} ws={'v:true'}
+   wall= [1739, 1648, 1690, 1662, 1767, 1755, 1731, 1781] inner= [614, 600, 634, 596, 621, 654, 631, 657]
+B(35) n=8 wall_med=1669ms wall_mean=1713ms inner_med=615ms inner_mean=595ms ok={'1'} ws={'v:true'}
+   wall= [1628, 1675, 1658, 1663, 2009, 1746, 1703, 1621] inner= [540, 614, 619, 603, 619, 616, 621, 529]
+paired wall A-B: [111, -27, 33, -1, -241, 9, 28, 160] mean= 8.9
+paired inner A-B: [74, -14, 15, -7, 2, 38, 10, 128] mean= 30.8
