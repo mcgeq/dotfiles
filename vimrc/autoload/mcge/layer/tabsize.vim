@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置全局与文件类型缩进参数。（入口 mcge#layer#tabsize#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/tabsize.vim')
 var config = g:GetTabSizeLayerConfig()
 
 def ApplyGlobalTabOptions()

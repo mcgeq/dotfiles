@@ -5,7 +5,7 @@ vim9script
 # 说明: 配置 WhichKey 弹窗和快捷键注册行为。（纯配置数据层，无副作用）
 # ============================================================================
 
-const defaults = {
+var defaults = {
   enabled: true,
   trigger: '<Space>',
   visual_trigger: '<Space>',
@@ -14,7 +14,7 @@ const defaults = {
 }
 
 def g:GetWhichKeyLayerConfig(user_config: dict<any> = {}): dict<any>
-  return g:MergeModuleConfig(g:ResolveModuleConfig('whichkey', defaults), user_config)
+  return deepcopy(g:MergeModuleConfig(g:ResolveModuleConfig('whichkey', defaults), user_config))
 enddef
 
 # vim: set ft=vim sw=2 ts=2 sts=2 et:

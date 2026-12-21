@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 WhichKey 弹窗和快捷键注册行为。（入口 mcge#layer#whichkey#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/whichkey.vim')
 var config = g:GetWhichKeyLayerConfig()
 
 def g:RefreshWhichKeyMaps()

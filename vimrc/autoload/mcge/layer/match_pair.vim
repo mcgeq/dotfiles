@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 vim-matchup 匹配与文本对象行为。（入口 mcge#layer#match_pair#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/match_pair.vim')
 var config = g:GetMatchupLayerConfig()
 
 # 初始化 Matchup

@@ -5,7 +5,7 @@ vim9script
 # 说明: 配置 NERDCommenter 注释行为。（纯配置数据层，无副作用）
 # ============================================================================
 
-const defaults = {
+var defaults = {
   enabled: true,
   create_default_mappings: 1,
   space_delims: 1,
@@ -19,7 +19,7 @@ const defaults = {
 }
 
 def g:GetNERDCommenterLayerConfig(user_config: dict<any> = {}): dict<any>
-  return g:MergeModuleConfigDeep(g:ResolveModuleConfigDeep('commenter', defaults), user_config)
+  return deepcopy(g:MergeModuleConfigDeep(g:ResolveModuleConfigDeep('commenter', defaults), user_config))
 enddef
 
 # vim: set ft=vim sw=2 ts=2 sts=2 et:

@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 Airline 状态栏与 tabline 扩展。（入口 mcge#layer#airline#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/airline.vim')
 var config = g:GetAirlineLayerConfig()
 
 # 初始化 Airline

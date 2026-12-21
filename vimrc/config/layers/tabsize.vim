@@ -5,7 +5,7 @@ vim9script
 # 说明: 配置全局与文件类型缩进参数。（纯配置数据层，无副作用）
 # ============================================================================
 
-const defaults = {
+var defaults = {
   enabled: true,
   expandtab: true,
   tabstop: 4,
@@ -26,7 +26,7 @@ const defaults = {
 }
 
 def g:GetTabSizeLayerConfig(user_config: dict<any> = {}): dict<any>
-  return g:MergeModuleConfigDeep(g:ResolveModuleConfigDeep('tabsize', defaults), user_config)
+  return deepcopy(g:MergeModuleConfigDeep(g:ResolveModuleConfigDeep('tabsize', defaults), user_config))
 enddef
 
 # vim: set ft=vim sw=2 ts=2 sts=2 et:

@@ -5,7 +5,7 @@ vim9script
 # 说明: 配置 vim-matchup 匹配与文本对象行为。（纯配置数据层，无副作用）
 # ============================================================================
 
-const defaults = {
+var defaults = {
   enabled: true,
   matchparen_offscreen: {'method': 'popup'},
   matchparen_highlight: 1,
@@ -15,7 +15,7 @@ const defaults = {
 }
 
 def g:GetMatchupLayerConfig(user_config: dict<any> = {}): dict<any>
-  return g:MergeModuleConfig(g:ResolveModuleConfig('match_pair', defaults), user_config)
+  return deepcopy(g:MergeModuleConfig(g:ResolveModuleConfig('match_pair', defaults), user_config))
 enddef
 
 # vim: set ft=vim sw=2 ts=2 sts=2 et:

@@ -5,7 +5,7 @@ vim9script
 # 说明: 配置主题、背景和相关高亮样式。（纯配置数据层，无副作用）
 # ============================================================================
 
-const defaults = {
+var defaults = {
   enabled: true,
   scheme: 'molokai',
   background: 'dark',
@@ -14,7 +14,7 @@ const defaults = {
 }
 
 def g:GetColorschemeLayerConfig(user_config: dict<any> = {}): dict<any>
-  return g:MergeModuleConfig(g:ResolveModuleConfig('colorscheme', defaults), user_config)
+  return deepcopy(g:MergeModuleConfig(g:ResolveModuleConfig('colorscheme', defaults), user_config))
 enddef
 
 # vim: set ft=vim sw=2 ts=2 sts=2 et:

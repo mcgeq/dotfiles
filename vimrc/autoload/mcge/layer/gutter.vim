@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 GitGutter 符号和预览行为。（入口 mcge#layer#gutter#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/gutter.vim')
 var config = g:GetGitGutterLayerConfig()
 
 # 初始化 Git Gutter

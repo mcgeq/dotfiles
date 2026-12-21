@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置空白字符高亮和保存清理行为。（入口 mcge#layer#whitespace#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/whitespace.vim')
 var config = g:GetBetterWhitespaceLayerConfig()
 
 # 初始化 Better Whitespace

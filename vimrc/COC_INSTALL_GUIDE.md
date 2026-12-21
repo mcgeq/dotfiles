@@ -14,7 +14,7 @@
 
 ### 2. 批量安装扩展
 
-修改了 `modules/lsp/coc.vim` 中的自动安装逻辑：
+修改了 `config/layers/coc.vim` 中的自动安装逻辑：
 - 每次批量安装 5 个扩展（而不是逐个安装）
 - 显示安装进度
 - 减少重复检测
@@ -43,7 +43,7 @@
 
 ### 方案二：禁用自动安装，改为手动安装
 
-编辑 `modules/lsp/coc.vim`，将：
+编辑 `config/layers/coc.vim`，将：
 ```vim
 auto_install: true,
 ```
@@ -101,7 +101,7 @@ npm install -g yarn
 
 ## 预安装扩展（可选）
 
-有些扩展可能不需要，可以从 `modules/lsp/coc.vim` 中移除：
+有些扩展可能不需要，可以从 `config/layers/coc.vim` 中移除：
 
 ```vim
 # 不常用的扩展（可以注释掉）

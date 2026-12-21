@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 UltiSnips 片段目录和触发键。（入口 mcge#layer#snippets#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/snippets.vim')
 var config = g:GetUltiSnipsLayerConfig()
 
 # 初始化 UltiSnips

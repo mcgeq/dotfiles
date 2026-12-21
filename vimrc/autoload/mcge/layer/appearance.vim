@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 GUI 外观选项和通用界面参数。（入口 mcge#layer#appearance#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/appearance.vim')
 var config = g:GetAppearanceLayerConfig()
 
 # GUI 选项优化

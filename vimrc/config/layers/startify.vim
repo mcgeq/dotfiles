@@ -5,7 +5,7 @@ vim9script
 # 说明: 配置 Startify 启动页、会话和快捷入口。（纯配置数据层，无副作用）
 # ============================================================================
 
-const defaults = {
+var defaults = {
   enabled: true,
   files_number: 10,
   fortune_use_unicode: 1,
@@ -21,7 +21,7 @@ const defaults = {
 }
 
 def g:GetStartifyLayerConfig(user_config: dict<any> = {}): dict<any>
-  return g:MergeModuleConfig(g:ResolveModuleConfig('startify', defaults), user_config)
+  return deepcopy(g:MergeModuleConfig(g:ResolveModuleConfig('startify', defaults), user_config))
 enddef
 
 # vim: set ft=vim sw=2 ts=2 sts=2 et:

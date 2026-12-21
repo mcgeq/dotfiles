@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 CoC 的扩展、命令和自动命令行为。（入口 mcge#layer#coc#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/coc.vim')
 var config = g:GetCocLayerConfig()
 
 # 检查 CoC 是否可用

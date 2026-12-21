@@ -5,7 +5,7 @@ vim9script
 # 说明: 配置 CoC 的扩展、命令和自动命令行为。（纯配置数据层，无副作用）
 # ============================================================================
 
-const defaults = {
+var defaults = {
   enabled: true,
   config_home: g:mcge_customvimrcdir .. "/config",
   data_home: g:mcge_customvimrcdir .. "/coc-data",
@@ -47,7 +47,7 @@ const defaults = {
 }
 
 def g:GetCocLayerConfig(user_config: dict<any> = {}): dict<any>
-  return g:MergeModuleConfig(g:ResolveModuleConfig('coc', defaults), user_config)
+  return deepcopy(g:MergeModuleConfig(g:ResolveModuleConfig('coc', defaults), user_config))
 enddef
 
 # vim: set ft=vim sw=2 ts=2 sts=2 et:

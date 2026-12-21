@@ -203,6 +203,7 @@ enddef
 
 def ModuleCategory(result: CheckResult): string
   const meta = get(result, 'meta', {})
+  # module_id 源自 config/layers/<id>.vim 与 autoload/mcge/layer/<id>.vim，保持不变
   const module_id = get(meta, 'module_id', '')
   const category_map = {
     appearance: 'UI',
@@ -407,7 +408,9 @@ def CheckDirectories(): CheckResult
   const required_dirs = [
     g:BOOTSTRAP_DIR,
     g:CORE_DIR,
-    g:MODULES_DIR,
+    g:CONFIG_LAYERS_DIR,
+    g:AUTOLOAD_LAYERS_DIR,
+    g:USER_DIR,
     g:DATA_DIR,
   ]
   

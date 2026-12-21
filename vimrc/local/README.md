@@ -23,13 +23,14 @@
 
 - `module_overrides.vim`
   可选文件。
-  适合集中覆盖 `modules/*` 的 `config` 字段，不必直接修改共享模块文件。
+  适合集中覆盖 `config/layers/<id>.vim` 的配置字段，由 `user/config.vim` 转发加载。
+  也可以直接把覆盖项写进 `user/config.vim`。
   可以从 `module_overrides.example.vim` 复制开始。
 
 ## Rules
 
 - `local/` 中的内容以个人覆盖为主，不要重新承担共享模块或插件初始化职责。
-- 共享逻辑放回 `modules/`、`config/` 或 `after/ftplugin/`，避免把公共配置漂移到本地层。
+- 共享逻辑放回 `config/layers/`、`autoload/mcge/layer/`、`config/mapping/` 或 `after/ftplugin/`，避免把公共配置漂移到本地层。
 - 本地路径、账号、Shell 和工作区差异优先放在 `user_env.vim`。
 - 需要统一覆盖某个共享模块的配置时，优先放在 `module_overrides.vim`。
 - 需要覆盖默认选项或追加个人 autocmd 时，优先放在 `user_settings.vim`。

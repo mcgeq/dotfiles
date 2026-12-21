@@ -5,7 +5,7 @@ vim9script
 # 说明: 配置 GitGutter 符号和预览行为。（纯配置数据层，无副作用）
 # ============================================================================
 
-const defaults = {
+var defaults = {
   enabled: true,
   signs: {
     added: '│',
@@ -22,7 +22,7 @@ const defaults = {
 }
 
 def g:GetGitGutterLayerConfig(user_config: dict<any> = {}): dict<any>
-  return g:MergeModuleConfigDeep(g:ResolveModuleConfigDeep('gutter', defaults), user_config)
+  return deepcopy(g:MergeModuleConfigDeep(g:ResolveModuleConfigDeep('gutter', defaults), user_config))
 enddef
 
 # vim: set ft=vim sw=2 ts=2 sts=2 et:

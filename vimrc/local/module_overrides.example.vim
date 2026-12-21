@@ -5,7 +5,8 @@ vim9script
 # 说明: 统一的模块配置覆盖入口示例；在模块加载前生效。
 # ============================================================================
 
-# 每个 key 都对应 modules/* 里的模块 ID，也就是 MarkModuleLoaded() 使用的值。
+# 每个 key 都对应 config/layers/<id>.vim 的层 ID，也就是 g:MarkModuleLoaded() 使用的值。
+# 本文件由 user/config.vim 兼容转发；新覆盖建议直接写在 user/config.vim。
 # 这里适合做“配置层覆盖”，不要在这里重新写插件初始化逻辑。
 
 g:SetModuleOverrides({

@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 Startify 启动页、会话和快捷入口。（入口 mcge#layer#startify#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/startify.vim')
 var config = g:GetStartifyLayerConfig()
 
 def CenterStartifyLines(lines: list<string>): list<string>

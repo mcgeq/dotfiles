@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置主题、背景和相关高亮样式。（入口 mcge#layer#colorscheme#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/colorscheme.vim')
 var config = g:GetColorschemeLayerConfig()
 
 def ApplyHighlight(group: string, specs: list<string>)

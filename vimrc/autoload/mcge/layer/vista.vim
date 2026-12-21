@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 Vista 大纲视图和 ctags 集成。（入口 mcge#layer#vista#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/vista.vim')
 var config = g:GetVistaLayerConfig()
 var icons = g:GetVistaLayerIcons()
 

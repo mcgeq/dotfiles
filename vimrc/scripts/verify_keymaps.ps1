@@ -79,7 +79,7 @@ try {
     ForEach-Object { "vimrc/config/mapping/$($_.Name)" }
   $checkPaths = @(
     'vimrc/core/keymap.vim',
-    'vimrc/modules/ui/whichkey.vim',
+    'vimrc/autoload/mcge/layer/whichkey.vim',
     'vimrc/scripts/generate_keymaps_doc.vim',
     'vimrc/scripts/verify_keymaps.ps1',
     'vimrc/docs/keymaps.md',

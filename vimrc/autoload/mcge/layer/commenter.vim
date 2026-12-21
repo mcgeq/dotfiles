@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 NERDCommenter 注释行为。（入口 mcge#layer#commenter#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/commenter.vim')
 var config = g:GetNERDCommenterLayerConfig()
 
 # 初始化 NERDCommenter

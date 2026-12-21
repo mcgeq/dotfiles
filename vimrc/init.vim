@@ -17,11 +17,7 @@ endif
 # 基础路径配置
 # ----------------------------------------------------------------------------
 if !exists('g:mcge_customvimrcdir')
-  if has('win32') || has('win64')
-    g:mcge_customvimrcdir = 'D:/config/dotfiles/vimrc'
-  else
-    g:mcge_customvimrcdir = expand('~/dotfiles/vimrc')
-  endif
+  g:mcge_customvimrcdir = expand('<sfile>:p:h')
 endif
 
 const config_root = g:mcge_customvimrcdir
@@ -92,8 +88,9 @@ SourceFilesIfReadable([
   config_root .. '/config/native.vim',
 ])
 
+# 用户覆盖契约：必须在各层配置加载前生效
 SourceFilesIfReadable([
-  config_root .. '/local/module_overrides.vim',
+  config_root .. '/user/config.vim',
 ])
 
 def LoadPlannedFiles(plan: list<dict<any>>)
@@ -117,49 +114,37 @@ def LoadPlannedFiles(plan: list<dict<any>>)
 enddef
 
 # ----------------------------------------------------------------------------
-# Modules - 功能模块
+# Layers - 数据与实现分离（autoload/mcge/layer/<id>#Init 惰性入口，此处按序预热）
 # ----------------------------------------------------------------------------
-const module_load_plan = [
-  {
-    dir: config_root .. '/modules/ui',
-    files: ['appearance.vim', 'colorscheme.vim', 'airline.vim', 'startify.vim', 'whichkey.vim'],
-  },
-  {
-    dir: config_root .. '/modules/lsp',
-    files: ['coc.vim'],
-  },
-  {
-    dir: config_root .. '/modules/git',
-    files: ['gutter.vim'],
-  },
-  {
-    dir: config_root .. '/modules/navigation',
-    files: ['clap.vim', 'vista.vim'],
-  },
-  {
-    dir: config_root .. '/modules/terminal',
-    files: ['floaterm.vim'],
-  },
-  {
-    dir: config_root .. '/modules/editor',
-    files: [
-      'tabsize.vim',
-      'commenter.vim',
-      'snippets.vim',
-      'multi-cursor.vim',
-      'match-pair.vim',
-      'whitespace.vim',
-      'tags.vim',
-    ],
-  },
+def LoadPlannedLayers(plan: list<dict<any>>)
+  for entry in plan
+    for layer_id in entry.ids
+      const layer_file = config_root .. '/autoload/mcge/layer/' .. layer_id .. '.vim'
+      call g:LoadFile(layer_file, layer_id, $'mcge#layer#{layer_id}#Init')
+    endfor
+  endfor
+enddef
+
+const layer_load_plan = [
+  {ids: ['appearance', 'colorscheme', 'airline', 'startify', 'whichkey']},
+  {ids: ['coc']},
+  {ids: ['gutter']},
+  {ids: ['clap', 'vista']},
+  {ids: ['floaterm']},
+  {ids: ['tabsize', 'commenter', 'snippets', 'multi_cursor', 'match_pair', 'whitespace', 'tags']},
 ]
-LoadPlannedFiles(module_load_plan)
+LoadPlannedLayers(layer_load_plan)
 
 # ----------------------------------------------------------------------------
 # Mappings - 按键映射
 # ----------------------------------------------------------------------------
 LoadPlannedFiles([
   {dir: config_root .. '/config/mapping'},
+])
+
+# 用户级快捷键契约
+SourceFilesIfReadable([
+  config_root .. '/user/keymaps.vim',
 ])
 
 # ----------------------------------------------------------------------------

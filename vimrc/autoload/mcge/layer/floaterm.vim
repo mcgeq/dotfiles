@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 Floaterm 浮动终端行为。（入口 mcge#layer#floaterm#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/floaterm.vim')
 var config = g:GetFloatermLayerConfig()
 
 # 初始化 Floaterm

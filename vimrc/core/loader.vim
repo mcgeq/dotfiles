@@ -3,6 +3,7 @@ vim9script
 # 组件: Core / Loader
 # 作者: mcge <mcgeq@outlook.com>
 # 说明: 提供模块加载、懒加载和加载统计能力。
+# 可选 init_func 用于在同一个 try/catch 与计时窗口内执行 autoload 层入口。
 # 注意: 本文件通过 source 加载，导出全局函数 g:*。
 # ============================================================================
 
@@ -69,8 +70,8 @@ enddef
 # 核心加载函数
 # ----------------------------------------------------------------------------
 
-# 加载单个文件
-def g:LoadFile(filepath: string, module_name: string = ''): bool
+# 加载单个文件；提供 init_func 时在同一计时与错误捕获窗口内调用初始化入口
+def g:LoadFile(filepath: string, module_name: string = '', init_func: string = ''): bool
   if !filereadable(filepath)
     g:ErrWarn($'File not readable: {filepath}')
     return false
@@ -90,6 +91,9 @@ def g:LoadFile(filepath: string, module_name: string = ''): bool
   # 加载文件
   try
     execute 'source ' .. fnameescape(filepath)
+    if !empty(init_func)
+      call function(init_func)()
+    endif
     loaded_modules[name] = true
     
     # 计算加载时间（使用 var 而非 const）

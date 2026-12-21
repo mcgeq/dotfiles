@@ -5,7 +5,7 @@ vim9script
 # 说明: 配置 Airline 状态栏与 tabline 扩展。（纯配置数据层，无副作用）
 # ============================================================================
 
-const defaults = {
+var defaults = {
   enabled: true,
   theme: 'molokai',
   powerline_fonts: 1,
@@ -21,7 +21,7 @@ const defaults = {
 }
 
 def g:GetAirlineLayerConfig(user_config: dict<any> = {}): dict<any>
-  return g:MergeModuleConfig(g:ResolveModuleConfig('airline', defaults), user_config)
+  return deepcopy(g:MergeModuleConfig(g:ResolveModuleConfig('airline', defaults), user_config))
 enddef
 
 # vim: set ft=vim sw=2 ts=2 sts=2 et:

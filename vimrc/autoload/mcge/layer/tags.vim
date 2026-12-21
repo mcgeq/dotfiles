@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 gutentags 自动生成 tags 行为。（入口 mcge#layer#tags#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/tags.vim')
 var config = g:GetGutentagsLayerConfig()
 
 # 初始化 Gutentags

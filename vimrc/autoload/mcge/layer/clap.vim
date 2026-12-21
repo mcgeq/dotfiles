@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 Clap 搜索界面与 provider 行为。（入口 mcge#layer#clap#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/clap.vim')
 var config = g:GetClapLayerConfig()
 
 # 初始化 Clap

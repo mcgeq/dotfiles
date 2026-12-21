@@ -5,6 +5,7 @@ vim9script
 # 说明: 配置 vim-visual-multi 多光标编辑行为。（入口 mcge#layer#multi_cursor#Init()，由 init.vim 预热）
 # ============================================================================
 
+execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/multi_cursor.vim')
 var config = g:GetVisualMultiLayerConfig()
 
 # 初始化 Visual Multi

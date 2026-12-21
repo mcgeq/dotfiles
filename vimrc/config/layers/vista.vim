@@ -5,7 +5,7 @@ vim9script
 # 说明: 配置 Vista 大纲视图和 ctags 集成。（纯配置数据层，无副作用）
 # ============================================================================
 
-const defaults = {
+var defaults = {
   enabled: true,
   default_executive: 'coc',
   sidebar_width: 35,
@@ -24,7 +24,7 @@ const defaults = {
   sidebar_position: 'vertical topleft',
 }
 
-const icons = {
+var icons = {
   'function': "\uf794",
   'variable': "\uf71b",
   'prototype': "\uf794",
@@ -50,7 +50,7 @@ def g:GetVistaLayerIcons(): dict<any>
 enddef
 
 def g:GetVistaLayerConfig(user_config: dict<any> = {}): dict<any>
-  return g:MergeModuleConfig(g:ResolveModuleConfig('vista', defaults), user_config)
+  return deepcopy(g:MergeModuleConfig(g:ResolveModuleConfig('vista', defaults), user_config))
 enddef
 
 # vim: set ft=vim sw=2 ts=2 sts=2 et:
