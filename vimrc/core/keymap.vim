@@ -589,8 +589,23 @@ def BuildCommandPrefix(mode: string, clear_cmdline: bool): string
   return prefix
 enddef
 
-def BuildCommandRhs(command: string, mode: string, clear_cmdline: bool): string
-  return BuildCommandPrefix(mode, clear_cmdline) .. command .. '<CR>'
+def BuildCommandRhs(command: string, mode: string, clear_cmdline: bool, lazy_plugin: string = ''): string
+  var body = command
+  if !empty(lazy_plugin)
+    body = $'call g:EnsurePlugin({string(lazy_plugin)})<Bar>' .. command
+  endif
+  return BuildCommandPrefix(mode, clear_cmdline) .. body .. '<CR>'
+enddef
+
+def GetSpecLazyPlugin(spec: dict<any>): string
+  const lazy = get(spec, 'lazy', '')
+  if type(lazy) == v:t_string
+    return lazy
+  endif
+  if type(lazy) == v:t_dict
+    return get(lazy, 'plugin', '')
+  endif
+  return ''
 enddef
 
 def NormalizePlug(plug: string): string
@@ -661,6 +676,8 @@ def g:MapMany(specs: list<dict<any>>, defaults: dict<any> = {})
 enddef
 
 def g:CmdMap(spec: dict<any>)
+  # 映射条目的 lazy 字段（插件名）只在真实 rhs 前置 EnsurePlugin；文档仍用原始命令
+  const lazy_plugin = GetSpecLazyPlugin(spec)
   var prepared = PrepareMappedSpec(
     spec,
     'cmd',
@@ -668,7 +685,8 @@ def g:CmdMap(spec: dict<any>)
     (command, mode) => BuildCommandRhs(
       command,
       mode,
-        GetSpecValueOrDefaultForMode(spec, 'clear_cmdline', 'clear_cmdline_by_mode', mode, true),
+      GetSpecValueOrDefaultForMode(spec, 'clear_cmdline', 'clear_cmdline_by_mode', mode, true),
+      lazy_plugin,
     ),
   )
   var doc_rhs_by_mode: dict<string> = {}

@@ -116,6 +116,10 @@ def ModuleResultStatus(result: dict<any>): string
     return 'error'
   endif
 
+  if status ==# 'pending'
+    return 'ok'
+  endif
+
   if status ==# 'not loaded'
     return 'warning'
   endif
@@ -140,6 +144,9 @@ def ModuleResultMessage(result: dict<any>): string
   endif
   if status ==# 'disabled'
     return $'{name} disabled'
+  endif
+  if status ==# 'pending'
+    return $'{name} pending (lazy)'
   endif
   if status ==# 'not loaded'
     return $'{name} not loaded'
