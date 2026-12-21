@@ -128,7 +128,7 @@ vimrc/
 | `modules/navigation/clap.vim`、`vista.vim`、`terminal/floaterm.vim` | 配置数据先于 `packadd` 执行，实现放 `autoload/mcge/layer/` |
 | `modules/editor/*`、`git/gutter.vim` | 数据 → `config/layers/`；`tabsize.vim` 部分职责由内置 `editorconfig` 包承担 |
 | `core/loader.vim` 的 `LazyLoad/DeferLoad/LoadForFiletype/LoadWhen` | **删除**（含 `g:LoadBeforeCommand()` 的 `++once` 缺陷），由 `config/plugins.vim` spec + `EnsurePlugin()` 取代 |
-| `core/runner.vim`、`core/workspace.vim` | 平移到 `autoload/mcge/`，`core/` 不留业务实现 |
+| `core/runner.vim`、`core/workspace.vim` | 阶段 3 按拍板暂留 `core/`；阶段 4 做 spec `on_cmd` 时一并改为 `mcge#runner#*` 真惰性，`core/` 不留业务实现 |
 | `local/module_overrides.vim`、`user_settings.vim` | 统一到 `user/config.vim` 覆盖契约，旧文件做兼容转发 |
 | `cache/`、`coc-data/`、`tmp/`、`data/` | 运行时产物，确认 `.gitignore` 覆盖 |
 
@@ -155,6 +155,8 @@ const plugins = [
    config: 'mcge#layer#floaterm#init'},
 ]
 ```
+
+> **阶段 3 实现纠偏**：Vim9script 中 autoload 入口须写 `export def Init()`（调用名 `mcge#layer#<id>#Init()`，不可小写 `init`，见 E1263/E1267）；配置默认表用 `var defaults` + `deepcopy` 返回，避免 `const` 递归锁触发 E741。阶段 4 编写 spec 时请沿用 `config: 'mcge#layer#clap#Init'`。
 
 **`g:EnsurePlugin(name, module_id, after?)` 契约**（实现于 `autoload/mcge/trigger.vim`）：
 
@@ -340,7 +342,7 @@ const plugins = [
 | **0 基线** ✅ 已完成 2026-12-21 | 存档现状数字，避免「感觉变快」 | 无配置修改；基线存档于 `.workbuddy/baseline/2026-12-21/BASELINE.md` | 中位数 1055 ms（1028–1076）、`:VimStartupTime` 239.22 ms、26 modules / 1 failed、health 6 OK / 2 warn / 1 error、`verify_keymaps.ps1` 通过（正文零 diff）；R8 入口已确认为 `$HOME\vimfiles\vimrc`；发现 CoC 未编译（`build/index.js` 缺失），当前不含 Node 服务开销 | — |
 | **1 原生层** ✅ 已完成 2026-12-21 | 补 9.2 内置能力与 feature gate | 新建 `core/compat.vim`、`config/native.vim`；`init.vim` +2 行接入；按单一数据源原则 `smartcase`/`undofile` 统一归 `native.vim`，未改 `bootstrap/settings.vim` | 启动中位 **817 ms**（基线 1055 ms，-22.6%）、`:VimStartupTime` **184.73 ms**（基线 239.22 ms）、load time **72.23 ms**（基线 106.26 ms）；`:CheckHealth` 同基线 6 OK / 2 warn / 1 error（appearance 环境限制未变）；`verify_keymaps.ps1` 通过；`:VimNativeFeatures` 与选项核验见 `.workbuddy/baseline/2026-12-21/stage1_options.txt`；`autocomplete` 默认关闭避免与 CoC 双弹窗 | 还原 `init.vim` + 删除 2 个新文件 + 删除 `vimrc/undo`（已被 gitignore） |
 | **2 CoC 收敛** ✅ 已完成 2026-12-21 | 35 全局扩展 → 13 核心 + 22 按需分组 | 改 `modules/lsp/coc.vim`：`config.extensions` 13 个、新增 `config.ondemand_groups`（9 组 22 个）、`:CocOnDemand [group]`、`:CocLspInfo`、`g:CocHealthCheck` 补按需统计；命令 `CocInfo` 改名避免与 CoC 自带命令冲突 | `:CheckHealth` `coc: CoC loaded with 13 extensions`、6 OK / 2 warn / 1 error（appearance 环境限制未变）；`defcompile` 通过；`:CocOnDemand` 列出 9 组、安装路径判定 22/22 已装；`verify_keymaps.ps1` 通过。启动中位 883 ms、`:VimStartupTime` 196.98 ms；**A/B 严格对照确认无可测提速**：编译前 13 vs 35 各 9 轮交替中位 1151 vs 1141 ms、配对均值 +44.8 ms、σ≈180 ms（`AB_COMPARE.md`）；编译 CoC 后同口径 9 轮中位 825 vs 836 ms、配对均值 −17.0 ms、σ≈30 ms，另做「CoC 服务完整初始化」A/B 各 8 轮 × 2 批次配对均值 −30.8 / +8.9 ms、方向反转（`AB_COMPARE_BUILT.md`）。根因：`filterGlobalExtensions()` 剔除全部已装扩展，扩展加载集合来自 `coc-data/extensions/node_modules` 并按 `activationEvents` 激活；阶段 2 的价值是扩展分级契约与新机自动安装收敛，而非已装环境下的启动提速 | 还原 `modules/lsp/coc.vim` |
-| **3 目录重构** | 数据与实现分离、用户覆盖契约就位 | `modules/*` → `config/layers/` + `autoload/mcge/layer/`；`core/runner|workspace` → `autoload/mcge/`；`user/` 就位；**同步修订 `ARCHITECTURE.md`** | `pwsh -File vimrc/scripts/verify_keymaps.ps1` 零 diff；`:CheckHealth` 全绿；无 `<SNR>` 过期引用 | 按目录还原 + 还原 `ARCHITECTURE.md` |
+| **3 目录重构** ✅ 已完成 2026-12-21 | 数据与实现分离、用户覆盖契约就位（纯等价重排） | 17 个模块拆为 `config/layers/<id>.vim`（纯数据）+ `autoload/mcge/layer/<id>.vim`（`export def Init()`）；`modules/` 彻底删除（含 `module.template.vim`）；`user/` 覆盖契约就位；`bootstrap/constants.vim`、`core/loader.vim`（`g:LoadFile` 可选 `init_func`）、`core/health.vim`、`core/module.vim`、`verify_keymaps.ps1` 联动；同步重写 `ARCHITECTURE.md` / `README.md` / `README_CN.md`。按拍板：`core/runner.vim`/`core/workspace.vim` 暂留 `core`（阶段 4 再改 `mcge#runner#*`），`vimrc.txt` 与 `$HOME\vimfiles\vimrc` 留阶段 7 | `verify_keymaps.ps1` 通过且 `docs/keymaps.md` 正文零 diff；`:VimrcLoadReport` 26 modules / 1 failed（`appearance`，E954 环境限制）；`:CheckHealth` 6 OK / 2 warn / 1 error（与基线一致）；`g:` 变量快照等价（仅 3 个新目录常量 / 1 个旧常量删除与噪声）；自定义命令齐全、自有层零 `<SNR>`；启动 9 轮中位 **830 ms**、`:VimStartupTime` **197.81 ms**（等价重排无系统性变化）。机制纠偏：Vim9script 禁止 `def mcge#...#init()`（E1263）须用 `export def Init()`；`const defaults` 递归锁嵌套 list 会触发 `E741`，数据层改 `var defaults` + `deepcopy`；详见 `.workbuddy/baseline/2026-12-21/STAGE3.md` | `git revert` 4 个子提交：`bbf2ee6`、`0a375ac`、`9478b89`、文档提交 |
 | **4 spec 驱动** | 单一插件数据源 + `EnsurePlugin` | 新建 `config/plugins.vim`、`core/spec.vim`、`autoload/mcge/trigger.vim`；精简 `core/loader.vim`；改 `core/keymap.vim` 的 lazy 注入与 `core/health.vim` 的 pending 状态 | 显式 `source` 全量映射表零 diff；`:VimrcLoadReport` 覆盖 bootstrap/core/local | 还原 5 个核心文件 |
 | **5 插件迁移** | 3 个 `start → opt` | `git mv` `vim-clap`/`vista.vim`/`vim-floaterm` 到 `opt/`；改 `.gitmodules` path + `git submodule sync`；`navigation.vim` defaults、`terminal.vim` defaults 加 `lazy`；**装 `maple.exe`** | 冷启动首次按 `<leader>p`（Clap）、`<leader>vv`（Vista）、`<F7>`（Floaterm）各测一次；`clap#provider#yanks#init()` 生效；`verify_keymaps.ps1` 零 diff；`restore-submodules.ps1` 无需改（动态读 `.gitmodules`） | `opt/ → start/` + 还原 `.gitmodules` 与 4 个核心文件 |
 | **6 键位与新增插件** | 消除冲突、引入 B 档 | 按第 6.2 节删改 `lsp.vim`；逐一引入 B 档插件 + 补 `scripts/verify_all.ps1`、headless `tests/*.vim` | `verify_all.ps1` 三条断言全过；冷启动键位菜单与文档一致 | 逐插件回滚 |
@@ -401,17 +403,17 @@ pwsh -File vimrc/scripts/verify_keymaps.ps1
 
 | 用途 | 路径 |
 |---|---|
-| 加载计划 | `vimrc/init.vim:120-161` |
+| 层加载计划 | `vimrc/init.vim` 的 `layer_load_plan` / `LoadPlannedLayers` |
 | 声明式键位注册表 | `vimrc/core/keymap.vim` |
-| 未调用的懒加载 API | `vimrc/core/loader.vim` |
+| 未调用的懒加载 API | `vimrc/core/loader.vim`（阶段 4 删除） |
 | 健康检查状态判定 | `vimrc/core/health.vim:119-121` |
 | Clap 映射（31 条） | `vimrc/config/mapping/navigation.vim:18-58` |
-| Clap 配置模块 | `vimrc/modules/navigation/clap.vim` |
+| Clap 配置数据 / 实现 | `vimrc/config/layers/clap.vim` / `vimrc/autoload/mcge/layer/clap.vim` |
 | Clap `VimEnter` 补偿点 | `vimrc/pack/mcge/start/vim-clap/plugin/clap.vim:88` |
-| CoC 扩展清单 | `vimrc/modules/lsp/coc.vim:18-66` |
+| CoC 扩展清单 | `vimrc/config/layers/coc.vim` |
 | CoC 搜索/列表映射 | `vimrc/config/mapping/lsp.vim:83-119` |
-| startify Clap 入口 | `vimrc/modules/ui/startify.vim:68-71` |
-| Clap 高亮集成 | `vimrc/modules/ui/colorscheme.vim:73` |
+| startify Clap 入口 | `vimrc/autoload/mcge/layer/startify.vim` |
+| Clap 高亮集成 | `vimrc/autoload/mcge/layer/colorscheme.vim` |
 | 子模块恢复 | `restore-submodules.ps1:85`（动态读 `.gitmodules`） |
 | README 待修正口径 | `vimrc/README.md:7,33,36,89` |
 

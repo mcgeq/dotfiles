@@ -160,31 +160,9 @@ vimrc/
 │   ├── runner.vim              # Unified build/run/test helpers
 │   ├── workspace.vim           # Project root, session, terminal helpers
 │   └── health.vim              # Health check system
-├── modules/                    # Feature modules
-│   ├── editor/                 # Editor enhancements
-│   │   ├── commenter.vim       # NERDCommenter
-│   │   ├── match-pair.vim      # vim-matchup
-│   │   ├── multi-cursor.vim    # vim-visual-multi
-│   │   ├── snippets.vim        # UltiSnips
-│   │   ├── tabsize.vim         # Tab configuration
-│   │   ├── tags.vim            # gutentags
-│   │   └── whitespace.vim      # Whitespace highlighting
-│   ├── git/                    # Git integration
-│   │   └── gutter.vim          # vim-gitgutter
-│   ├── lsp/                    # LSP configuration
-│   │   └── coc.vim             # CoC setup
-│   ├── navigation/             # Navigation
-│   │   ├── clap.vim            # Clap fuzzy finder
-│   │   └── vista.vim           # Vista outline
-│   ├── terminal/               # Terminal
-│   │   └── floaterm.vim        # Floaterm
-│   └── ui/                     # UI configuration
-│       ├── airline.vim         # Airline statusline
-│       ├── appearance.vim      # GUI settings
-│       ├── colorscheme.vim     # Color scheme
-│       ├── startify.vim        # Start screen
-│       └── whichkey.vim        # Which-key integration
-├── config/                     # Shared configuration
+├── config/                     # Declarative configuration data
+│   ├── layers/                 # Per-layer config data (<id>.vim, one per layer)
+│   ├── native.vim              # Vim 9.2 native capabilities & feature gates
 │   ├── mapping/                # Centralized keymap ownership
 │   │   ├── basic.vim           # Core global mappings
 │   │   ├── editor.vim          # Editor plugin mappings
@@ -196,6 +174,7 @@ vimrc/
 │   │   ├── workspace.vim       # Project/session/terminal context mappings
 │   │   └── ui.vim              # Which-key trigger mappings
 │   └── coc-settings.json       # CoC JSON config
+├── autoload/mcge/layer/        # Layer implementations (mcge#layer#<id>#Init())
 ├── after/
 │   └── ftplugin/               # Standard filetype-local overrides
 │       ├── ftplugin.template.vim
@@ -213,26 +192,29 @@ vimrc/
 │   ├── user_settings.vim       # User settings
 │   ├── module_overrides.vim    # Optional module config overrides
 │   └── user_mappings.vim       # Optional personal keybindings
+├── user/                       # User override contract (config.vim, keymaps.vim)
 └── pack/mcge/start/            # Vim plugins
 ```
 
 **Design Principles:**
-- **modules/** - Complex features with plugin setup, helper functions, and health checks
-- **config/** - Centralized shared mappings and static cross-feature configuration
+- **config/layers/** - Declarative per-layer config data (`g:Get<Name>LayerConfig()`)
+- **autoload/mcge/layer/** - Layer implementations (`mcge#layer#<id>#Init()`)
+- **config/mapping/** - Centralized shared mappings registered through `core/keymap.vim`
 - **after/ftplugin/** - Filetype-local behavior using Vim's standard runtime mechanism
-- **local/** - Personal overrides without changing shared module ownership
+- **user/** - Stable user override contract (`config.vim` before layers, `keymaps.vim` after mappings)
+- **local/** - Personal overrides without changing shared layer ownership
 
-Start from `modules/module.template.vim`, `after/ftplugin/ftplugin.template.vim`,
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the layer template and header rules;
+also consult `after/ftplugin/ftplugin.template.vim`,
 `local/module_overrides.example.vim`, `local/user_settings.example.vim`, and
-`local/user_mappings.example.vim` when you add new shared modules, filetype
-overrides, or local customizations.
+`local/user_mappings.example.vim` when adding new layers or local customizations.
 
 **Decision Guide**
-- Put plugin setup and feature logic in `modules/`.
+- Put plugin config data in `config/layers/<id>.vim` and initialization logic in `autoload/mcge/layer/<id>.vim`.
 - Put shared global mappings in `config/mapping/` and register them through `core/keymap.vim`.
 - Put filetype-local settings in `after/ftplugin/`.
-- Keep `config/` small and declarative.
-- Keep module conventions, file header rules, and helper usage aligned with [ARCHITECTURE.md](./ARCHITECTURE.md).
+- Put personal config overrides in `user/config.vim` and personal mappings in `user/keymaps.vim`.
+- Keep `config/` small and declarative; keep `init.vim` declarative too.
 
 ---
 
@@ -327,8 +309,9 @@ If you want to keep personal mappings isolated, you can optionally create
 
 ### Module Overrides
 
-Use `local/module_overrides.vim` when you want to change a shared module's
-`config` fields without editing `modules/*`.
+Use `user/config.vim` when you want to change a shared layer's config fields
+without editing `config/layers/*`. `local/module_overrides.vim` is still
+forwarded by `user/config.vim` for backward compatibility.
 
 ```vim
 vim9script
@@ -337,8 +320,7 @@ g:SetModuleOverride('colorscheme', {scheme: 'desert'})
 g:SetModuleOverride('clap', {layout: {width: '90%'}})
 ```
 
-Copy `local/module_overrides.example.vim` as a starting point. This is the
-preferred user entrypoint for shared module config changes.
+See `local/module_overrides.example.vim` as a starting point.
 
 ### Filetype Overrides
 
@@ -413,9 +395,10 @@ cd pack/mcge/start
 git clone https://github.com/author/plugin-name
 ```
 
-After adding a plugin, start from `modules/module.template.vim`, then wire its
-behavior into `modules/`, `config/`, or
-`after/ftplugin/` according to [ARCHITECTURE.md](./ARCHITECTURE.md).
+After adding a plugin, follow the layer pattern in
+[ARCHITECTURE.md](./ARCHITECTURE.md): add `config/layers/<id>.vim` for config
+data and `autoload/mcge/layer/<id>.vim` for initialization, then wire it into
+`init.vim`'s `layer_load_plan` or `after/ftplugin/`.
 
 ### Add CoC Extensions
 

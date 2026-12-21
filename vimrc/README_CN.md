@@ -160,31 +160,9 @@ vimrc/
 │   ├── runner.vim              # 统一 build/run/test 辅助
 │   ├── workspace.vim           # 项目根、会话、终端辅助
 │   └── health.vim              # 健康检查系统
-├── modules/                    # 功能模块
-│   ├── editor/                 # 编辑器增强
-│   │   ├── commenter.vim       # NERDCommenter
-│   │   ├── match-pair.vim      # vim-matchup
-│   │   ├── multi-cursor.vim    # vim-visual-multi
-│   │   ├── snippets.vim        # UltiSnips
-│   │   ├── tabsize.vim         # Tab 配置
-│   │   ├── tags.vim            # gutentags
-│   │   └── whitespace.vim      # 空白高亮
-│   ├── git/                    # Git 集成
-│   │   └── gutter.vim          # vim-gitgutter
-│   ├── lsp/                    # LSP 配置
-│   │   └── coc.vim             # CoC 配置
-│   ├── navigation/             # 导航
-│   │   ├── clap.vim            # Clap 模糊搜索
-│   │   └── vista.vim           # Vista 大纲
-│   ├── terminal/               # 终端
-│   │   └── floaterm.vim        # Floaterm
-│   └── ui/                     # UI 配置
-│       ├── airline.vim         # Airline 状态栏
-│       ├── appearance.vim      # GUI 设置
-│       ├── colorscheme.vim     # 配色方案
-│       ├── startify.vim        # 启动界面
-│       └── whichkey.vim        # Which-key 集成
-├── config/                     # 共享配置
+├── config/                     # 声明式配置数据
+│   ├── layers/                 # 各层配置数据（<id>.vim，一层一文件）
+│   ├── native.vim              # Vim 9.2 原生能力与 feature gate
 │   ├── mapping/                # 统一的按键映射归属
 │   │   ├── basic.vim           # 基础全局快捷键
 │   │   ├── editor.vim          # 编辑插件快捷键
@@ -196,6 +174,7 @@ vimrc/
 │   │   ├── workspace.vim       # 项目/会话/终端上下文快捷键
 │   │   └── ui.vim              # Which-key 触发键
 │   └── coc-settings.json       # CoC JSON 配置
+├── autoload/mcge/layer/        # 各层实现（mcge#layer#<id>#Init()）
 ├── after/
 │   └── ftplugin/               # 标准文件类型局部配置
 │       ├── ftplugin.template.vim
@@ -213,24 +192,29 @@ vimrc/
 │   ├── user_settings.vim       # 用户设置
 │   ├── module_overrides.vim    # 可选的模块配置覆盖
 │   └── user_mappings.vim       # 可选的个人快捷键
+├── user/                       # 用户覆盖契约（config.vim、keymaps.vim）
 └── pack/mcge/start/            # Vim 插件
 ```
 
 **设计原则：**
-- **modules/** - 复杂功能，包含插件初始化、辅助函数和健康检查
-- **config/** - 集中管理共享映射和静态的跨模块配置
+- **config/layers/** - 声明式各层配置数据（`g:Get<Name>LayerConfig()`）
+- **autoload/mcge/layer/** - 各层初始化实现（`mcge#layer#<id>#Init()`）
+- **config/mapping/** - 集中管理共享映射，通过 `core/keymap.vim` 注册
 - **after/ftplugin/** - 使用 Vim 标准运行时机制承载文件类型局部行为
-- **local/** - 放个人覆盖项，不破坏共享模块边界
+- **user/** - 稳定的用户覆盖契约（`config.vim` 在层之前、`keymaps.vim` 在映射之后）
+- **local/** - 放个人覆盖项，不破坏共享层边界
 
-新增共享模块、文件类型局部配置或本地覆盖时，可以分别从
-`modules/module.template.vim`、`after/ftplugin/ftplugin.template.vim`、
+新增层、文件类型局部配置或本地覆盖时，请参考
+[ARCHITECTURE.md](./ARCHITECTURE.md) 的双文件模板，以及
+`after/ftplugin/ftplugin.template.vim`、
 `local/module_overrides.example.vim`、`local/user_settings.example.vim`、
-`local/user_mappings.example.vim` 开始复制。
+`local/user_mappings.example.vim`。
 
 **落点规则：**
-- 插件初始化和功能逻辑放 `modules/`
+- 层配置数据放 `config/layers/<id>.vim`，初始化与命令/autocmd 放 `autoload/mcge/layer/<id>.vim`
 - 全局共享按键放 `config/mapping/`，并通过 `core/keymap.vim` 统一注册
 - 文件类型局部设置放 `after/ftplugin/`
+- 个人配置覆盖放 `user/config.vim`，个人映射放 `user/keymaps.vim`
 - `config/` 保持精简、声明式
 
 ---
@@ -325,8 +309,8 @@ enddef
 
 ### 模块配置覆盖
 
-如果你只想覆盖共享模块的 `config` 字段，不想直接改 `modules/*`，
-请使用 `local/module_overrides.vim`：
+如果你只想覆盖共享层的 `config` 字段，不想直接改 `config/layers/*`，
+请使用 `user/config.vim`（`local/module_overrides.vim` 仍由其兼容转发）：
 
 ```vim
 vim9script
@@ -408,9 +392,9 @@ cd pack/mcge/start
 git clone https://github.com/author/plugin-name
 ```
 
-添加插件后，优先从 `modules/module.template.vim` 复制一份，再按
-[ARCHITECTURE.md](./ARCHITECTURE.md) 的目录职责，把行为接到 `modules/`、
-`config/` 或 `after/ftplugin/`。
+添加插件后，请按 [ARCHITECTURE.md](./ARCHITECTURE.md) 的层约定，分别在
+`config/layers/<id>.vim` 与 `autoload/mcge/layer/<id>.vim` 落地，
+再接入 `init.vim` 的 `layer_load_plan`，或放到 `after/ftplugin/`。
 
 ### 添加 CoC 扩展
 
