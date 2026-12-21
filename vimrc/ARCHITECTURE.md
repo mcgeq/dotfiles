@@ -16,10 +16,13 @@ systems where Vim already provides a native mechanism.
 
 - `core/`
   Shared runtime infrastructure: `loader.vim` (file loading and load stats),
-  `keymap.vim` (declarative keymap registry), `module.vim` (config merge and
-  health builders), `compat.vim` (version gates), `error_handler.vim`,
-  `utils.vim`, `health.vim`, plus `runner.vim` and `workspace.vim` (workflow
-  helpers that stay here until stage 4 converts them to `mcge#runner#*`).
+  `keymap.vim` (declarative keymap registry), `spec.vim` (plugin spec
+  resolution, deep-merged overrides, feature gate, `g:EnsurePlugin()` facade),
+  `module.vim` (config merge and health builders), `compat.vim` (version
+  gates), `error_handler.vim`, `utils.vim`, and `health.vim`.
+  `runner.vim` and `workspace.vim` are thin command stubs; their
+  implementations live in `autoload/mcge/runner.vim` and
+  `autoload/mcge/workspace.vim` and are sourced on first command use.
 
 - `config/layers/`
   Pure per-layer configuration data, one file per `<id>`:
@@ -34,6 +37,15 @@ systems where Vim already provides a native mechanism.
   file on first call, so laziness is native. `init.vim` currently pre-warms all
   layers in dependency order via `g:LoadFile(..., init_func)`.
 
+- `autoload/mcge/trigger.vim`
+  Plugin trigger implementation used by `g:EnsurePlugin()`:
+  `mcge#trigger#EnsurePlugin()`, `mcge#trigger#LoadLayer()`, and
+  `mcge#trigger#EnsureCocExt()`. Guarantees the order config layer →
+  `packadd` → optional `after` hook, and stays idempotent.
+  `autoload/mcge/runner.vim` and `autoload/mcge/workspace.vim` hold the lazy
+  workflow implementations behind the thin `core/runner.vim` /
+  `core/workspace.vim` command entry points.
+
 - `config/`
   Declarative shared configuration with little or no runtime logic:
   - `config/native.vim` — Vim 9.2 native options, built-in opt packages,
@@ -41,7 +53,9 @@ systems where Vim already provides a native mechanism.
   - `config/mapping/*.vim` — centralized owner of global keymaps registered
     through `core/keymap.vim`
   - `config/coc-settings.json` — static plugin config
-  - `config/plugins.vim` — reserved for stage 4's single plugin spec
+  - `config/plugins.vim` — single declarative plugin spec source of truth
+    (`name`, `layer`, `start`, `config`, `on_cmd`, `on_map`, `after`);
+    resolved by `core/spec.vim` and applied through `EnsurePlugin()`
 
   Not the right place for plugin bootstrap code or stateful feature logic.
 
@@ -162,8 +176,10 @@ Important Vim 9.2 constraints verified during stage 3:
   `local/user_settings.vim` for editor-local commands, autocmd, and final tweaks.
 - Keep internal helpers script-local and prefer verb-first names (`Apply*`,
   `Register*`, `Configure*`, `Read*`, `Print*`, `Is*`).
-- Files under `bootstrap/`, `core/`, `user/`, and `local/` are sourced directly;
-  prefer plain `def g:*` there.
+- `init.vim` loads `bootstrap/`, `core/`, `config/`, `user/`, and `local/`
+  files through `g:LoadFile()` so `:VimrcLoadReport` tracks them; only
+  `core/loader.vim` itself is sourced directly as the loader bootstrap.
+  Prefer plain `def g:*` in these directories.
 - Use `模块:`, `作者:`, `说明:` headers in `config/layers/` and
   `autoload/mcge/layer/`; use `组件:`, `作者:`, `说明:` in `bootstrap/`,
   `core/`, `user/`, and `local/`.
@@ -214,8 +230,24 @@ mapping commands.
   only place with layer side effects.
 - Keep global keymap ownership in `config/mapping/`.
 - Keep language-local behavior in `after/ftplugin/`.
-- Stage 4 introduces `config/plugins.vim` + `EnsurePlugin()`; stage 5 moves
-  three non-decoration plugins to `opt/`.
+- `g:CmdMap()` supports an optional `lazy: '<plugin-name>'` field: only the
+  real mapping rhs gets a leading `call g:EnsurePlugin(...)<Bar>`; registry,
+  which-key metadata, and generated docs keep the original command.
+- `g:PlugMap()` does not inject lazy wrappers.
+- Use a `lazy` value that matches a `name` in `config/plugins.vim`;
+  `EnsurePlugin()` resolves that plugin's config layer and `after` hook from
+  the single spec table.
+
+## Migration Direction
+
+- Keep `config/layers/` purely declarative and `autoload/mcge/layer/` as the
+  only place with layer side effects.
+- Keep global keymap ownership in `config/mapping/`.
+- Keep language-local behavior in `after/ftplugin/`.
+- Stage 4 (done) adds `config/plugins.vim` + `core/spec.vim` +
+  `autoload/mcge/trigger.vim`, lazy workflow autoload files, loader slimming,
+  mapping `lazy` injection, and health `pending` status; stage 5 moves three
+  non-decoration plugins to `opt/`.
 
 This split is about maintainable ownership boundaries and native Vim
 laziness, not about satisfying a special Vim9script requirement.
