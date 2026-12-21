@@ -196,6 +196,10 @@ def RemovePaths(paths: list<string>, title: string)
 enddef
 
 def OpenRunnerTerminal(spec: dict<any>)
+  if !g:EnsurePlugin('vim-floaterm')
+    g:ErrWarn('Floaterm is unavailable. Runner commands require :FloatermNew.')
+    return
+  endif
   if !g:CommandExists('FloatermNew')
     g:ErrWarn('Floaterm is unavailable. Runner commands require :FloatermNew.')
     return

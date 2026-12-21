@@ -45,57 +45,59 @@ def SourceIfReadable(filepath: string): bool
   return true
 enddef
 
-def SourceFilesIfReadable(filepaths: list<string>)
-  for filepath in filepaths
-    SourceIfReadable(filepath)
-  endfor
-enddef
-
 EnsureRuntimepath(config_root, true)
 EnsureRuntimepath(config_root .. '/after')
+
+const bootstrap_dir = config_root .. '/bootstrap'
+const core_dir = config_root .. '/core'
+
+# 引导装载：loader 提供 g:LoadFile，必须先直接 source；其余文件统一走 g:LoadFile 纳入报告
+SourceIfReadable(core_dir .. '/loader.vim')
+
+def LoadReadable(filepath: string): bool
+  if !filereadable(filepath)
+    return false
+  endif
+  return g:LoadFile(filepath)
+enddef
 
 # ----------------------------------------------------------------------------
 # Bootstrap - 基础环境初始化
 # ----------------------------------------------------------------------------
-const bootstrap_dir = config_root .. '/bootstrap'
+g:LoadFile(core_dir .. '/error_handler.vim')
 
-SourceIfReadable(bootstrap_dir .. '/constants.vim')
+LoadReadable(bootstrap_dir .. '/constants.vim')
 
-if SourceIfReadable(bootstrap_dir .. '/environment.vim')
+if LoadReadable(bootstrap_dir .. '/environment.vim')
   g:EnvironmentInitialize()
 endif
 
-SourceFilesIfReadable([
-  bootstrap_dir .. '/settings.vim',
-  config_root .. '/local/user_env.vim',
-])
+LoadReadable(bootstrap_dir .. '/settings.vim')
+LoadReadable(config_root .. '/local/user_env.vim')
 
 # ----------------------------------------------------------------------------
 # Core - 核心功能模块
 # ----------------------------------------------------------------------------
-const core_dir = config_root .. '/core'
+for core_file in [
+  'compat.vim',
+  'utils.vim',
+  'keymap.vim',
+  'module.vim',
+  'spec.vim',
+  'workspace.vim',
+  'runner.vim',
+  'health.vim',
+]
+  g:LoadFile(core_dir .. '/' .. core_file)
+endfor
 
-SourceFilesIfReadable([
-  core_dir .. '/compat.vim',
-  core_dir .. '/error_handler.vim',
-  core_dir .. '/utils.vim',
-  core_dir .. '/loader.vim',
-  core_dir .. '/keymap.vim',
-  core_dir .. '/module.vim',
-  core_dir .. '/spec.vim',
-  core_dir .. '/workspace.vim',
-  core_dir .. '/runner.vim',
-  core_dir .. '/health.vim',
-  config_root .. '/config/native.vim',
-])
+g:LoadFile(config_root .. '/config/native.vim')
 
 # 插件清单单一数据源（core/spec.vim 负责解析、深合并与 feature gate）
 g:LoadFile(config_root .. '/config/plugins.vim')
 
 # 用户覆盖契约：必须在各层配置加载前生效
-SourceFilesIfReadable([
-  config_root .. '/user/config.vim',
-])
+LoadReadable(config_root .. '/user/config.vim')
 
 def LoadPlannedFiles(plan: list<dict<any>>)
   for entry in plan
@@ -147,19 +149,15 @@ LoadPlannedFiles([
 ])
 
 # 用户级快捷键契约
-SourceFilesIfReadable([
-  config_root .. '/user/keymaps.vim',
-])
+LoadReadable(config_root .. '/user/keymaps.vim')
 
 # ----------------------------------------------------------------------------
 # Local - 用户自定义配置（可选）
 # ----------------------------------------------------------------------------
 const local_dir = config_root .. '/local'
 
-SourceFilesIfReadable([
-  local_dir .. '/user_settings.vim',
-  local_dir .. '/user_mappings.vim',
-])
+LoadReadable(local_dir .. '/user_settings.vim')
+LoadReadable(local_dir .. '/user_mappings.vim')
 
 # ----------------------------------------------------------------------------
 # 保存文件时自动更新日期时间

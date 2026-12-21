@@ -342,6 +342,10 @@ def g:WorkspaceSelectProjectSession()
 enddef
 
 def g:WorkspaceOpenTerminal(mode: string)
+  if !g:EnsurePlugin('vim-floaterm')
+    g:ErrWarn('Floaterm is unavailable. Cannot open terminal.')
+    return
+  endif
   var cwd = g:NormalizeComparablePath(getcwd())
 
   if mode ==# 'project'
