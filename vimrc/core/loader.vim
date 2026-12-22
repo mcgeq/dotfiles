@@ -72,12 +72,8 @@ def g:LoadFile(filepath: string, module_name: string = '', init_func: string = '
     var elapsed = (reltime()->reltimefloat() * 1000) - start_time
     load_times[name] = elapsed
 
-    # 性能警告
-    if elapsed > 50
-      g:ErrWarn($'Module {name} took {printf("%.2f", elapsed)}ms to load')
-    else
-      g:ErrDebug($'Module {name} loaded in {printf("%.2f", elapsed)}ms')
-    endif
+    # 性能统计仅在调试模式输出，不在启动命令行显示告警
+    g:ErrDebug($'Module {name} loaded in {printf("%.2f", elapsed)}ms')
 
     return true
   catch
@@ -131,6 +127,11 @@ enddef
 # 检查模块是否已加载
 def g:IsModuleLoaded(name: string): bool
   return get(loaded_modules, name, false)
+enddef
+
+# 获取各模块加载耗时（毫秒），供启动页等消费
+def g:GetLoadTimes(): dict<float>
+  return deepcopy(load_times)
 enddef
 
 # 获取加载统计

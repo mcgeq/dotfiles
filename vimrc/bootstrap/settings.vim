@@ -21,6 +21,7 @@ vim9cmd legacy let maplocalleader = ','
 # ----------------------------------------------------------------------------
 set number
 set relativenumber
+set numberwidth=3
 set showmatch
 set matchtime=1
 set noshowmode
