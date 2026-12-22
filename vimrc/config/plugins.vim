@@ -98,6 +98,21 @@ var plugins = [
     config: 'mcge#layer#match_pair#Init',
   },
 
+  # ---- B 档增强（阶段 6 引入，全部 start） ----
+  {name: 'vim-qf-preview', layer: 'navigation', start: true},
+  {name: 'vim-qf-history', layer: 'navigation', start: true},
+  {name: 'vim-repeat', layer: 'editor', start: true},
+  {name: 'targets.vim', layer: 'editor', start: true},
+  {
+    name: 'vim-wordmotion',
+    layer: 'editor',
+    start: true,
+    config: 'mcge#layer#wordmotion#Init',
+  },
+  {name: 'vim-unimpaired', layer: 'editor', start: true},
+  {name: 'vim-easy-align', layer: 'editor', start: true},
+  {name: 'undotree', layer: 'editor', start: true},
+
   # ---- L4 按需工具（pack/mcge/opt/，首次使用由 EnsurePlugin 加载） ----
   {
     name: 'vim-clap',

@@ -268,3 +268,27 @@
 [submodule "emacs-zmq"]
 	path = emacs/site-lisp/extensions/jupyter/emacs-zmq
 	url = https://github.com/nnicandro/emacs-zmq.git
+[submodule "vimrc/pack/mcge/start/vim-qf-preview"]
+	path = vimrc/pack/mcge/start/vim-qf-preview
+	url = https://github.com/bfrg/vim-qf-preview.git
+[submodule "vimrc/pack/mcge/start/vim-qf-history"]
+	path = vimrc/pack/mcge/start/vim-qf-history
+	url = https://github.com/bfrg/vim-qf-history.git
+[submodule "vimrc/pack/mcge/start/vim-repeat"]
+	path = vimrc/pack/mcge/start/vim-repeat
+	url = https://github.com/tpope/vim-repeat.git
+[submodule "vimrc/pack/mcge/start/targets.vim"]
+	path = vimrc/pack/mcge/start/targets.vim
+	url = https://github.com/wellle/targets.vim.git
+[submodule "vimrc/pack/mcge/start/vim-wordmotion"]
+	path = vimrc/pack/mcge/start/vim-wordmotion
+	url = https://github.com/chaoren/vim-wordmotion.git
+[submodule "vimrc/pack/mcge/start/vim-unimpaired"]
+	path = vimrc/pack/mcge/start/vim-unimpaired
+	url = https://github.com/tpope/vim-unimpaired.git
+[submodule "vimrc/pack/mcge/start/vim-easy-align"]
+	path = vimrc/pack/mcge/start/vim-easy-align
+	url = https://github.com/junegunn/vim-easy-align.git
+[submodule "vimrc/pack/mcge/start/undotree"]
+	path = vimrc/pack/mcge/start/undotree
+	url = https://github.com/mbbill/undotree.git

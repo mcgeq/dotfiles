@@ -138,7 +138,7 @@ const layer_load_plan = [
   {ids: ['appearance', 'colorscheme', 'airline', 'startify', 'whichkey']},
   {ids: ['coc']},
   {ids: ['gutter']},
-  {ids: ['tabsize', 'commenter', 'snippets', 'multi_cursor', 'match_pair', 'whitespace', 'tags']},
+  {ids: ['tabsize', 'commenter', 'snippets', 'multi_cursor', 'match_pair', 'whitespace', 'tags', 'wordmotion']},
 ]
 LoadPlannedLayers(layer_load_plan)
 

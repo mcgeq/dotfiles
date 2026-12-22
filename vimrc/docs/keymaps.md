@@ -14,6 +14,7 @@
 - [搜索与导航](#搜索与导航)
 - [工作区与会话](#工作区与会话)
 - [Vista 大纲](#vista 大纲)
+- [Quickfix](#quickfix)
 - [Git](#git)
 - [文本对象](#文本对象)
 - [开关与清理](#开关与清理)
@@ -34,6 +35,7 @@
 | `<C-l>` | `c` | `<End>` | command line end |
 | `<C-x><C-q>` | `n/i/v` | `write and quit` | save and quit |
 | `<C-x><C-s>` | `n/i/v` | `write` | save |
+| `ga` | `n/x` | `align` | start interactive alignment |
 
 ## 窗口与 Buffer
 
@@ -181,6 +183,13 @@
 | `<leader>vt` | `n` | `Vista ctags backend` | use ctags backend |
 | `<leader>vv` | `n` | `Vista toggle` | toggle outline |
 
+## Quickfix
+
+| 快捷键 | 模式 | 动作 | 说明 |
+|--------|------|------|------|
+| `<leader>qh` | `n` | `:Chistory` | browse quickfix history |
+| `<leader>ql` | `n` | `:Lhistory` | browse location-list history |
+
 ## Git
 
 | 快捷键 | 模式 | 动作 | 说明 |
@@ -209,11 +218,11 @@
 |--------|------|------|------|
 | `[%` | `n` | `previous match` | previous match |
 | `]%` | `n` | `next match` | next match |
-| `a` | `x/o` | `around match` | around match |
+| `a%` | `x/o` | `around match` | around match |
 | `ac` | `x/o` | `around class` | around class |
 | `af` | `x/o` | `around function` | around function |
 | `g%` | `n` | `go to match` | jump to match |
-| `i` | `x/o` | `inner match` | inner match |
+| `i%` | `x/o` | `inner match` | inner match |
 | `ic` | `x/o` | `inner class` | inner class |
 | `if` | `x/o` | `inner function` | inner function |
 | `z%` | `n` | `peek match` | peek match |
@@ -224,6 +233,7 @@
 |--------|------|------|------|
 | `<leader>ts` | `n` | `whitespace cleanup` | strip trailing whitespace |
 | `<leader>tw` | `n` | `whitespace toggle` | toggle whitespace |
+| `U` | `n` | `:UndotreeToggle` | toggle undo tree |
 
 ## 终端
 
