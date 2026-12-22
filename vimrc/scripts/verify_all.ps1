@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$repoRoot = (Resolve-Path (Join-Path $scriptDir '..')).Path
+$repoRoot = (Resolve-Path (Join-Path $scriptDir '..\..')).Path
 $reportPath = Join-Path $repoRoot 'vimrc/tmp/keymap_contract.txt'
 
 function Invoke-VimCommand {
@@ -46,7 +46,7 @@ try {
   }
 
   Write-Host '==> Assertion 3: single-source keymap docs zero diff'
-  Invoke-VimCommand -Arguments @(
+  $null = Invoke-VimCommand -Arguments @(
     '-Nu', 'vimrc/init.vim',
     '-i', 'NONE',
     '-n',
