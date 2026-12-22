@@ -34,8 +34,10 @@ systems where Vim already provides a native mechanism.
   Layer initialization implementations, one file per `<id>` matching
   `config/layers/<id>.vim`. Each file sources its data file and exposes
   `export def Init()`, callable as `mcge#layer#<id>#Init()`. Vim sources the
-  file on first call, so laziness is native. `init.vim` currently pre-warms all
-  layers in dependency order via `g:LoadFile(..., init_func)`.
+  file on first call, so laziness is native. `init.vim` pre-warms the start-
+  time layers in dependency order via `g:LoadFile(..., init_func)`; the three
+  `opt/` plugin layers (`clap`, `vista`, `floaterm`) are loaded on demand by
+  `EnsurePlugin()`.
 
 - `autoload/mcge/trigger.vim`
   Plugin trigger implementation used by `g:EnsurePlugin()`:
@@ -78,8 +80,12 @@ systems where Vim already provides a native mechanism.
   Start from `after/ftplugin/ftplugin.template.vim`.
 
 - `pack/mcge/{start,opt}/`
-  Git submodules for Vim plugins. `start/` currently holds all 23 plugins;
-  stage 5 moves `vim-clap`, `vista.vim`, and `vim-floaterm` to `opt/`.
+  Git submodules for Vim plugins. `start/` holds the 20 start-time plugins;
+  `opt/` holds the 3 on-demand plugins (`vim-clap`, `vista.vim`,
+  `vim-floaterm`). Their `config/plugins.vim` entries are `start: false` and
+  declare `on_cmd`; `core/spec.vim` registers lazy command stubs so typing
+  `:Clap`, `:Vista`, or `:Floaterm*` on a cold start runs `EnsurePlugin()` and
+  then the real command. Mapping specs use `lazy: '<plugin-name>'` instead.
 
 ## Decision Guide
 
@@ -237,17 +243,13 @@ mapping commands.
 - Use a `lazy` value that matches a `name` in `config/plugins.vim`;
   `EnsurePlugin()` resolves that plugin's config layer and `after` hook from
   the single spec table.
-
-## Migration Direction
-
-- Keep `config/layers/` purely declarative and `autoload/mcge/layer/` as the
-  only place with layer side effects.
-- Keep global keymap ownership in `config/mapping/`.
-- Keep language-local behavior in `after/ftplugin/`.
 - Stage 4 (done) adds `config/plugins.vim` + `core/spec.vim` +
   `autoload/mcge/trigger.vim`, lazy workflow autoload files, loader slimming,
-  mapping `lazy` injection, and health `pending` status; stage 5 moves three
-  non-decoration plugins to `opt/`.
+  mapping `lazy` injection, and health `pending` status.
+- Stage 5 (done) moves `vim-clap`, `vista.vim`, and `vim-floaterm` to `opt/`,
+  adds lazy command stubs from `on_cmd`, marks their mappings `lazy`, removes
+  them from `init.vim` pre-warm, and re-enables Airline's Vista extension from
+  `mcge#layer#vista#AfterLoad()` after `packadd`.
 
 This split is about maintainable ownership boundaries and native Vim
 laziness, not about satisfying a special Vim9script requirement.

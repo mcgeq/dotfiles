@@ -193,7 +193,9 @@ vimrc/
 │   ├── module_overrides.vim    # Optional module config overrides
 │   └── user_mappings.vim       # Optional personal keybindings
 ├── user/                       # User override contract (config.vim, keymaps.vim)
-└── pack/mcge/start/            # Vim plugins
+└── pack/mcge/
+    ├── start/                  # Start-time plugins (20)
+    └── opt/                    # Lazy plugins: vim-clap, vista.vim, vim-floaterm (3)
 ```
 
 **Design Principles:**

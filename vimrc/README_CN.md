@@ -193,7 +193,9 @@ vimrc/
 │   ├── module_overrides.vim    # 可选的模块配置覆盖
 │   └── user_mappings.vim       # 可选的个人快捷键
 ├── user/                       # 用户覆盖契约（config.vim、keymaps.vim）
-└── pack/mcge/start/            # Vim 插件
+└── pack/mcge/
+    ├── start/                  # 启动时加载插件（20）
+    └── opt/                    # 按需加载插件：vim-clap、vista.vim、vim-floaterm（3）
 ```
 
 **设计原则：**
