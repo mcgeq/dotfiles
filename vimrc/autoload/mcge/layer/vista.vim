@@ -2,7 +2,7 @@ vim9script
 # ============================================================================
 # 层实现: navigation / Vista
 # 作者: mcge <mcgeq@outlook.com>
-# 说明: 配置 Vista 大纲视图和 ctags 集成。（入口 mcge#layer#vista#Init()，由 init.vim 预热）
+# 说明: 配置 Vista 大纲视图和 ctags 集成。（入口 mcge#layer#vista#Init()，由 EnsurePlugin 按需触发）
 # ============================================================================
 
 execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/vista.vim')
@@ -82,6 +82,20 @@ enddef
 # 获取配置
 def g:GetVistaConfig(): dict<any>
   return config
+enddef
+
+# packadd 后补偿：重新启用并初始化 airline 的 vista 扩展
+# （启动时 g:loaded_vista 不存在且 Vim 命令桩使 exists(':Vista') 为真，
+#   airline 会提前调用未定义的 init，故 airline 层初始禁用该扩展）
+export def AfterLoad()
+  g:airline#extensions#vista#enabled = 1
+  if exists('g:loaded_airline')
+    try
+      call airline#extensions#vista#init({})
+    catch
+      g:ErrWarn($'airline vista extension init failed: {v:exception}')
+    endtry
+  endif
 enddef
 
 # autoload 惰性入口（首次调用 mcge#layer#<id>#Init 时 source 本文件）

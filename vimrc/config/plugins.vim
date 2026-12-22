@@ -7,7 +7,8 @@ vim9script
 #   layer   : 功能层（ui / lsp / git / navigation / terminal / editor）
 #   start   : true 随启动同步加载（start/）；false 为按需加载（opt/）
 #   config  : 对应层入口 mcge#layer#<id>#Init，须在 packadd 之前完成配置
-#   on_cmd  : 命令前缀触发（如 Floaterm 覆盖 FloatermNew/Toggle 等）
+#   on_cmd  : 懒加载命令桩列表（start: false 时由 core/spec.vim 在启动时注册，
+#             首次调用命令会先 EnsurePlugin 再分派到真实命令）
 #   on_map  : 代表性入口键提示；权威键表仍由 config/mapping/*.vim 拥有
 #   on_event: 事件触发（可选，供事件型按需层使用）
 #   after   : packadd 后的补偿初始化函数（可选）
@@ -97,11 +98,11 @@ var plugins = [
     config: 'mcge#layer#match_pair#Init',
   },
 
-  # ---- L4 按需工具（当前仍位于 start；阶段 5 迁 opt 时改 start: false） ----
+  # ---- L4 按需工具（pack/mcge/opt/，首次使用由 EnsurePlugin 加载） ----
   {
     name: 'vim-clap',
     layer: 'navigation',
-    start: true,
+    start: false,
     on_cmd: ['Clap'],
     on_map: ['<leader>p', '<leader>/', '<leader>of'],
     after: 'clap#provider#yanks#init',
@@ -110,16 +111,29 @@ var plugins = [
   {
     name: 'vista.vim',
     layer: 'navigation',
-    start: true,
+    start: false,
     on_cmd: ['Vista'],
     on_map: ['<leader>vv', '<leader>vf'],
     config: 'mcge#layer#vista#Init',
+    after: 'mcge#layer#vista#AfterLoad',
   },
   {
     name: 'vim-floaterm',
     layer: 'terminal',
-    start: true,
-    on_cmd: ['Floaterm'],
+    start: false,
+    on_cmd: [
+      'FloatermNew',
+      'FloatermUpdate',
+      'FloatermShow',
+      'FloatermHide',
+      'FloatermKill',
+      'FloatermToggle',
+      'FloatermSend',
+      'FloatermPrev',
+      'FloatermNext',
+      'FloatermFirst',
+      'FloatermLast',
+    ],
     on_map: ['<F7>', '<F12>'],
     config: 'mcge#layer#floaterm#Init',
   },

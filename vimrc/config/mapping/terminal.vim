@@ -1,6 +1,6 @@
 vim9script
 
-const terminal_cmd_defaults = {modes: ['n', 't'], silent: true, clear_cmdline: false, doc_section: 'Terminal'}
+const terminal_cmd_defaults = {modes: ['n', 't'], silent: true, clear_cmdline: false, lazy: 'vim-floaterm', doc_section: 'Terminal'}
 
 const floaterm_maps = [
   {lhs: '<F7>', cmd: 'FloatermNew', desc: 'new-terminal', doc_desc: 'new terminal'},

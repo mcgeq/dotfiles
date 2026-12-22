@@ -29,10 +29,10 @@
 	path = vimrc/pack/mcge/start/ultisnips
 	url = https://github.com/SirVer/ultisnips.git
 [submodule "vim-vista.vim"]
-	path = vimrc/pack/mcge/start/vista.vim
+	path = vimrc/pack/mcge/opt/vista.vim
 	url = https://github.com/liuchengxu/vista.vim.git
 [submodule "vim-clap"]
-	path = vimrc/pack/mcge/start/vim-clap
+	path = vimrc/pack/mcge/opt/vim-clap
 	url = https://github.com/liuchengxu/vim-clap.git
 [submodule "vim-css-color"]
 	path = vimrc/pack/mcge/start/vim-css-color
@@ -44,7 +44,7 @@
 	path = vimrc/pack/mcge/start/vim-airline-themes
 	url = https://github.com/vim-airline/vim-airline-themes.git
 [submodule "vim-floaterm"]
-	path = vimrc/pack/mcge/start/vim-floaterm
+	path = vimrc/pack/mcge/opt/vim-floaterm
 	url = https://github.com/voldikss/vim-floaterm.git
 [submodule "vim-molokai"]
 	path = vimrc/pack/mcge/start/molokai

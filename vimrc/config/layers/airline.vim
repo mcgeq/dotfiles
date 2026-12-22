@@ -15,6 +15,8 @@ var defaults = {
   tabline_formatter: 'unique_tail',
   tabline_buffer_nr_show: true,
   battery_enabled: true,
+  # vista.vim 已迁 opt：启动时禁用其扩展，待 vista 加载后由 AfterLoad 启用
+  vista_extension_enabled: false,
   whitespace_mixed_indent_always: false,
   left_sep: ' ',
   left_alt_sep: '|',

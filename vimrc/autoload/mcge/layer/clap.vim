@@ -2,7 +2,7 @@ vim9script
 # ============================================================================
 # 层实现: navigation / Clap
 # 作者: mcge <mcgeq@outlook.com>
-# 说明: 配置 Clap 搜索界面与 provider 行为。（入口 mcge#layer#clap#Init()，由 init.vim 预热）
+# 说明: 配置 Clap 搜索界面与 provider 行为。（入口 mcge#layer#clap#Init()，由 EnsurePlugin 按需触发）
 # ============================================================================
 
 execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/clap.vim')
@@ -58,11 +58,14 @@ enddef
 def g:ClapHealthCheck(): dict<any>
   var rg_available = executable('rg')
   var fd_available = executable('fd')
+  var maple_path = g:mcge_customvimrcdir .. '/pack/mcge/opt/vim-clap/bin/maple' .. (has('win32') ? '.exe' : '')
+  var maple_available = executable('maple') || filereadable(maple_path)
 
   return g:BuildManagedCommandModuleHealth('clap', 'Clap', config, 'Clap', {
     theme: config.theme,
     rg_available: rg_available,
     fd_available: fd_available,
+    maple_available: maple_available,
   })
 enddef
 

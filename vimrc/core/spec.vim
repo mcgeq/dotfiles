@@ -76,4 +76,47 @@ def g:EnsurePlugin(name: string, module_id: string = '', after: string = ''): bo
   return mcge#trigger#EnsurePlugin(name, module_id, after)
 enddef
 
+# 为 start: false 且声明 on_cmd 的插件注册延迟命令桩；
+# 首次调用命令时先 EnsurePlugin（配置层 → packadd → after），再分派真实命令。
+def g:RegisterLazyPluginCommands()
+  for spec in g:GetResolvedPluginSpecs()
+    if get(spec, 'start', true) || !g:PluginSpecEnabled(spec)
+      continue
+    endif
+    const plugin_name = spec.name
+    for command_name in get(spec, 'on_cmd', [])
+      if exists(':' .. command_name) > 0
+        continue
+      endif
+      execute $'command! -nargs=* -bang -bar -range {command_name} call g:DispatchLazyPluginCommand({string(plugin_name)}, {string(command_name)}, <q-args>, <bang>0, <line1>, <line2>, <range>)'
+    endfor
+  endfor
+enddef
+
+def g:DispatchLazyPluginCommand(
+  plugin_name: string,
+  command_name: string,
+  qargs: string,
+  bang: bool,
+  line1: number,
+  line2: number,
+  range_count: number,
+)
+  if !g:EnsurePlugin(plugin_name)
+    return
+  endif
+
+  var invocation = command_name
+  if bang
+    invocation ..= '!'
+  endif
+  if range_count > 0
+    invocation = $':{line1},{line2}' .. invocation
+  endif
+  if !empty(qargs)
+    invocation ..= ' ' .. qargs
+  endif
+  execute invocation
+enddef
+
 # vim: set ft=vim sw=2 ts=2 sts=2 et:

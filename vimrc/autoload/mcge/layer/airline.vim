@@ -26,6 +26,7 @@ def g:InitAirline(user_config: dict<any> = {})
     'airline#extensions#tabline#formatter': config.tabline_formatter,
     'airline#extensions#tabline#buffer_nr_show': config.tabline_buffer_nr_show,
     'airline#extensions#battery#enabled': config.battery_enabled,
+    'airline#extensions#vista#enabled': config.vista_extension_enabled,
     'airline#extensions#whitespace#mixed_indent_always': config.whitespace_mixed_indent_always,
     airline_left_sep: config.left_sep,
     airline_left_alt_sep: config.left_alt_sep,

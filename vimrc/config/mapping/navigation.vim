@@ -1,10 +1,10 @@
 vim9script
 
 const normal_group_defaults = {modes: 'n'}
-const search_cmd_defaults = {mode: 'n', silent: true, doc_section: 'Search and Navigation'}
-const search_nowait_cmd_defaults = {mode: 'n', silent: true, nowait: true, doc_section: 'Search and Navigation'}
-const visual_search_cmd_defaults = {mode: 'x', silent: true, doc_section: 'Search and Navigation'}
-const vista_cmd_defaults = {mode: 'n', silent: true, nowait: true, doc_section: 'Vista'}
+const search_cmd_defaults = {mode: 'n', silent: true, lazy: 'vim-clap', doc_section: 'Search and Navigation'}
+const search_nowait_cmd_defaults = {mode: 'n', silent: true, nowait: true, lazy: 'vim-clap', doc_section: 'Search and Navigation'}
+const visual_search_cmd_defaults = {mode: 'x', silent: true, lazy: 'vim-clap', doc_section: 'Search and Navigation'}
+const vista_cmd_defaults = {mode: 'n', silent: true, nowait: true, lazy: 'vista.vim', doc_section: 'Vista'}
 
 const navigation_whichkey_groups = [
   {path: 'b', name: '+buffer'},

@@ -99,6 +99,9 @@ g:LoadFile(config_root .. '/config/plugins.vim')
 # 用户覆盖契约：必须在各层配置加载前生效
 LoadReadable(config_root .. '/user/config.vim')
 
+# 为 opt/ 按需插件注册 :Clap / :Vista / :Floaterm* 等延迟命令桩
+g:RegisterLazyPluginCommands()
+
 def LoadPlannedFiles(plan: list<dict<any>>)
   for entry in plan
     const dir_path = entry.dir
@@ -135,8 +138,6 @@ const layer_load_plan = [
   {ids: ['appearance', 'colorscheme', 'airline', 'startify', 'whichkey']},
   {ids: ['coc']},
   {ids: ['gutter']},
-  {ids: ['clap', 'vista']},
-  {ids: ['floaterm']},
   {ids: ['tabsize', 'commenter', 'snippets', 'multi_cursor', 'match_pair', 'whitespace', 'tags']},
 ]
 LoadPlannedLayers(layer_load_plan)

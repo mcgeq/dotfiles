@@ -2,7 +2,7 @@ vim9script
 # ============================================================================
 # 层实现: terminal / Floaterm
 # 作者: mcge <mcgeq@outlook.com>
-# 说明: 配置 Floaterm 浮动终端行为。（入口 mcge#layer#floaterm#Init()，由 init.vim 预热）
+# 说明: 配置 Floaterm 浮动终端行为。（入口 mcge#layer#floaterm#Init()，由 EnsurePlugin 按需触发）
 # ============================================================================
 
 execute 'source ' .. fnameescape(g:CONFIG_LAYERS_DIR .. '/floaterm.vim')
