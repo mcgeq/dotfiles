@@ -4,7 +4,7 @@
 
 [English Documentation](./README.md)
 
-基于 **Vim9script** 的生产级 Vim 配置，采用清晰且显式的目录架构、智能懒加载和完整的 CoC.nvim LSP 支持。
+基于 **Vim 9.2+** 与 **Vim9script** 的生产级 Vim 配置，采用单一声明式插件清单、基于 Vim 原生 `autoload`/`packadd` 的按需加载，以及完整的 CoC.nvim LSP 支持。在 Vim 中执行 `:help mcge` 可查看内置帮助文档。
 
 ---
 
@@ -13,27 +13,28 @@
 ### 🏗️ 混合架构
 
 ```
-Bootstrap → Core → Modules → Config → Local
-   ↓         ↓        ↓         ↓        ↓
-  环境     功能     功能模块   简单配置  用户配置
+Bootstrap → Core → Config + User → Layers → Mappings → Local
+   ↓         ↓          ↓           ↓         ↓         ↓
+ 环境选项   运行时    清单与门禁   数据与实现  按键映射  机器本地
 ```
 
 - **Bootstrap** - 环境初始化、常量定义、基础设置
-- **Core** - 错误处理、工具函数、模块加载器、健康检查
-- **Modules** - 承载真实功能初始化逻辑的模块
-- **Config** - 共享映射和插件原生静态配置
-- **Local** - 用户级覆盖和机器本地变量
+- **Core** - 文件加载器、兼容门禁、声明式按键注册表、插件 spec 与 `EnsurePlugin()`、健康检查，以及 `runner`/`workspace` 命令入口桩
+- **Config** - 单一插件清单（`plugins.vim`）、Vim 9.2 原生层（`native.vim`）、各层配置数据（`layers/`）、共享按键映射（`mapping/`）
+- **Autoload** - 各层初始化实现（`mcge#layer#<id>#Init()`）、按需插件触发器（`mcge#trigger#EnsurePlugin()`）、惰性 runner/workspace 实现
+- **User / Local** - 稳定的用户覆盖契约（`user/`）与机器本地变量（`local/`）
 
-语言相关行为现在统一放在 `after/ftplugin`，通过 Vim 原生运行时机制按文件类型加载，而不是额外维护一套自定义语言加载器。
+语言相关行为统一放在 `after/ftplugin`，通过 Vim 原生运行时机制按文件类型加载，而不是额外维护一套自定义语言加载器。
 
 目录职责约定见 [ARCHITECTURE.md](./ARCHITECTURE.md)。
 
-### ⚡ 性能优化
+### ⚡ 性能与按需加载
 
-- **智能懒加载** - 只在合适的地方启用延迟加载
+- **单一插件清单** - `config/plugins.vim` 是唯一插件数据源（31 项：28 `start` + 3 `opt`）
+- **原生按需加载** - `vim-clap`、`vista.vim`、`vim-floaterm` 位于 `pack/mcge/opt/`，由冷启动命令桩或带 `lazy` 标记的映射在首次使用时经 `EnsurePlugin()` 加载；`runner`/`workspace` 实现在首次命令时经 autoload 加载
+- **Vim 9.2 原生层** - `config/native.vim` + `core/compat.vim` 提供原生选项、内置 opt 包与命令行补全的能力门禁
 - **性能监控** - 内置启动时间追踪和模块加载统计
-- **健康检查** - 自动检测配置、依赖和插件状态
-- **延迟初始化** - 非关键模块延迟加载
+- **健康检查** - 自动检测配置、依赖、模块状态与插件状态
 
 ### 🗂️ 工作区流
 
@@ -86,7 +87,7 @@ Bootstrap → Core → Modules → Config → Local
 ### 系统要求
 
 **必需**
-- Vim 9.0+（使用 `vim9script`；Neovim 请使用单独的 `nvim/` 配置）
+- Vim 9.2+（已在 9.2.340 验证；使用 `vim9script` 与 Vim 9.2 原生选项；Neovim 请使用单独的 `nvim/` 配置）
 - Node.js 16+ (CoC.nvim)
 - Git
 
@@ -152,15 +153,18 @@ vimrc/
 │   ├── environment.vim         # 环境检测
 │   └── settings.vim            # 基础 Vim 设置
 ├── core/                       # 核心功能
+│   ├── compat.vim              # Vim 9.x 版本与特性门禁
 │   ├── error_handler.vim       # 错误处理
 │   ├── utils.vim               # 工具函数
-│   ├── loader.vim              # 模块加载器
-│   ├── keymap.vim              # 声明式按键映射辅助
-│   ├── module.vim              # 共享模块辅助
-│   ├── runner.vim              # 统一 build/run/test 辅助
-│   ├── workspace.vim           # 项目根、会话、终端辅助
+│   ├── loader.vim              # 文件加载与统计
+│   ├── keymap.vim              # 声明式按键映射注册表
+│   ├── module.vim              # 共享模块与健康检查辅助
+│   ├── spec.vim                # 单一插件清单与 EnsurePlugin()
+│   ├── workspace.vim           # 项目根命令入口桩
+│   ├── runner.vim              # 统一 build/run/test 命令入口桩
 │   └── health.vim              # 健康检查系统
 ├── config/                     # 声明式配置数据
+│   ├── plugins.vim             # 单一插件清单（31 项）
 │   ├── layers/                 # 各层配置数据（<id>.vim，一层一文件）
 │   ├── native.vim              # Vim 9.2 原生能力与 feature gate
 │   ├── mapping/                # 统一的按键映射归属
@@ -169,36 +173,44 @@ vimrc/
 │   │   ├── git.vim             # Git 快捷键
 │   │   ├── lsp.vim             # CoC/LSP 快捷键
 │   │   ├── navigation.vim      # Clap/Vista 快捷键
+│   │   ├── quickfix.vim        # Quickfix 快捷键
 │   │   ├── runner.vim          # 共享运行/测试快捷键
 │   │   ├── terminal.vim        # Floaterm 快捷键
 │   │   ├── workspace.vim       # 项目/会话/终端上下文快捷键
 │   │   └── ui.vim              # Which-key 触发键
 │   └── coc-settings.json       # CoC JSON 配置
-├── autoload/mcge/layer/        # 各层实现（mcge#layer#<id>#Init()）
+├── autoload/mcge/
+│   ├── layer/                  # 各层实现（mcge#layer#<id>#Init()）
+│   ├── trigger.vim             # EnsurePlugin() / LoadLayer() / EnsureCocExt()
+│   ├── runner.vim              # 惰性 runner 工作流实现
+│   └── workspace.vim           # 惰性 workspace 工作流实现
+├── user/                       # 用户覆盖契约（config.vim、keymaps.vim）
+├── local/                      # 用户自定义配置
+│   ├── user_env.vim            # 用户环境变量
+│   ├── user_settings.vim       # 用户设置
+│   └── *.example.vim           # 覆盖示例
 ├── after/
 │   └── ftplugin/               # 标准文件类型局部配置
 │       ├── ftplugin.template.vim
 │       ├── python.vim
+│       ├── qf.vim
 │       ├── rust.vim
 │       ├── typescript.vim
 │       ├── typescriptreact.vim
 │       ├── vim.vim
 │       └── zig.vim
-├── local/                      # 用户自定义配置
-│   ├── user_env.vim            # 用户环境变量
-│   ├── module_overrides.example.vim
-│   ├── user_mappings.example.vim
-│   ├── user_settings.example.vim
-│   ├── user_settings.vim       # 用户设置
-│   ├── module_overrides.vim    # 可选的模块配置覆盖
-│   └── user_mappings.vim       # 可选的个人快捷键
-├── user/                       # 用户覆盖契约（config.vim、keymaps.vim）
+├── doc/
+│   └── mcge.txt                # :help mcge 内置帮助
+├── scripts/                    # 键位文档生成与验收门禁
+├── tests/                      # 无头 Vim 键位契约断言
+├── vimrc.txt                   # 安装到 %USERPROFILE%\vimfiles\vimrc 的模板
 └── pack/mcge/
-    ├── start/                  # 启动时加载插件（20）
+    ├── start/                  # 启动时加载插件（28）
     └── opt/                    # 按需加载插件：vim-clap、vista.vim、vim-floaterm（3）
 ```
 
 **设计原则：**
+- **config/plugins.vim** - 唯一插件数据源（`start`/`opt`、`on_cmd`、`after` 钩子）
 - **config/layers/** - 声明式各层配置数据（`g:Get<Name>LayerConfig()`）
 - **autoload/mcge/layer/** - 各层初始化实现（`mcge#layer#<id>#Init()`）
 - **config/mapping/** - 集中管理共享映射，通过 `core/keymap.vim` 注册
@@ -350,28 +362,32 @@ g:SetModuleOverride('clap', {layout: {width: '90%'}})
 对共享映射、报告和整体状态，优先使用这些统一入口：
 
 ```vim
-:CheckHealth             " 共享健康检查
+:CheckHealth             " 共享健康检查（核心 + 模块检查）
 :VimrcLoadReport         " 模块加载报告
 :VimStartupTime          " 启动耗时
+:VimNativeFeatures       " Vim 9.2 原生能力汇总
+:CocOnDemand             " 列出 CoC 按需扩展分组
 ```
 
-现在 `CheckHealth` 也会更直观地显示模块信息，包括 `module_id`、是否存在
-本地 override、override 的键，以及模块 config 键摘要。
+`CheckHealth` 会直观显示 `module_id`、本地 override 键与配置键摘要。懒加载的
+`opt/` 插件健康检查函数（`g:ClapHealthCheck()`、`g:VistaHealthCheck()`、
+`g:FloatermHealthCheck()`）在该插件首次触发后才可用。
 
 修改 `config/mapping/*.vim`、`core/keymap.vim` 或 which-key 注册表行为后，
 请执行：
 
 ```powershell
-pwsh -File vimrc/scripts/verify_keymaps.ps1
+pwsh -File vimrc/scripts/verify_all.ps1      # 3/3 断言（键位契约 + 文档零 diff）
+pwsh -File vimrc/scripts/verify_keymaps.ps1  # 仅重新生成 docs/keymaps.md
 ```
 
-这个脚本会重新生成 `docs/keymaps.md`，并检查编码与格式。
+`verify_all.ps1` 校验前缀即分组、同 mode lhs 唯一、finder 命名空间无 `CocList`，
+以及生成的键位文档零 diff。
 
 ### 插件级状态
 
-调试具体插件时，再使用插件原生命令。
-常见例子有 `:CocInfo`、`:Vista info`、`:Clap files`，但实际可用命令取决于
-当前启用的模块。
+调试具体插件时，再使用插件原生命令，例如 `:CocInfo`、`:Vista info`、`:Clap files`。
+`opt/` 插件的首个命令或映射会自动先执行 `EnsurePlugin()`，再分派真实命令。
 
 ---
 
@@ -389,14 +405,11 @@ pwsh -File vimrc/scripts/verify_keymaps.ps1
 
 ### 添加插件
 
-```bash
-cd pack/mcge/start
-git clone https://github.com/author/plugin-name
-```
-
-添加插件后，请按 [ARCHITECTURE.md](./ARCHITECTURE.md) 的层约定，分别在
-`config/layers/<id>.vim` 与 `autoload/mcge/layer/<id>.vim` 落地，
-再接入 `init.vim` 的 `layer_load_plan`，或放到 `after/ftplugin/`。
+1. 在 `pack/mcge/start/`（或按需插件用 `pack/mcge/opt/`）添加 git submodule。
+2. 在 `config/plugins.vim` 登记一条 spec（`name`、`layer`、`start`、`config`，`start: false` 时补 `on_cmd`）。
+3. 按 [ARCHITECTURE.md](./ARCHITECTURE.md) 的层约定，分别在 `config/layers/<id>.vim`
+   与 `autoload/mcge/layer/<id>.vim` 落地，再接入 `init.vim` 的 `layer_load_plan`
+   （`opt/` 插件由 `EnsurePlugin()` 自动加载）。
 
 ### 添加 CoC 扩展
 
@@ -410,15 +423,17 @@ git clone https://github.com/author/plugin-name
 
 ```vim
 :CheckHealth
-:call g:ClapHealthCheck()
-:call g:VistaHealthCheck()
 :call g:AirlineHealthCheck()
 ```
+
+`opt/` 层请先触发插件（如 `:Clap files`），再调用 `g:ClapHealthCheck()` /
+`g:VistaHealthCheck()` / `g:FloatermHealthCheck()`。
 
 ---
 
 ## 🔗 相关资源
 
+- [`:help mcge`](./doc/mcge.txt) - Vim 内置帮助文档
 - [Vim 9 文档](https://vimhelp.org/vim9.txt.html)
 - [CoC.nvim](https://github.com/neoclide/coc.nvim)
 - [vim-clap](https://github.com/liuchengxu/vim-clap)

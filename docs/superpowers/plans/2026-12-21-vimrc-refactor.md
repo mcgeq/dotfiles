@@ -346,7 +346,7 @@ const plugins = [
 | **4 spec 驱动** ✅ 已完成 2026-12-21 | 单一插件数据源 + 按需触发 | 提交 `94350f5`、`39d4634`、`eada06c`、`e3363c1`、`6bb7bfb`：新建 `config/plugins.vim`（23 插件唯一清单）、`core/spec.vim`（解析/深合并/feature gate/`g:EnsurePlugin` 门面）、`autoload/mcge/trigger.vim`（先层配置→后 `packadd`→`after` 补偿，幂等）；精简 `core/loader.vim` 删除零调用懒加载 API；`core/keymap.vim` 支持映射 `lazy` 注入；`core/health.vim` 识别 `pending`；`init.vim` 将 bootstrap/core/user/local 统一走 `g:LoadFile()`；`runner`/`workspace` 改为 `core/` 命令桩 + `autoload/mcge/{runner,workspace}.vim` 真惰性；runner/workspace 调 Floaterm 前 `EnsurePlugin('vim-floaterm')` | 插件表 23 项与 `pack/mcge/start/` 目录一一对应；`:VimrcLoadReport` 44 total / 43 loaded / 1 failed（`appearance` E954）；`:CheckHealth` 6 OK / 2 warn / 1 error 与阶段 3 一致；`verify_keymaps.ps1` 通过且 `docs/keymaps.md` 正文零 diff；`EnsurePlugin('vim-clap')` 后 `clap#provider#yanks#init` 与 `#ClapYanksCollect` 生效；`RunnerInfo`/`ProjectInfo` 首次调用惰性激活；启动 9 轮中位 **883 ms**、`:VimStartupTime` **195.25 ms**（无提速宣称）。已知既有问题：`GetModuleHealthFunctions()` 因 `getcompletion()` 返回带 `()` 导致模块 health 未被收集（本阶段未改基线口径）。详见 `.workbuddy/baseline/2026-12-21/STAGE4.md` | `git revert` 5 个子提交，或还原 5 个核心/配置/触发器文件与 runner/workspace 路径 |
 | **5 插件迁移** ✅ 主体完成 2026-12-22（maple 待定） | 3 个 `start → opt`，冷启动不再加载 | 提交 `be8bdf3`：`git mv` `vim-clap` / `vista.vim` / `vim-floaterm` 到 `opt/`（`.gitmodules` 与子模块 worktree 自动同步）；`config/plugins.vim` 三项改 `start: false`、`on_cmd` 列全（`Clap` / `Vista` / `Floaterm*` 11 命令）；`core/spec.vim` 新增 `g:RegisterLazyPluginCommands()` + `g:DispatchLazyPluginCommand()` 延迟命令桩（参数/bang/range 保留）；`navigation.vim` / `terminal.vim` defaults 加 `lazy`；`init.vim` 移除三层预热并在 `user/config.vim` 后注册命令桩；airline vista 扩展启动禁用、`mcge#layer#vista#AfterLoad()` 于 packadd 后重启用并初始化；clap health 增加 `maple_available` | 启动 `40/41` loaded（`clap`/`vista`/`floaterm` 层未加载；`appearance` E954 失败不变）；三插件冷启动命令桩存在、`loaded_*` 均为 0；经命令桩/映射首触后 `loaded_*`=1、layer=true、`#ClapYanksCollect` 与 airline vista 扩展生效；`verify_keymaps.ps1` 通过且 `docs/keymaps.md` 正文零 diff；health 6 OK / 2 warn / 1 error；启动 9 轮 810–1258 ms（中位 1115 ms）、`:VimStartupTime` 231.38 ms（环境噪声明显，无提速宣称）。**maple.exe 未安装**：首次 `install.ps1` 下载被截断（770 KB，PE 段需约 28 MB，无法执行），已删除；无 maple 时 Clap 降级可加载（`maple_available=false`），是否重下待拍板。详见 `.workbuddy/baseline/2026-12-21/STAGE5.md` | `git revert be8bdf3` + 还原文档与 `.gitmodules`（`opt/ → start/`） |
 | **6 键位与新增插件** ✅ 已完成 2026-12-22 | 消除冲突、引入 B 档、补门禁 | 提交 `8d9c6b3`：`lsp.vim` 删 8 条 CocList 通用搜索与 `<space>p` resume，原 `<space>a/l/c/o/s/j/k` 全部收进 `<leader>lc*`（`lcd/lco/lcs/lce/lcc/lcj/lck`），新增 which-key `l=+lsp`、`lc=+coc`；`workspace.vim` 终端分组由 `l` 改为 `T`（`<leader>Tt/Tp/Tb`）以对齐 6.3；新增 `scripts/verify_all.ps1`、`tests/keymap_contract.vim`（前缀即分组 / 同 mode lhs 唯一 / `f*`/`o*`/`p` 无 CocList）并同步 README/键位文档。提交 `784fc61`：新增 8 个 B 档子模块（`vim-qf-preview`、`vim-qf-history`、`vim-repeat`、`targets.vim`、`vim-wordmotion`、`vim-unimpaired`、`vim-easy-align`、`undotree`）并登记入 `config/plugins.vim`（31 项）；修正 matchup 误占 bare `i`/`a` 为 `i%`/`a%`，`i`/`a` 交给 targets；qa `ga`→EasyAlign、`U`→UndotreeToggle、`qh`/`ql`→Chistory/Lhistory、`after/ftplugin/qf.vim` qf 窗口 `p` 预览；新增 `wordmotion` 层与预热 | `verify_all.ps1` 3/3 断言通过（205 mode+lhs 唯一、`docs/keymaps.md` 零 diff）；31 项 spec 与 28 start + 3 opt 目录一一对应；`:VimrcLoadReport` 42/43 loaded（`appearance` E954 失败不变）；health 6 OK / 2 warn / 1 error；实测 `diw`/`di"`/`da"`/`ci(`、camelCase `w`、qf 预览 popup、命令 `Chistory/Lhistory/UndotreeToggle/EasyAlign` 均生效。详见 `.workbuddy/baseline/2026-12-21/STAGE6.md` | `git revert 8d9c6b3 9cb1f12 784fc61` 并 `git submodule deinit -f` 清理 8 个新子模块 |
-| **7 文档与门禁** | 口径准确、可复现 | 更新 `README.md`（Vim 9.0+ → 9.2；删改 "Smart Lazy Loading / Deferred Init"）；补 `doc/mcge.txt`、`ARCHITECTURE.md` 所有权表 | `git diff --check`；文档生成零 diff；实测 `--startuptime` 与阶段 0 对照 | 文档回滚 |
+| **7 文档与门禁** ✅ 已完成 2026-12-22 | 口径准确、可复现 | 更新 `README.md` / `README_CN.md`（Vim 9.2+、以单一 spec 与原生按需加载替换 Smart Lazy Loading / Deferred Init）；新增 `doc/mcge.txt` + `doc/tags`；`ARCHITECTURE.md` 补目录所有权表并修正 28 start + 3 opt；核对 `vimrc.txt` 与 `$HOME\vimfiles\vimrc` 一致 | `git diff --check` 通过；`verify_all.ps1` 3/3、键位文档零 diff；`:help mcge` 可打开；9 轮 `--startuptime` 中位 **859 ms**（阶段 0 基线 1055 ms，约 −18.6%）、`:VimStartupTime` **156.20 ms**（基线 239.22 ms）；核心 health 6 OK / 2 warn / 1 error 不变，模块级 14 项已由 `06c0ea6` 修复收集。详见 `.workbuddy/baseline/2026-12-21/STAGE7.md` | 阶段 7 提交回滚并删除 `vimrc/doc/{mcge.txt,tags}` |
 
 ---
 
@@ -406,7 +406,7 @@ pwsh -File vimrc/scripts/verify_keymaps.ps1
 | 层加载计划 | `vimrc/init.vim` 的 `layer_load_plan` / `LoadPlannedLayers` |
 | 声明式键位注册表 | `vimrc/core/keymap.vim` |
 | 未调用的懒加载 API | `vimrc/core/loader.vim`（阶段 4 删除） |
-| 健康检查状态判定 | `vimrc/core/health.vim:119-121` |
+| 健康检查状态判定 | `vimrc/core/health.vim`（`GetModuleHealthFunctions` 于 `06c0ea6` 修复） |
 | Clap 映射（31 条） | `vimrc/config/mapping/navigation.vim:18-58` |
 | Clap 配置数据 / 实现 | `vimrc/config/layers/clap.vim` / `vimrc/autoload/mcge/layer/clap.vim` |
 | Clap `VimEnter` 补偿点 | `vimrc/pack/mcge/opt/vim-clap/plugin/clap.vim:88` |
@@ -415,7 +415,7 @@ pwsh -File vimrc/scripts/verify_keymaps.ps1
 | startify Clap 入口 | `vimrc/autoload/mcge/layer/startify.vim` |
 | Clap 高亮集成 | `vimrc/autoload/mcge/layer/colorscheme.vim` |
 | 子模块恢复 | `restore-submodules.ps1:85`（动态读 `.gitmodules`） |
-| README 待修正口径 | `vimrc/README.md:7,33,36,89` |
+| README 口径 | 阶段 7 已对齐 Vim 9.2+ 与原生按需加载（`vimrc/README.md`、`README_CN.md`） |
 
 ## 附录 B：决策记录（ADR 风格）
 

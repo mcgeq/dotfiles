@@ -1,0 +1,240 @@
+*mcge.txt*	Vim 9.2+ configuration reference				*mcge*
+
+Author:  mcge <mcgeq@outlook.com>
+Config:  https://github.com/mcgeq/dotfiles (vimrc/)
+Version: 2.1.0 (refactor stages 0-7)
+
+==============================================================================
+CONTENTS							*mcge-contents*
+
+    1. Entry point ...................................... |mcge-entry|
+    2. Architecture .................................... |mcge-architecture|
+    3. Plugin spec & on-demand loading ................... |mcge-plugins|
+    4. Native Vim 9.2 layer ............................. |mcge-native|
+    5. Keymaps & generated docs ......................... |mcge-keymaps|
+    6. Reports & health checks .......................... |mcge-health|
+    7. User overrides .................................. |mcge-overrides|
+    8. Verification gates .............................. |mcge-verification|
+    9. Troubleshooting ................................. |mcge-troubleshooting|
+
+==============================================================================
+1. ENTRY POINT							*mcge-entry*
+
+Vim reads the second user vimrc on Windows:
+    %USERPROFILE%\vimfiles\vimrc        (Linux/macOS: ~/.vimrc)
+
+That file is installed from |vimrc.txt| by `install.bat` / `install.sh`. It
+sets private variables (paths, shell, author), calls SetPackPath() with
+g:mcge_customvimrcdir, and finally sources:
+
+    <g:mcge_customvimrcdir>/init.vim
+
+`init.vim` is the declarative main entry point. It adds the config root to
+&runtimepath (so this `doc/mcge.txt` is visible to `:help mcge`) and loads
+bootstrap/, core/, config/, user/, layer/, mapping/, and local/ through
+g:LoadFile() so :VimrcLoadReport can track them.
+
+Requirements:
+    Vim 9.2+     (tested on 9.2.340; vim9script and 9.2 native options)
+    Node.js 16+  (CoC.nvim)
+    Git, rg, fd, ctags (recommended)
+
+==============================================================================
+2. ARCHITECTURE						*mcge-architecture*
+
+    Bootstrap -> Core -> Config + User -> Layers -> Mappings -> Local
+         |          |           |           |          |          |
+     Env/Opts   Runtime    Spec/Gates   Data+Impl   Keymaps    Machine
+
+    bootstrap/   Environment detection, constants, baseline settings only.
+    core/        Runtime: loader, compat gates, error handler, utils,
+                 keymap registry, module helpers, spec/EnsurePlugin,
+                 health, and thin runner/workspace command stubs.
+    config/      Declarative data: plugins.vim (single plugin spec),
+                 native.vim, layers/*.vim, mapping/*.vim, coc-settings.json.
+    autoload/mcge/
+                 Layer implementations (layer/<id>.vim, export def Init()),
+                 trigger.vim (EnsurePlugin), runner.vim, workspace.vim.
+    user/        Stable override contract: config.vim (before layers),
+                 keymaps.vim (after mappings).
+    local/       Machine-local / private overrides, uninstalled by default.
+    after/ftplugin/
+                 Vim-native filetype-local settings and mappings.
+    doc/         This help file (run `:helptags <config_root>/doc` after edits).
+    scripts/     Keymap doc generation and verification gates.
+    tests/       Headless Vim keymap contract assertions.
+    pack/mcge/   Git submodule plugins: 28 in start/, 3 in opt/.
+
+Directory ownership rules and the two-file layer template are documented in
+ARCHITECTURE.md and README.md / README_CN.md.
+
+Vim9script constraints (verified during refactor):
+    - Use `export def Init()` in autoload files; `def mcge#...#init()` is E1263.
+    - Global Vim9 `def` names must start with a capital (E1267).
+    - Use `var defaults` + `deepcopy()` in data files; `const` recursively
+      locks nested lists/dicts and breaks legacy plugins (E741).
+    - :command and autocmd must call stable g:* wrappers, never <SNR> funcs.
+
+==============================================================================
+3. PLUGIN SPEC & ON-DEMAND LOADING				*mcge-plugins*
+
+`config/plugins.vim` is the single source of truth (31 entries: 28 start + 3
+opt). Each entry declares:
+
+    name      Directory under pack/mcge/{start,opt}/ and packadd name
+    layer     Functional group (ui / lsp / git / navigation / terminal / editor)
+    start     true: loaded at startup; false: loaded on demand via packadd
+    config    Layer entry mcge#layer#<id>#Init (called before packadd)
+    on_cmd    Commands that trigger loading for opt/ plugins
+    on_map    Representative keys for documentation (authoritative: mapping/)
+    on_event  Optional event trigger hint
+    after     Optional hook called after packadd to compensate missed VimEnter
+
+g:GetPluginSpecs() / g:GetPluginSpec() / g:ResolvePluginSpec() /
+g:GetEnabledPluginSpecs() are provided by core/spec.vim.
+
+Lazy loading uses three native mechanisms, no custom eventignore:
+    a. opt/ plugins: `vim-clap`, `vista.vim`, `vim-floaterm` live in
+       pack/mcge/opt/. g:RegisterLazyPluginCommands() installs command stubs
+       for their on_cmd list (preserving -bang, -range, -nargs, -bar). Typing
+       :Clap, :Vista, or :FloatermNew on a cold start calls g:EnsurePlugin()
+       first, then redefines and dispatches the real command.
+    b. Mapping triggers: mapping specs with `lazy: '<plugin-name>'` prepend
+       `call g:EnsurePlugin('<plugin>')<Bar>` to the real rhs only; generated
+       docs and which-key keep the original command.
+    c. Native autoload: layer implementations and the workflow bodies of
+       runner / workspace are sourced on first call.
+
+g:EnsurePlugin('vim-clap') executes in strict order:
+    config layer -> packadd -> after hook (idempotent; see autoload/mcge/trigger.vim)
+This order matters because plugins such as vista.vim and vim-floaterm write
+their defaults back to g: during plugin source.
+
+Clap's optional Rust backend (maple) is detected in this order:
+    target/release/maple[.exe] -> bin/maple[.exe] -> PATH
+Build it with `cargo build --release` in pack/mcge/opt/vim-clap (toolchain
+pinned to 1.91 by rust-toolchain.toml). Without maple, Clap falls back to its
+legacy path and still loads.
+
+==============================================================================
+4. NATIVE VIM 9.2 LAYER					*mcge-native*
+
+core/compat.vim provides cached feature/option/function/patch gates:
+    g:VimHas(), g:VimHasOption(), g:VimHasFunc(), g:VimPatch(),
+    g:VimNativeFeatures(), g:VimNativeFeatureSummary()
+
+config/native.vim enables (all overridable via g:mcge_native_config):
+    smartcase, undofile, scrolloff, smoothscroll, virtualedit=block,
+    completeopt fuzzy/nearest, ^5-bounded `complete`, wildtrigger cmdline
+    autocompletion, and dist opt packages (editorconfig, hlyank, nohlsearch,
+    cfilter, osc52, comment). `autocomplete` is off by default to avoid
+    double popups with CoC.
+
+    :VimNativeFeatures    " show active native capabilities
+
+==============================================================================
+5. KEYMAPS & GENERATED DOCS					*mcge-keymaps*
+
+Shared mappings are owned by config/mapping/*.vim and registered through
+core/keymap.vim (g:MapMany / g:CmdMapMany / g:PlugMapMany / g:MapSpec).
+Leader is <Space>. Representative namespaces:
+
+    <leader>p, <leader>/, <leader>sg     Clap search
+    <leader>lc*                          CoC status/list commands
+    <leader>r*                           Runner
+    <leader>P*, <leader>m*, <leader>T*   Workspace, session, terminal
+    <leader>vv, <leader>vf               Vista outline
+    <leader>qh, <leader>ql               Quickfix history
+    ga, U                                EasyAlign, Undotree
+
+The complete authoritative table is generated into docs/keymaps.md.
+
+Contract invariants (enforced by scripts/verify_all.ps1):
+    - prefix-as-group: a bare leader action is never also a namespace prefix
+    - same-mode lhs uniqueness (205 mode+lhs pairs)
+    - <leader>f*, <leader>o*, <leader>p contain no CocList finder
+    - generated docs/keymaps.md has zero diff
+
+==============================================================================
+6. REPORTS & HEALTH CHECKS					*mcge-health*
+
+    :CheckHealth             " Core + module health report
+    :VimrcLoadReport         " Loaded/failed files and load time
+    :VimStartupTime          " Config-side startup timing
+    :VimNativeFeatures       " Vim 9.2 feature summary
+    :CocOnDemand             " List on-demand CoC extension groups
+    :CocLspInfo              " CoC extension summary
+
+core/health.vim collects all g:*HealthCheck() functions from getcompletion()
+(stripping the trailing `()`), so module checks appear under categorized
+Modules sections. Lazy opt/ module health functions (g:ClapHealthCheck(),
+g:VistaHealthCheck(), g:FloatermHealthCheck()) are defined only after their
+plugin layer is loaded; call them after triggering the plugin.
+
+g:ClapHealthCheck() reports maple_available and maple_binary along with rg/fd
+availability. maple is optional and never an error.
+
+==============================================================================
+7. USER OVERRIDES						*mcge-overrides*
+
+Layer config data:
+    user/config.vim loads before all layers. Use:
+        g:SetModuleOverride('colorscheme', {scheme: 'desert'})
+        g:SetModuleOverrides({clap: {layout: {width: '90%'}}})
+    It also forwards local/module_overrides.vim for compatibility.
+
+Personal mappings:
+    user/keymaps.vim loads after config/mapping/*.vim and before local/.
+
+Machine-local settings:
+    local/user_env.vim, local/user_settings.vim, local/user_mappings.vim.
+    Keep private paths here rather than editing shared layer files.
+
+==============================================================================
+8. VERIFICATION GATES						*mcge-verification*
+
+From the repository root:
+
+    pwsh -File vimrc/scripts/verify_all.ps1
+        Runs the 3 assertions above (keymap contract + docs zero diff).
+
+    pwsh -File vimrc/scripts/verify_keymaps.ps1
+        Regenerates docs/keymaps.md and checks UTF-8/LF/no-NUL plus
+        git diff --check. Run after any mapping change.
+
+    git diff --check
+        General whitespace/format gate.
+
+Startup comparison against the stage 0 baseline (same environment,
+TERM=xterm-256color COLORTERM=truecolor, silent Ex mode):
+
+    TERM=xterm-256color COLORTERM=truecolor \
+      vim -Nu "C:/Users/mcgeq/vimfiles/vimrc" -es \
+      --startuptime <out.log> -c 'qall!' < /dev/null
+
+Baseline stage 0 median: 1055 ms (--startuptime), :VimStartupTime 239.22 ms.
+Results and stage evidence live in .workbuddy/baseline/2026-12-21/.
+
+==============================================================================
+9. TROUBLESHOOTING						*mcge-troubleshooting*
+
+E954 "24-bit colors are not supported on this environment":
+    Non-truecolor terminals (e.g. Git Bash pipe) fail `set termguicolors`
+    in the appearance layer. Harmless in -es collection runs; use a real
+    terminal/ConPTY to verify visual appearance.
+
+`:Clap` / `:Vista` / `:Floaterm*` trigger packadd on first use:
+    A cold start does not preload their plugin files or layer configs.
+    :CheckHealth therefore shows fewer module checks until first trigger.
+
+CoC extensions:
+    Stage 2 reduced 35 global extensions to 13 core + 22 on-demand groups
+    installed via :CocOnDemand <group>. CoC itself stays a start plugin so
+    VimEnter activation is not missed.
+
+Module health warnings:
+    A module warning with "available=false" means the health check's probe
+    command/function was not found; compare with the plugin's native commands
+    before treating it as a load failure.
+
+ vim:tw=78:ts=2:sts=2:sw=2:et:ft=help:norl:

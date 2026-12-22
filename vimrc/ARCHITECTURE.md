@@ -10,6 +10,27 @@ systems where Vim already provides a native mechanism.
 
 ## Ownership
 
+| Path | Owner | Load timing | Notes |
+|---|---|---|---|
+| `vimrc.txt` | 2nd user vimrc template | Installed once by `install.bat` / `install.sh` | Copied to `%USERPROFILE%\vimfiles\vimrc` (or `~/.vimrc`); sets private paths, `SetPackPath()`, then sources `init.vim`. Keep in sync with the machine-local entry file. |
+| `init.vim` | Declarative startup entry | Every Vim start | Adds config root to `&runtimepath`; loads all files via `g:LoadFile()`; pre-warms start-time layers, then registers lazy command stubs. |
+| `bootstrap/` | Environment, constants, baseline options | Startup, first | No plugin setup. |
+| `core/` | Runtime infrastructure & command stubs | Startup, second | `runner.vim` / `workspace.vim` are stubs; implementations live in `autoload/mcge/`. |
+| `config/plugins.vim` | Single plugin spec (31 entries) | Startup, before layers | Sole source of truth for `start`/`opt`, `on_cmd`, `on_map`, `on_event`, `after`. |
+| `config/native.vim` | Vim 9.2 native options & feature gates | Startup, after `core/compat.vim` | Overridable via `g:mcge_native_config`. |
+| `config/layers/<id>.vim` | Pure per-layer config data | On layer init | `var defaults` + `g:Get<Name>LayerConfig()` returning `deepcopy(...)`; no side effects. |
+| `autoload/mcge/layer/<id>.vim` | Layer side effects | `mcge#layer#<id>#Init()` | `export def Init()` + `g:MarkModuleLoaded()` guard; `g:*HealthCheck()`. |
+| `autoload/mcge/trigger.vim` | `EnsurePlugin()` / `LoadLayer()` / `EnsureCocExt()` | First opt-plugin trigger | Strict order: config layer → `packadd` → `after` hook; idempotent. |
+| `config/mapping/*.vim` | Shared global keymaps | Startup, after layers | Registered via `core/keymap.vim`; `lazy` field injects `EnsurePlugin()` into real rhs only. |
+| `user/` | Stable user override contract | `config.vim` before layers, `keymaps.vim` after mappings | `g:SetModuleOverride(s)`; forwards `local/module_overrides.vim`. |
+| `local/` | Machine-local / private overrides | Startup, after `user/config.vim` and mappings | `user_env.vim`, `user_settings.vim`, `user_mappings.vim`. |
+| `after/ftplugin/` | Filetype-local behavior | Vim-native `filetype plugin` | Indentation, `makeprg`, buffer-local mappings. |
+| `doc/`, `scripts/`, `tests/` | Docs and verification gates | Manual / CI | `doc/mcge.txt` (`:help mcge`), `verify_all.ps1`, `verify_keymaps.ps1`, `tests/keymap_contract.vim`. |
+| `pack/mcge/start/` | 28 start-time plugin submodules | Startup `packadd` equivalent | Listed in `config/plugins.vim` with `start: true`. |
+| `pack/mcge/opt/` | 3 on-demand plugin submodules | First command stub / `lazy` mapping / `EnsurePlugin()` | `vim-clap`, `vista.vim`, `vim-floaterm` (`start: false`). |
+
+Details per path:
+
 - `bootstrap/`
   Environment detection, constants, and baseline editor settings.
   This layer stays simple and should not contain plugin setup.
@@ -56,15 +77,16 @@ systems where Vim already provides a native mechanism.
     through `core/keymap.vim`
   - `config/coc-settings.json` — static plugin config
   - `config/plugins.vim` — single declarative plugin spec source of truth
-    (`name`, `layer`, `start`, `config`, `on_cmd`, `on_map`, `after`);
+    (`name`, `layer`, `start`, `config`, `on_cmd`, `on_map`, `on_event`, `after`);
     resolved by `core/spec.vim` and applied through `EnsurePlugin()`
 
   Not the right place for plugin bootstrap code or stateful feature logic.
 
 - `user/`
   Stable user override contract:
-  - `user/config.vim` loads before all layers; use `g:SetModuleOverrides()`
-    here, and it forwards `local/module_overrides.vim` for compatibility
+  - `user/config.vim` loads before all layers; use `g:SetModuleOverride()` or
+    `g:SetModuleOverrides()` here, and it forwards `local/module_overrides.vim`
+    for compatibility
   - `user/keymaps.vim` loads after `config/mapping/*.vim` and before `local/`
   - `user/README.md` documents the contract
 
@@ -80,7 +102,7 @@ systems where Vim already provides a native mechanism.
   Start from `after/ftplugin/ftplugin.template.vim`.
 
 - `pack/mcge/{start,opt}/`
-  Git submodules for Vim plugins. `start/` holds the 20 start-time plugins;
+  Git submodules for Vim plugins. `start/` holds the 28 start-time plugins;
   `opt/` holds the 3 on-demand plugins (`vim-clap`, `vista.vim`,
   `vim-floaterm`). Their `config/plugins.vim` entries are `start: false` and
   declare `on_cmd`; `core/spec.vim` registers lazy command stubs so typing
@@ -227,8 +249,10 @@ mapping commands.
   which-key groups, declare spec lists, then register them with one
   `g:*MapMany()` call per list.
 - After changing shared mappings or registry helpers, run
-  `pwsh -File vimrc/scripts/verify_keymaps.ps1` to regenerate docs and verify
-  encoding plus formatting checks.
+  `pwsh -File vimrc/scripts/verify_all.ps1` for the full 3/3 contract gate
+  (prefix-as-group, same-mode lhs uniqueness, no CocList finder, generated
+  doc zero diff), or `pwsh -File vimrc/scripts/verify_keymaps.ps1` to only
+  regenerate `docs/keymaps.md` and verify encoding plus formatting checks.
 
 ## Migration Direction
 
@@ -250,6 +274,12 @@ mapping commands.
   adds lazy command stubs from `on_cmd`, marks their mappings `lazy`, removes
   them from `init.vim` pre-warm, and re-enables Airline's Vista extension from
   `mcge#layer#vista#AfterLoad()` after `packadd`.
+- Stage 6 (done) resolves leader namespace conflicts (`<leader>lc*` for CoC
+  lists, `<leader>T*` for terminal), adds 8 B-tier plugin submodules, and adds
+  `scripts/verify_all.ps1` + `tests/keymap_contract.vim` as the contract gate.
+- Stage 7 (done) aligns README / README_CN with Vim 9.2+ and native on-demand
+  loading, adds `doc/mcge.txt` (`:help mcge`), and completes the final startup
+  comparison against the stage 0 baseline.
 
 This split is about maintainable ownership boundaries and native Vim
 laziness, not about satisfying a special Vim9script requirement.

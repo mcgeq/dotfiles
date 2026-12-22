@@ -1,0 +1,180 @@
+
+Startup time: 156.20ms
+==========================================
+Module Loading Report
+==========================================
+Total modules: 43
+Failed: 1
+Total load time: 130.94ms
+
+Failed modules:
+  ✗ appearance
+==========================================
+
+╔════════════════════════════════════════╗
+║    Vim Configuration Health Check     ║
+╚════════════════════════════════════════╝
+
+  Core
+  ✓ vim_version: Vim 902
+  ✓ directories: All required directories present
+  ✓ core_files: All core files present
+  ⚠ executables: Missing optional executables
+      - bat - Better cat
+  ✓ python: Python 3 available: 3.13.14
+  ✓ encoding: Encoding: UTF-8
+  ✗ module_loading: 1 module(s) failed to load
+      - appearance
+  ⚠ performance: Startup time warning: 156.20ms
+      - Threshold: 150ms
+  ✓ coc: CoC loaded with 13 extensions
+
+  Modules
+    Warnings
+    UI
+  ⚠ [whichkey] WhichKey: WhichKey running
+      - module_id: whichkey
+      - enabled: true
+      - available: false
+      - overrides: no
+      - config keys (5): 'enabled', 'popup_laststatus', 'restore_laststatus', 'trigger', 'visual_trigger'
+      - function: 'which_key#register'
+      - registry_available: 1
+      - trigger: '<Space>'
+      - visual_trigger: '<Space>'
+
+    Editor
+  ⚠ [tags] Gutentags: Gutentags running
+      - module_id: tags
+      - enabled: true
+      - available: false
+      - overrides: no
+      - config keys (9): 'cache_dir', 'ctags_autotag', 'ctags_exclude', 'enabled', 'generate_on_empty_buffer', 'generate_on_missing', 'generate_on_new', 'generate_on_save', 'project_root'
+      - autotag_enabled: 1
+      - cache_dir: 'D:/config/dotfiles/vimrc/cache/tags'
+      - cache_dir_exists: 1
+      - command: 'GutentagsCheckModules'
+  ⚠ [match_pair] Matchup: Matchup running
+      - module_id: match_pair
+      - enabled: true
+      - available: false
+      - overrides: no
+      - config keys (6): 'delim_noskips', 'enabled', 'mappings_enabled', 'matchparen_highlight', 'matchparen_offscreen', 'text_obj_enabled'
+      - command: 'MatchupInfo'
+      - popup_supported: 0
+  ⚠ [commenter] NERDCommenter: NERDCommenter running
+      - module_id: commenter
+      - enabled: true
+      - available: false
+      - overrides: no
+      - config keys (10): 'alt_delims_java', 'comment_empty_lines', 'compact_sexy_coms', 'create_default_mappings', 'custom_delimiters', 'default_align', 'enabled', 'space_delims', 'toggle_check_all_lines', 'trim_trailing_whitespace'
+      - command: 'NERDCommenterToggle'
+      - mappings_configured: 1
+  ⚠ [multi_cursor] VisualMulti: VisualMulti running
+      - module_id: multi_cursor
+      - enabled: true
+      - available: false
+      - overrides: no
+      - config keys (9): 'enabled', 'highlight_matches', 'live_editing', 'mouse_mappings', 'reselect_first', 'set_statusline', 'show_warnings', 'silent_exit', 'skip_shorter_lines'
+      - command: 'VMSelectCursors'
+      - mouse_mappings: 1
+
+    Healthy
+    UI
+  ✓ [airline] Airline: Airline running
+      - module_id: airline
+      - enabled: true
+      - available: true
+      - overrides: no
+      - config keys (13): 'battery_enabled', 'enabled', 'left_alt_sep', 'left_sep', 'powerline_fonts', 'tabline_buffer_nr_show', 'tabline_enabled', 'tabline_formatter', 'tabline_left_alt_sep', 'tabline_left_sep', 'theme', 'vista_extension_enabled', 'whitespace_mixed_indent_always'
+      - command: 'AirlineTheme'
+      - powerline_fonts: 1
+      - tabline_enabled: true
+      - theme: 'molokai'
+  ✓ [appearance] Appearance: Appearance running
+      - module_id: appearance
+      - enabled: true
+      - available: true
+      - overrides: no
+      - config keys (6): 'cmdheight', 'enabled', 'gui_hide_menubar', 'gui_hide_scrollbar', 'gui_hide_toolbar', 'terminal_truecolor'
+      - cmdheight: 2
+      - gui_running: 0
+      - menubar_hidden: true
+      - scrollbar_hidden: true
+      - termguicolors_enabled: false
+      - terminal_truecolor: true
+      - toolbar_hidden: true
+  ✓ [colorscheme] Colorscheme: Colorscheme running
+      - module_id: colorscheme
+      - enabled: true
+      - available: true
+      - overrides: no
+      - config keys (5): 'background', 'enable_italic', 'enabled', 'scheme', 'transparent'
+      - active_scheme: 'molokai'
+      - background: 'dark'
+      - scheme: 'molokai'
+      - transparent: false
+  ✓ [startify] Startify: Startify running
+      - module_id: startify
+      - enabled: true
+      - available: true
+      - overrides: no
+      - config keys (12): 'change_to_dir', 'change_to_vcs_root', 'enable_special', 'enabled', 'files_number', 'fortune_use_unicode', 'relative_path', 'session_autoload', 'session_delete_buffers', 'session_dir', 'session_persistence', 'update_oldfiles'
+      - bookmarks_count: 2
+      - command: 'Startify'
+      - session_dir: 'D:/config/dotfiles/vimrc/data/sessions'
+      - session_dir_exists: 1
+
+    LSP
+  ✓ [coc] CoC LSP: CoC LSP running
+      - module_id: coc
+      - enabled: true
+      - available: true
+      - overrides: no
+      - config keys (5): 'config_home', 'data_home', 'enabled', 'extensions', 'ondemand_groups'
+      - extensions_count: 13
+      - ondemand_extensions: 22
+      - ondemand_groups: 9
+
+    Git
+  ✓ [gutter] Git Gutter: Git Gutter running
+      - module_id: gutter
+      - enabled: true
+      - available: 1
+      - overrides: no
+      - config keys (7): 'async', 'enabled', 'override_highlight', 'preview_floating', 'sign_column_always', 'signs', 'summary'
+      - signs_configured: true
+
+    Editor
+  ✓ [whitespace] BetterWhitespace: BetterWhitespace running
+      - module_id: whitespace
+      - enabled: true
+      - available: true
+      - overrides: no
+      - config keys (5): 'color', 'current_line_disabled', 'enabled', 'filetypes_blacklist', 'strip_on_save'
+      - command: 'StripWhitespace'
+      - strip_on_save: 1
+  ✓ [tabsize] TabSize: TabSize running
+      - module_id: tabsize
+      - enabled: true
+      - available: true
+      - overrides: no
+      - config keys (6): 'enabled', 'expandtab', 'filetypes', 'shiftwidth', 'softtabstop', 'tabstop'
+      - filetypes_configured: 10
+      - shiftwidth: 4
+      - tabstop: 4
+  ✓ [snippets] UltiSnips: UltiSnips running
+      - module_id: snippets
+      - enabled: true
+      - available: 1
+      - overrides: no
+      - config keys (6): 'enabled', 'expand_trigger', 'jump_backward_trigger', 'jump_forward_trigger', 'list_trigger', 'snippet_directories'
+      - python3_available: 1
+      - snippet_dirs: 3
+
+
+─────────────────────────────────────────
+  ✓ OK: 15
+  ⚠ Warnings: 7
+  ✗ Errors: 1
+─────────────────────────────────────────
