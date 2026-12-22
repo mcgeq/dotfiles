@@ -8,7 +8,7 @@ const terminal_cmd_defaults = {modes: ['n', 't'], silent: true, clear_cmdline: f
 const workspace_whichkey_groups = [
   {path: 'P', name: '+project'},
   {path: 'm', name: '+session'},
-  {path: 'l', name: '+terminal'},
+  {path: 'T', name: '+terminal'},
 ]
 g:WhichKeyGroupMany(workspace_whichkey_groups, normal_group_defaults)
 
@@ -31,8 +31,8 @@ const session_maps = [
 g:CmdMapMany(session_maps, session_cmd_defaults)
 
 const terminal_maps = [
-  {lhs: '<leader>lt', cmd: 'TerminalCwd', desc: 'cwd-shell', doc_desc: 'open terminal in cwd'},
-  {lhs: '<leader>lp', cmd: 'TerminalProject', desc: 'project-shell', doc_desc: 'open terminal in project root'},
-  {lhs: '<leader>lb', cmd: 'TerminalBufferDir', desc: 'buffer-shell', doc_desc: 'open terminal in buffer directory'},
+  {lhs: '<leader>Tt', cmd: 'TerminalCwd', desc: 'cwd-shell', doc_desc: 'open terminal in cwd'},
+  {lhs: '<leader>Tp', cmd: 'TerminalProject', desc: 'project-shell', doc_desc: 'open terminal in project root'},
+  {lhs: '<leader>Tb', cmd: 'TerminalBufferDir', desc: 'buffer-shell', doc_desc: 'open terminal in buffer directory'},
 ]
 g:CmdMapMany(terminal_maps, terminal_cmd_defaults)

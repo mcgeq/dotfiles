@@ -1,7 +1,7 @@
 # Vim 快捷键速查表
 
 > 自动生成，请勿手工编辑。
-> 生成时间: 2026-05-23
+> 生成时间: 2026-12-22
 > 生成命令: `vim -Nu vimrc/init.vim -i NONE -n -es -S vimrc/scripts/generate_keymaps_doc.vim -c "qall!"`
 
 ## 目录
@@ -76,20 +76,19 @@
 | `<M-f>` | `n/i/v` | `coc#float#scroll(1)` | float-scroll-down |
 | `<M-s>` | `n/x` | `range select` | select range |
 | `<S-TAB>` | `i` | `coc#pum#prev()` | previous completion item |
-| `<Space>a` | `n` | `CoC list diagnostics` | diagnostics |
-| `<Space>c` | `n` | `CoC list commands` | commands |
-| `<Space>j` | `n` | `next CoC item` | next |
-| `<Space>k` | `n` | `previous CoC item` | prev |
-| `<Space>l` | `n` | `CoC list extensions` | extensions |
-| `<Space>o` | `n` | `CoC list outline` | outline |
-| `<Space>p` | `n` | `CoC list resume` | resume |
-| `<Space>s` | `n` | `CoC list symbols` | symbols |
 | `<TAB>` | `i` | `coc#pum#next() / coc#refresh()` | next completion item |
 | `<leader>aa` | `n/x` | `code action` | code action |
 | `<leader>ac` | `n` | `cursor action` | code action at cursor |
 | `<leader>af` | `n/x` | `format` | format |
 | `<leader>as` | `n` | `source action` | source action |
 | `<leader>cl` | `n` | `code lens` | codelens |
+| `<leader>lcc` | `n` | `CoC list commands` | commands |
+| `<leader>lcd` | `n` | `CoC list diagnostics` | diagnostics |
+| `<leader>lce` | `n` | `CoC list extensions` | extensions |
+| `<leader>lcj` | `n` | `next CoC item` | next |
+| `<leader>lck` | `n` | `previous CoC item` | prev |
+| `<leader>lco` | `n` | `CoC list outline` | outline |
+| `<leader>lcs` | `n` | `CoC list symbols` | symbols |
 | `<leader>qf` | `n` | `fix current` | fix current issue |
 | `<leader>ra` | `n/x` | `selected refactor` | refactor selection |
 | `<leader>re` | `n` | `refactor menu` | refactor menu |
@@ -125,17 +124,9 @@
 | `<leader>bb` | `n` | `Clap buffers` | buffers |
 | `<leader>df` | `n` | `Clap filer` | filer |
 | `<leader>fL` | `n` | `Clap lines` | lines |
-| `<leader>fb` | `n` | `CoC list buffers` | buffers |
-| `<leader>fc` | `n` | `CoC list command history` | command-history |
-| `<leader>ff` | `n` | `CoC list files` | files |
 | `<leader>fh` | `n` | `Clap history` | history |
 | `<leader>fj` | `n` | `Clap jumps` | jumps |
-| `<leader>fl` | `n` | `CoC list resume` | resume |
 | `<leader>fm` | `n` | `Clap marks` | marks |
-| `<leader>fo` | `n` | `CoC list outline` | outline |
-| `<leader>fr` | `n` | `CoC list recent files` | recent |
-| `<leader>fw` | `n` | `CoC list grep` | grep |
-| `<leader>gf` | `n` | `CoC list git files` | git-files |
 | `<leader>km` | `n` | `Clap maps` | maps |
 | `<leader>ob` | `n` | `Clap buffers` | buffers |
 | `<leader>oc` | `n` | `Clap command` | commands |
@@ -151,8 +142,8 @@
 | `<leader>ot` | `n` | `Clap tags` | tags |
 | `<leader>ow` | `n` | `Clap windows` | windows |
 | `<leader>p` | `n` | `Clap files` | find files |
-| `<leader>sg` | `n` | `Clap grep` | grep |
 | `<leader>sg` | `x` | `Clap grep` | grep selection |
+| `<leader>sg` | `n` | `Clap grep` | grep |
 | `<leader>st` | `n` | `Clap interactive grep` | interactive grep |
 | `<leader>sw` | `x` | `Clap grep` | grep selection |
 | `<leader>sw` | `n` | `Clap grep` | grep current word |
@@ -242,9 +233,9 @@
 | `<F7>` | `n/t` | `Floaterm new` | new terminal |
 | `<F8>` | `n/t` | `Floaterm previous` | previous terminal |
 | `<F9>` | `n/t` | `Floaterm next` | next terminal |
-| `<leader>lb` | `n/t` | `:TerminalBufferDir` | open terminal in buffer directory |
-| `<leader>lp` | `n/t` | `:TerminalProject` | open terminal in project root |
-| `<leader>lt` | `n/t` | `:TerminalCwd` | open terminal in cwd |
+| `<leader>Tb` | `n/t` | `:TerminalBufferDir` | open terminal in buffer directory |
+| `<leader>Tp` | `n/t` | `:TerminalProject` | open terminal in project root |
+| `<leader>Tt` | `n/t` | `:TerminalCwd` | open terminal in cwd |
 
 ## 界面与提示
 

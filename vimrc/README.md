@@ -40,7 +40,7 @@ Directory ownership rules live in [ARCHITECTURE.md](./ARCHITECTURE.md).
 - **Project Root Detection** - Shared root detection for Git, Python, Node, Rust, Go, Zig, and CMake projects
 - **Workspace Sessions** - Startify-backed session save/load per detected project root
 - **Context Terminal** - Open Floaterm in cwd, project root, or current buffer directory
-- **Unified Keymaps** - Dedicated `<leader>P*`, `<leader>m*`, and `<leader>l*` namespaces
+- **Unified Keymaps** - Dedicated `<leader>P*`, `<leader>m*`, and `<leader>T*` namespaces
 
 ### ▶ Runner Flow
 
@@ -247,10 +247,10 @@ Representative namespaces:
 - Search and navigation: `<leader>p`, `<leader>/`, `<leader>sg`, `<leader>sw`
 - Runner: `<leader>ri`, `<leader>rb`, `<leader>rr`, `<leader>rt`, `<leader>rT`
 - Workspace and session: `<leader>Pi`, `<leader>Pr`, `<leader>ms`, `<leader>ml`
-- LSP and actions: `gd`, `gr`, `<leader>rn`, `<leader>af`, `<leader>aa`
+- LSP and actions: `gd`, `gr`, `<leader>rn`, `<leader>af`, `<leader>aa`, `<leader>lc*` CoC lists
 - Explorer and outline: `<leader>ee`, `<leader>vv`, `<leader>vf`
 - Windows and buffers: `<C-h/j/l>`, `<C-tab>`, `<C-x><C-s>`
-- Terminal: `<F7>`, `<F8>`, `<F9>`, `<F12>`, `<leader>lt`, `<leader>lp`, `<leader>lb`
+- Terminal: `<F7>`, `<F8>`, `<F9>`, `<F12>`, `<leader>Tt`, `<leader>Tp`, `<leader>Tb`
 - UI and config: `<leader>`, `<leader>ur`
 
 ---

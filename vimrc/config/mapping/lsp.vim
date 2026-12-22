@@ -4,11 +4,12 @@ const normal_group_defaults = {modes: 'n'}
 const lsp_cmd_defaults = {mode: 'n', silent: true, clear_cmdline: false, doc_section: 'LSP'}
 const lsp_plug_defaults = {mode: 'n', silent: true, doc_section: 'LSP'}
 const lsp_expr_defaults = {mode: 'i', silent: true, expr: true, doc_section: 'LSP'}
-const search_cmd_defaults = {mode: 'n', silent: true, clear_cmdline: false, doc_section: 'Search and Navigation'}
 
 const lsp_whichkey_groups = [
   {path: 'a', name: '+action', modes: ['n', 'v']},
   {path: 'e', name: '+explorer'},
+  {path: 'l', name: '+lsp'},
+  {path: 'lc', name: '+coc'},
 ]
 g:WhichKeyGroupMany(lsp_whichkey_groups, normal_group_defaults)
 
@@ -81,14 +82,13 @@ const range_select_maps = [
 g:PlugMapMany(range_select_maps, {silent: true, doc_section: 'LSP'})
 
 const coc_list_maps = [
-  {lhs: '<space>a', cmd: 'CocList diagnostics', desc: 'diagnostics'},
-  {lhs: '<space>l', cmd: 'CocList extensions', desc: 'extensions'},
-  {lhs: '<space>c', cmd: 'CocList commands', desc: 'commands'},
-  {lhs: '<space>o', cmd: 'CocList outline', desc: 'outline'},
-  {lhs: '<space>s', cmd: 'CocList -I symbols', desc: 'symbols'},
-  {lhs: '<space>j', cmd: 'CocNext', desc: 'next'},
-  {lhs: '<space>k', cmd: 'CocPrev', desc: 'prev'},
-  {lhs: '<space>p', cmd: 'CocListResume', desc: 'resume'},
+  {lhs: '<leader>lcd', cmd: 'CocList diagnostics', desc: 'diagnostics'},
+  {lhs: '<leader>lco', cmd: 'CocList outline', desc: 'outline'},
+  {lhs: '<leader>lcs', cmd: 'CocList -I symbols', desc: 'symbols'},
+  {lhs: '<leader>lce', cmd: 'CocList extensions', desc: 'extensions'},
+  {lhs: '<leader>lcc', cmd: 'CocList commands', desc: 'commands'},
+  {lhs: '<leader>lcj', cmd: 'CocNext', desc: 'next'},
+  {lhs: '<leader>lck', cmd: 'CocPrev', desc: 'prev'},
 ]
 g:CmdMapMany(coc_list_maps, {mode: 'n', silent: true, nowait: true, clear_cmdline: false, doc_section: 'LSP'})
 
@@ -105,15 +105,3 @@ if has('nvim')
 else
   g:Map(g:MapSpec({lhs: '<C-@>', rhs: 'coc#refresh()', doc_action: 'coc#refresh()', desc: 'trigger-completion', doc_desc: 'trigger completion'}, lsp_expr_defaults))
 endif
-
-const coc_search_maps = [
-  {lhs: '<leader>ff', cmd: 'CocList files', desc: 'files'},
-  {lhs: '<leader>fw', cmd: 'CocList grep', desc: 'grep'},
-  {lhs: '<leader>fo', cmd: 'CocList outline', desc: 'outline'},
-  {lhs: '<leader>fb', cmd: 'CocList buffers', desc: 'buffers'},
-  {lhs: '<leader>fr', cmd: 'CocList mru', desc: 'recent'},
-  {lhs: '<leader>fc', cmd: 'CocList cmdhistory', desc: 'command-history'},
-  {lhs: '<leader>gf', cmd: 'CocList gfiles', desc: 'git-files'},
-  {lhs: '<leader>fl', cmd: 'CocListResume', desc: 'resume'},
-]
-g:CmdMapMany(coc_search_maps, search_cmd_defaults)

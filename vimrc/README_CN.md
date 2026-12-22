@@ -40,7 +40,7 @@ Bootstrap → Core → Modules → Config → Local
 - **项目根识别** - 统一识别 Git、Python、Node、Rust、Go、Zig、CMake 等项目根目录
 - **工作区会话** - 基于 Startify 按项目根保存和加载会话
 - **上下文终端** - 用 Floaterm 在 cwd、项目根或当前文件目录打开终端
-- **统一快捷键** - 提供独立的 `<leader>P*`、`<leader>m*`、`<leader>l*` 命名空间
+- **统一快捷键** - 提供独立的 `<leader>P*`、`<leader>m*`、`<leader>T*` 命名空间
 
 ### ▶ 运行与测试流
 
@@ -247,10 +247,10 @@ pwsh -File vimrc/scripts/verify_keymaps.ps1
 - 搜索与导航：`<leader>p`、`<leader>/`、`<leader>sg`、`<leader>sw`
 - 运行与测试：`<leader>ri`、`<leader>rb`、`<leader>rr`、`<leader>rt`、`<leader>rT`
 - 工作区与会话：`<leader>Pi`、`<leader>Pr`、`<leader>ms`、`<leader>ml`
-- LSP 与代码动作：`gd`、`gr`、`<leader>rn`、`<leader>af`、`<leader>aa`
+- LSP 与代码动作：`gd`、`gr`、`<leader>rn`、`<leader>af`、`<leader>aa`、`<leader>lc*` CoC 列表
 - 浏览器与大纲：`<leader>ee`、`<leader>vv`、`<leader>vf`
 - 窗口与缓冲区：`<C-h/j/l>`、`<C-tab>`、`<C-x><C-s>`
-- 终端：`<F7>`、`<F8>`、`<F9>`、`<F12>`、`<leader>lt`、`<leader>lp`、`<leader>lb`
+- 终端：`<F7>`、`<F8>`、`<F9>`、`<F12>`、`<leader>Tt`、`<leader>Tp`、`<leader>Tb`
 - 界面与配置：`<leader>`、`<leader>ur`
 
 ---
