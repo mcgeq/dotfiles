@@ -58,14 +58,30 @@ enddef
 def g:ClapHealthCheck(): dict<any>
   var rg_available = executable('rg')
   var fd_available = executable('fd')
-  var maple_path = g:mcge_customvimrcdir .. '/pack/mcge/opt/vim-clap/bin/maple' .. (has('win32') ? '.exe' : '')
-  var maple_available = executable('maple') || filereadable(maple_path)
+  var bin_suffix = has('win32') ? '.exe' : ''
+  var clap_dir = g:mcge_customvimrcdir .. '/pack/mcge/opt/vim-clap'
+  var maple_binary = ''
+  var maple_candidates = [
+    clap_dir .. '/target/release/maple' .. bin_suffix,
+    clap_dir .. '/bin/maple' .. bin_suffix,
+  ]
+  for candidate in maple_candidates
+    if executable(candidate)
+      maple_binary = candidate
+      break
+    endif
+  endfor
+  var maple_available = maple_binary !=# '' || executable('maple')
+  if maple_available && maple_binary ==# ''
+    maple_binary = 'maple'
+  endif
 
   return g:BuildManagedCommandModuleHealth('clap', 'Clap', config, 'Clap', {
     theme: config.theme,
     rg_available: rg_available,
     fd_available: fd_available,
     maple_available: maple_available,
+    maple_binary: maple_binary,
   })
 enddef
 
