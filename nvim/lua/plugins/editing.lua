@@ -15,7 +15,7 @@ function M.setup()
   local ok_spider, spider = pcall(require, "spider")
   if ok_spider then
     spider.setup {
-      skipInsignificantPunctuation = true,
+      skipInsignificantPunctuation = false,
       subwordMovement = true,
       consistentOperatorPending = false,
     }
