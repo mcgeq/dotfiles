@@ -12,6 +12,8 @@ var defaults = {
   gui_hide_scrollbar: true,
   terminal_truecolor: true,
   cmdheight: 2,
+  pum_height: 10,
+  pum_blend: 10,
 }
 
 def g:GetAppearanceLayerConfig(user_config: dict<any> = {}): dict<any>

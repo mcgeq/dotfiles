@@ -94,7 +94,12 @@ endif
 # ----------------------------------------------------------------------------
 
 if config.cmdline_autocompletion && g:VimHasFunc('wildtrigger')
-  set wildoptions=pum
+  try
+    # Vim 9.1+ 支持 fuzzy 匹配，行为更接近 Neovim
+    set wildoptions=pum,fuzzy
+  catch
+    set wildoptions=pum
+  endtry
   set wildmode=noselect:lastused,full
 
   augroup mcge_native_cmdline

@@ -51,6 +51,15 @@ def g:InitAppearance(user_config: dict<any> = {})
   # 命令行高度
   &cmdheight = config.cmdheight
 
+  # 原生补全浮层（Pmenu）高度与层次感；pumblend 仅 GUI 构建提供
+  if g:VimHasOption('pumheight')
+    &pumheight = config.pum_height
+  endif
+  if g:VimHasOption('pumblend')
+    # 动态执行避免 Vim9script 编译期对当前构建不存在的选项报 E113
+    execute 'set pumblend=' .. config.pum_blend
+  endif
+
   # 初始化 GUI / 终端 UI
   ApplyGuiOptions()
   ApplyTerminalUiOptions()

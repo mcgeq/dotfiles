@@ -20,6 +20,7 @@ def g:ApplyColorschemeExtras()
     highlight SignColumn guibg=NONE ctermbg=NONE
   endif
 
+  g:ApplyPmenuHighlights()
   ApplyClapHighlights()
 enddef
 
@@ -60,6 +61,110 @@ def g:InitColorscheme(user_config: dict<any> = {}, reuse_runtime: bool = false)
 
   g:ApplyColorschemeExtras()
 enddef
+
+# ----------------------------------------------------------------------------
+# 原生补全浮层（Pmenu / WildMenu）：跟随当前主题色，消除纯黑底
+# ----------------------------------------------------------------------------
+
+def HighlightAttr(group: string, part: string): string
+  const id = hlID(group)
+  return id > 0 ? synIDattr(id, part .. '#') : ''
+enddef
+
+def ResolveAttr(...groups: list<string>): string
+  for group in groups
+    const value = HighlightAttr(group, 'fg')
+    if value !=# ''
+      return value
+    endif
+  endfor
+  return ''
+enddef
+
+def IsHexColor(color: string): bool
+  return color =~# '^#[0-9A-Fa-f]\{6}$'
+enddef
+
+def IsCtermColor(color: string): bool
+  return color =~# '^[0-9]\{1,3}$'
+enddef
+
+def AddColorSpecs(specs: list<string>, prefix: string, color: string)
+  if IsHexColor(color)
+    add(specs, 'gui' .. prefix .. '=' .. color)
+  elseif IsCtermColor(color)
+    add(specs, 'cterm' .. prefix .. '=' .. color)
+  endif
+enddef
+
+def ApplyHighlightSpecs(group: string, fg: string, bg: string, bold: bool = false)
+  var specs: list<string> = []
+  AddColorSpecs(specs, 'fg', fg)
+  AddColorSpecs(specs, 'bg', bg)
+  if bold
+    add(specs, 'gui=bold')
+    add(specs, 'cterm=bold')
+  endif
+  if empty(specs)
+    return
+  endif
+  # 先清除旧属性，避免切换 colorscheme 或 gui/cterm 模式时残留上一套颜色
+  execute 'highlight ' .. group .. ' NONE'
+  execute 'highlight ' .. group .. ' ' .. join(specs, ' ')
+enddef
+
+def FallbackPalette(): dict<string>
+  if &background ==# 'light'
+    return {
+      fg: '#24292F', surface: '#F0F2F5', select: '#DDE3EA',
+      accent: '#0969DA', muted: '#6E7781',
+      cterm_fg: '238', cterm_surface: '255', cterm_select: '254',
+      cterm_accent: '33', cterm_muted: '243',
+    }
+  endif
+  return {
+    fg: '#F8F8F2', surface: '#3E3D32', select: '#403D3D',
+    accent: '#66D9EF', muted: '#75715E',
+    cterm_fg: '252', cterm_surface: '235', cterm_select: '237',
+    cterm_accent: '81', cterm_muted: '241',
+  }
+enddef
+
+def PaletteValue(primary: string, secondary: string, hex_fallback: string, cterm_fallback: string): string
+  const value = primary !=# '' ? primary : secondary
+  if value !=# ''
+    return value
+  endif
+  return str2nr(string(&t_Co)) > 2 ? cterm_fallback : hex_fallback
+enddef
+
+def g:ApplyPmenuHighlights()
+  const pal = FallbackPalette()
+  const fg = PaletteValue(HighlightAttr('Normal', 'fg'), '', pal.fg, pal.cterm_fg)
+  const surface = PaletteValue(HighlightAttr('CursorLine', 'bg'),
+    HighlightAttr('Visual', 'bg'), pal.surface, pal.cterm_surface)
+  const select = PaletteValue(HighlightAttr('Visual', 'bg'),
+    HighlightAttr('CursorLine', 'bg'), pal.select, pal.cterm_select)
+  const accent = PaletteValue(ResolveAttr('Type', 'Identifier', 'String'),
+    '', pal.accent, pal.cterm_accent)
+  const muted = PaletteValue(HighlightAttr('Comment', 'fg'), '', pal.muted, pal.cterm_muted)
+
+  ApplyHighlightSpecs('Pmenu', fg, surface)
+  ApplyHighlightSpecs('PmenuSel', accent, select, true)
+  ApplyHighlightSpecs('PmenuKind', muted, surface)
+  ApplyHighlightSpecs('PmenuExtra', muted, surface)
+  ApplyHighlightSpecs('PmenuKindSel', muted, select)
+  ApplyHighlightSpecs('PmenuExtraSel', muted, select)
+  ApplyHighlightSpecs('PmenuSbar', '', select)
+  ApplyHighlightSpecs('PmenuThumb', accent, '')
+  ApplyHighlightSpecs('WildMenu', fg, surface)
+enddef
+
+# 手动切换 colorscheme 时同步刷新浮层配色
+augroup mcge_pmenu_highlights
+  autocmd!
+  autocmd ColorScheme * call g:ApplyPmenuHighlights()
+augroup END
 
 # Clap 自定义高亮配置
 def ApplyClapHighlights()

@@ -130,6 +130,13 @@ config/native.vim enables (all overridable via g:mcge_native_config):
     cfilter, osc52, comment). `autocomplete` is off by default to avoid
     double popups with CoC.
 
+Cmdline completion uses `wildoptions=pum,fuzzy` (fallback to `pum`) with the
+native popup menu styled by autoload/mcge/layer/colorscheme.vim: Pmenu,
+PmenuSel, PmenuKind, PmenuExtra, PmenuSbar, PmenuThumb and WildMenu derive
+their colors from the active colorscheme on startup and on :colorscheme.
+Appearance options `pum_height` (default 10) and `pum_blend` (default 10,
+GUI builds only) control popup geometry.
+
     :VimNativeFeatures    " show active native capabilities
 
 ==============================================================================
