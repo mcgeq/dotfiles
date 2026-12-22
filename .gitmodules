@@ -253,9 +253,6 @@
 [submodule "emacs-pulsar"]
 	path = emacs/site-lisp/extensions/ui/pulsar
 	url = https://github.com/protesilaos/pulsar.git
-[submodule "emacs-jupyter"]
-	path = emacs/site-lisp/extensions/lsp/emacs-jupyter
-	url = https://github.com/emacs-jupyter/jupyter.git
 [submodule "emacs-jupyter1"]
 	path = emacs/site-lisp/extensions/jupyter/emacs-jupyter
 	url = https://github.com/emacs-jupyter/jupyter.git
@@ -292,3 +289,9 @@
 [submodule "vimrc/pack/mcge/start/undotree"]
 	path = vimrc/pack/mcge/start/undotree
 	url = https://github.com/mbbill/undotree.git
+[submodule "pyim"]
+	path = emacs/site-lisp/extensions/input/pyim
+	url = https://github.com/tumashu/pyim.git
+[submodule "pyim-basedict"]
+	path = emacs/site-lisp/extensions/input/pyim-basedict
+	url = https://github.com/tumashu/pyim-basedict.git
