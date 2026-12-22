@@ -11,6 +11,12 @@ var defaults = {
   visual_trigger: '<Space>',
   popup_laststatus: 0,
   restore_laststatus: 2,
+  floating_border: [1, 1, 1, 1],
+  floating_borderchars: ['─', '│', '─', '│', '╭', '╮', '╯', '╰'],
+  floating_title: ' Which-Key ',
+  floating_highlights: 'Title:WhichKeyTitle',
+  floating_padding: [0, 1, 0, 1],
+  floating_zindex: 200,
 }
 
 def g:GetWhichKeyLayerConfig(user_config: dict<any> = {}): dict<any>

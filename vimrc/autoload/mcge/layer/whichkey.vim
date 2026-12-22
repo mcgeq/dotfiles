@@ -59,10 +59,30 @@ def RegisterWhichKeyAutocmds()
   augroup END
 enddef
 
+def ApplyWhichKeyFloatingOptions()
+  if !g:VimHasFunc('popup_create')
+    return
+  endif
+  g:which_key_use_floating_win = 1
+  # 直接透传给 popup_create()：vim-which-key 的 s:apply_custom_floating_opts()
+  g:which_key_floating_opts_explicit = {
+    border: config.floating_border,
+    borderchars: config.floating_borderchars,
+    borderhighlight: ['WhichKeyBorder'],
+    title: config.floating_title,
+    highlights: config.floating_highlights,
+    padding: config.floating_padding,
+    zindex: config.floating_zindex,
+  }
+enddef
+
 def ApplyWhichKeyHighlights()
-  hi! link WhichKeyFloating Normal
+  # 跟随主题：浮层背景与 Pmenu 一致（方案 A 已做主题化），边框/标题用注释与强调色
+  hi! link WhichKeyFloating Pmenu
+  hi! link WhichKeyBorder Comment
+  hi! link WhichKeyTitle Type
   hi! link WhichKey Function
-  hi! link WhichKeySeperator DiffAdded
+  hi! link WhichKeySeperator Comment
   hi! link WhichKeyGroup Keyword
   hi! link WhichKeyDesc Identifier
 enddef
@@ -76,6 +96,7 @@ def g:InitWhichKey(user_config: dict<any> = {})
 
   g:RefreshWhichKeyMaps()
   RegisterWhichKeyAutocmds()
+  ApplyWhichKeyFloatingOptions()
   ApplyWhichKeyHighlights()
 enddef
 
