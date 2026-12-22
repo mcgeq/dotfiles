@@ -107,6 +107,13 @@ def ModuleResultDetails(result: dict<any>): list<string>
   return details
 enddef
 
+def TruthyValue(value: any): bool
+  if type(value) == v:t_bool
+    return value
+  endif
+  return !empty(value)
+enddef
+
 def ModuleResultStatus(result: dict<any>): string
   const status = tolower(string(get(result, 'status', '')))
   const enabled = get(result, 'enabled', true)
@@ -124,11 +131,11 @@ def ModuleResultStatus(result: dict<any>): string
     return 'warning'
   endif
 
-  if enabled == false || status ==# 'disabled'
+  if !TruthyValue(enabled) || status ==# 'disabled'
     return 'ok'
   endif
 
-  if available == false
+  if !TruthyValue(available)
     return 'warning'
   endif
 
@@ -136,7 +143,8 @@ def ModuleResultStatus(result: dict<any>): string
 enddef
 
 def ModuleResultMessage(result: dict<any>): string
-  const status = tolower(string(get(result, 'status', 'ok')))
+  const raw_status = get(result, 'status', 'ok')
+  const status = tolower(type(raw_status) == v:t_string ? raw_status : string(raw_status))
   const name = get(result, 'name', 'module')
 
   if status ==# 'running'
@@ -166,10 +174,16 @@ def BuildModuleCheckResult(result: dict<any>): CheckResult
   const status = ModuleResultStatus(result)
 
   if status ==# 'error'
-    return Error(check_name, message, details)
+    var error_result = Error(check_name, message, details)
+    error_result.kind = 'module'
+    error_result.meta = deepcopy(result)
+    return error_result
   endif
   if status ==# 'warning'
-    return Warn(check_name, message, details)
+    var warning_result = Warn(check_name, message, details)
+    warning_result.kind = 'module'
+    warning_result.meta = deepcopy(result)
+    return warning_result
   endif
   return {
     name: check_name,
@@ -317,8 +331,14 @@ def GetModuleHealthFunctions(): list<string>
     'g:QuickHealthCheck',
     'g:PrintHealthReport',
   ]
-  var functions = getcompletion('g:', 'function')
-  functions = filter(functions, (_, name) => name =~# '^g:.\+HealthCheck$' && index(excluded, name) < 0)
+  var functions: list<string> = []
+  for item in getcompletion('g:', 'function')
+    # getcompletion() 返回的函数名带 '()' 后缀，需先剥离再匹配
+    const name = substitute(item, '()$', '', '')
+    if name =~# '^g:.\+HealthCheck$' && index(excluded, name) < 0
+      add(functions, name)
+    endif
+  endfor
   return sort(functions)
 enddef
 
