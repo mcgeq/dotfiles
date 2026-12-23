@@ -25,6 +25,9 @@
 
 (require 'dirvish-vc nil t)  ; dirvish-vc 是 dirvish 的子模块
 (require 'dirvish-icons nil t)  ; dirvish-icons 提供图标支持
+;; `C-c e' 绑定到 dirvish-side，它是 extensions/ 下的独立文件；不显式 require
+;; 的话 lazy command stub 加载完模块仍找不到这个命令
+(require 'dirvish-side nil t)
 #+end_src
 
 ** Variables

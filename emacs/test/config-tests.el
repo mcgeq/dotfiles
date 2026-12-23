@@ -3265,6 +3265,7 @@ generated config in its own process instead of trusting the compiler."
                          "dired-create-destination-dirs 'ask"
                          "dirvish-cache-max-size"
                          "(with-eval-after-load 'dirvish"
+                         "(require 'dirvish-side"
                          "USERPROFILE"))
         (goto-char (point-min))
         (should (search-forward snippet nil t)))
