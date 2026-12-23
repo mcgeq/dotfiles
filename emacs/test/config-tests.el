@@ -1011,6 +1011,7 @@
                        ("C-c s G" . mcg/color-rg-search-project)
                        ("C-x g" . magit-status)
                        ("C-c d" . dirvish)
+                       ("C-c e" . dirvish-side)
                        ("C-c ; c" . clutch-query-console)
                        ("C-x M-j" . majutsu)
                        ("C-c n c" . org-capture)
@@ -3276,12 +3277,33 @@ generated config in its own process instead of trusting the compiler."
       ;; 曾经写死、在本机不存在的快捷入口
       (dolist (dead '("/mnt/" ".local/share/Trash"))
         (goto-char (point-min))
-        (should-not (search-forward dead nil t))))
+        (should-not (search-forward dead nil t)))
+      ;; diredfl 从未安装，dired-x 的 M-o 需要显式绑定；tramp 设置搬到
+      ;; tools/init-tramp.org
+      (dolist (gone '("diredfl" "tramp-chunksize" "mcg/dirvish-show-details"))
+        (goto-char (point-min))
+        (should-not (search-forward gone nil t)))
+      (goto-char (point-min))
+      (should (search-forward "(kbd \"M-o\")" nil t)))
     (with-temp-buffer
       (insert-file-contents early-src)
       (dolist (snippet '("insert-directory-program"
                          "ls-lisp-use-insert-directory-program"))
         (goto-char (point-min))
-        (should (search-forward snippet nil t))))))
+        (should (search-forward snippet nil t))))
+    (let ((tramp-src (expand-file-name "config-org/modules/tools/init-tramp.org"
+                                       mcg-emacs-dir))
+          (init-src (expand-file-name "config-org/init.org" mcg-emacs-dir)))
+      (should (file-exists-p tramp-src))
+      (with-temp-buffer
+        (insert-file-contents tramp-src)
+        (dolist (snippet '("tramp-chunksize" "tramp-verbose"
+                           "connection-local-set-profile-variables"))
+          (goto-char (point-min))
+          (should (search-forward snippet nil t))))
+      (with-temp-buffer
+        (insert-file-contents init-src)
+        (goto-char (point-min))
+        (should (search-forward "(tramp :load idle)" nil t))))))
 
 ;;; config-tests.el ends here

@@ -378,6 +378,7 @@ Use =mcg!= macro in =init.org= to declare enabled modules:
       
       :tools
       project (compile :load idle) diagnostics posframe sort-tab auto-save
+      (tramp :load idle)
       (blink-search :load idle)
       (magit :load idle)
       (clutch :load idle)
@@ -437,7 +438,7 @@ buffer can appear early while heavier or on-demand tools finish loading later:
 | Loading Type | When Loaded | Modules |
 |--------------+-------------+---------|
 | Immediate    | At startup  | first-frame essentials: font, ef-themes, nerd-icons, pulsar, editor defaults, minibuffer basics, project/diagnostics basics |
-| Idle         | After 2s idle | visual chrome and heavy/on-demand tools: awesome-tray, holo-layer, vundo, yasnippet, compile, blink-search, dirvish, org, magit, clutch, lsp-bridge, color-rg, majutsu, vale |
+| Idle         | After 2s idle | visual chrome and heavy/on-demand tools: awesome-tray, holo-layer, vundo, yasnippet, compile, blink-search, dirvish, tramp, org, magit, clutch, lsp-bridge, color-rg, majutsu, vale |
 | Deferred     | On demand   | trigger-backed language and writing modules such as python, cpp, zig, web, and markdown |
 
 Within one =mcg!= declaration, repeated category/module pairs retain their first

@@ -159,6 +159,7 @@
    pyim
    sort-tab
    auto-save
+   (tramp :load idle)
    (blink-search :load idle)
    (magit :load idle)
    (clutch :load idle)

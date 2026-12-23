@@ -86,18 +86,11 @@
   ;; 预览缓存上限；默认 nil 会让 ~/.emacs.d/dirvish 无限增长
   (setq dirvish-cache-max-size (* 800 1024 1024))
 
-  ;; video-mtn 需要 mtn、epub 需要 epub-thumbnailer，两者在本平台拿不到；
-  ;; 保留的 dispatcher 都有对应工具，避免每次打开目录都打印
-  ;; "install ... to preview" 提示。
-  (setq dirvish-preview-dispatchers '(image gif pdf archive font audio))
+  ;; 视频/电子书缩略图依赖 mtn、epub-thumbnailer，本平台拿不到；保留的
+  ;; dispatcher 都有对应工具，避免每次打开目录都打印 "install ... to
+  ;; preview" 提示。
+  (setq dirvish-preview-dispatchers '(image gif pdf archive font audio)))
 
-  ;; 在 dirvish-setup-hook 中强制显示详细信息
-  (defun mcg/dirvish-show-details ()
-    "Force show details in Dirvish buffers."
-    (when (fboundp 'dired-hide-details-mode)
-      (dired-hide-details-mode -1)))
-
-  (add-hook 'dirvish-setup-hook #'mcg/dirvish-show-details))
 #+end_src
 
 ** Dirvish Core Configuration
@@ -139,38 +132,23 @@ Dirvish 核心配置，包括基本设置、快速访问、属性配置和快捷
 
 ** Dirvish Extras Configuration
 
-扩展功能配置，包括 dired-x、diredfl、nerd-icons、tramp 和鼠标操作支持。
+扩展功能配置，包括 dired-x、nerd-icons 和鼠标操作支持。TRAMP 设置在
+=tools/init-tramp.org= 中单独维护。
 
 #+begin_src emacs-lisp
 (defun mcg--setup-dirvish-extras ()
   "Setup Dirvish extra features."
   (when (featurep 'dirvish)
-    ;; dired-x 是 Emacs 内置包
+    ;; dired-x 是 Emacs 内置包；它的 `M-o' 绑定安装在 dired-mode-hook 里，
+    ;; 这里显式绑一次，第一个 dired buffer 之前就可用
     (when (require 'dired-x nil t)
       (setq dired-omit-files
-            (concat dired-omit-files "\\|^\\..*$")))
-
-    ;; diredfl 需要单独安装
-    (when (require 'diredfl nil t)
-      (add-hook 'dired-mode-hook #'diredfl-mode)
-      (add-hook 'dirvish-directory-view-mode-hook #'diredfl-mode)
-      (set-face-attribute 'diredfl-dir-name nil :bold t))
+            (concat dired-omit-files "\\|^\\..*$"))
+      (define-key dired-mode-map (kbd "M-o") #'dired-omit-mode))
 
     ;; nerd-icons 需要单独安装
     (when (require 'nerd-icons nil t)
       (mcg-log "nerd-icons loaded"))
-
-    ;; tramp 是 Emacs 内置包
-    (when (require 'tramp nil t)
-      (connection-local-set-profile-variables
-       'remote-direct-async-process
-       '((tramp-direct-async-process . t)))
-      (connection-local-set-profiles
-       '(:application tramp :protocol "ssh")
-       'remote-direct-async-process)
-      (setq tramp-verbose 0)
-      (setq tramp-chunksize 2000)
-      (setq tramp-ssh-controlmaster-options nil))
 
     (setq dired-mouse-drag-files t)
     (setq mouse-drag-and-drop-region-cross-program t)

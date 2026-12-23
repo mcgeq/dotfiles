@@ -1,0 +1,80 @@
+#+TITLE: Tramp Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-tramp.el :lexical t
+
+* Tramp Module
+
+本模块负责远程文件访问（TRAMP）配置，从文件管理模块中独立出来：
+- SSH 连接复用与 direct-async-process 支持
+- 低噪音的调试级别
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-tramp.el --- TRAMP configuration for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024-2026 MCG
+;; Author: mcge <mcgeq@outlook.com>
+;; Keywords: tramp, remote, ssh
+;; Compatibility: GNU Emacs 29.0+
+
+;;; Commentary:
+;; Remote file access module for MCG Emacs configuration, responsible for:
+;; - Reusing SSH connections via direct-async-process
+;; - Keeping the debug log quiet
+#+end_src
+
+** Require
+
+#+begin_src emacs-lisp
+;;; Code:
+
+(require 'core-lib)
+#+end_src
+
+** Tramp Configuration
+
+TRAMP 连接配置。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Tramp Configuration
+;;; ============================================================
+
+(defun mcg--setup-tramp ()
+  "Setup TRAMP remote file access."
+  (when (require 'tramp nil t)
+    ;; 让 ssh 连接直接跑异步进程，省掉一层 shell 包装
+    (connection-local-set-profile-variables
+     'remote-direct-async-process
+     '((tramp-direct-async-process . t)))
+    (connection-local-set-profiles
+     '(:application tramp :protocol "ssh")
+     'remote-direct-async-process)
+
+    (setq tramp-verbose 0)
+    (setq tramp-chunksize 2000)
+    ;; 用 OpenSSH 自己的连接复用，别让 TRAMP 再拼 ControlMaster 参数
+    (setq tramp-ssh-controlmaster-options nil)
+
+    (mcg-log "TRAMP configured")))
+#+end_src
+
+** Initialize
+
+模块初始化。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Initialize
+;;; ============================================================
+
+(mcg--setup-tramp)
+#+end_src
+
+** Provide Feature
+
+#+begin_src emacs-lisp
+(provide 'init-tramp)
+;;; init-tramp.el ends here
+#+end_src

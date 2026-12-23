@@ -356,7 +356,7 @@ make st
 | 加载类型 | 加载时机 | 模块 |
 |----------+----------+------|
 | Immediate | 启动时 | 首屏必需项：font、ef-themes、nerd-icons、pulsar、编辑默认值、minibuffer 基础、project/diagnostics 基础 |
-| Idle | 空闲 2 秒后 | 视觉外壳和重/按需工具：awesome-tray、holo-layer、vundo、yasnippet、compile、blink-search、dirvish、org、magit、clutch、lsp-bridge、color-rg、majutsu、vale |
+| Idle | 空闲 2 秒后 | 视觉外壳和重/按需工具：awesome-tray、holo-layer、vundo、yasnippet、compile、blink-search、dirvish、tramp、org、magit、clutch、lsp-bridge、color-rg、majutsu、vale |
 | Deferred | 按需触发 | 有文件类型触发器的语言与写作模块，例如 python、cpp、zig、web 和 markdown |
 
 部分 idle 模块会在模块加载前暴露轻量 lazy command entry。按键入口启动后立即可用，
@@ -469,6 +469,7 @@ M-x mcg-list-modules
       
       :tools
       project (compile :load idle) diagnostics posframe sort-tab auto-save
+      (tramp :load idle)
       (blink-search :load idle)
       (magit :load idle)
       (clutch :load idle)

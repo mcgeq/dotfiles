@@ -172,6 +172,7 @@ Chinese version: [[file:KEYBINDINGS.zh-CN.org][KEYBINDINGS.zh-CN.org]]
 | M-8 | sort-tab-select-next-tab | Next tab |
 | M-7 | sort-tab-select-prev-tab | Prev tab |
 | C-c d | dirvish | Dirvish |
+| C-c e | dirvish-side | Dirvish side panel |
 | C-x u | vundo | Visual undo |
 | C-c u | vundo | Visual undo |
 | C-/ | vundo | Undo |
@@ -289,6 +290,7 @@ M-?, C-c r r) apply.
 | Key | Command |
 |-----+---------|
 | ; | dired-up-directory |
+| M-o | dired-omit-mode |
 | ? | dirvish-dispatch |
 | a | dirvish-setup-menu |
 | f | dirvish-file-info-menu |

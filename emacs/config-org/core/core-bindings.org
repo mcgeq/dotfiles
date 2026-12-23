@@ -51,7 +51,9 @@ Keys expressed as symbols resolve private options at binding time.
      ("C-c g m r" . magit-submodule-remove)
      ("C-c g m u" . magit-submodule-update)
      ("C-c g ?" . mcg/magit-menu))
-    (:editor dirvish "editor/dirvish" ("C-c d" . dirvish))
+    (:editor dirvish "editor/dirvish"
+     ("C-c d" . dirvish)
+     ("C-c e" . dirvish-side))
     (:tools clutch "tools/clutch"
      ("C-c ; c" . clutch-query-console)
      ("C-c ; j" . clutch-jump)
