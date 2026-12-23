@@ -296,8 +296,8 @@ original Zig Language Server.  Can be overridden in private/config.el."
 
 (defcustom mcg-zig-analyzer-executable nil
   "Path to the zig-analyzer server executable.
-When nil, the server is looked up in the vendored extension directory, then
-in `executable-find'."
+When nil, the server is looked up on PATH with `executable-find', so
+installing zig-analyzer into any directory on PATH is enough."
   :type '(choice (const nil) string)
   :group 'mcg)
 
@@ -308,23 +308,15 @@ to a dedicated 0.17 install without changing the global `zig' in PATH."
   :type '(choice (const nil) string)
   :group 'mcg)
 
-(defvar mcg-zig-analyzer-extension-dir nil
-  "Directory of the vendored zig-analyzer server, set by `mcg-init-paths'.")
-
 (defun mcg-zig--analyzer-executable ()
-  "Return the zig-analyzer executable path, or nil when unavailable."
-  (let* ((dir (or mcg-zig-analyzer-extension-dir
-                  (when (boundp 'mcg-emacs-dir)
-                    (expand-file-name "site-lisp/extensions/lsp/zig-analyzer"
-                                      mcg-emacs-dir))))
-         (name (if (eq system-type 'windows-nt) "zig-analyzer.exe" "zig-analyzer"))
-         (vendored (when dir (expand-file-name name dir))))
-    (cond
-     ((and mcg-zig-analyzer-executable
-           (file-executable-p mcg-zig-analyzer-executable))
-      mcg-zig-analyzer-executable)
-     ((and vendored (file-executable-p vendored)) vendored)
-     (t (executable-find "zig-analyzer")))))
+  "Return the zig-analyzer executable path, or nil when unavailable.
+The binary is not vendored in this repository: install zig-analyzer and
+put it on PATH, or set `mcg-zig-analyzer-executable' to its full path."
+  (cond
+   ((and mcg-zig-analyzer-executable
+         (file-executable-p mcg-zig-analyzer-executable))
+    mcg-zig-analyzer-executable)
+   (t (executable-find "zig-analyzer"))))
 
 (defun mcg-zig-analyzer--langserver-config ()
   "Build the lsp-bridge langserver plist for zig-analyzer.

@@ -840,9 +840,10 @@ module loader; explicitly optional integrations retain their fallbacks.
 Failed file-triggered loads remain retryable on the next visit.
 
 Zig LSP runs through lsp-bridge and defaults to the standalone =zig-analyzer=
-server, with =zls= still selectable. =mcg-zig-lsp-server= chooses the server;
-=mcg-zig-analyzer-executable= locates the binary, and
-=mcg-zig-analyzer-zig-path= can point at a dedicated Zig 0.17 install for
+server, with =zls= still selectable. The binary is not vendored in this
+repository: install a 0.5.x release and keep it on PATH, or point
+=mcg-zig-analyzer-executable= at it. =mcg-zig-lsp-server= chooses the server,
+and =mcg-zig-analyzer-zig-path= can point at a dedicated Zig 0.17 install for
 build.zig projects (zig-analyzer only supports Zig 0.17.0/0.17.1 there).
 
 #+begin_src emacs-lisp

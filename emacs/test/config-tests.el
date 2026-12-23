@@ -716,15 +716,34 @@
         (should (eq (plist-get result :status) :ok))
         (should (string-match-p "zls" (plist-get result :message)))))))
 
-(ert-deftest mcg-doctor-zig-lsp-reports-vendored-binary ()
+(ert-deftest mcg-doctor-zig-lsp-reports-path-binary ()
   (require 'core-doctor)
-  (let ((exe (expand-file-name
-              "site-lisp/extensions/lsp/zig-analyzer/zig-analyzer.exe"
-              mcg-emacs-dir)))
-    (skip-unless (file-executable-p exe))
+  ;; The server is installed on PATH now; the check reports version and path.
+  (cl-letf (((symbol-function 'mcg-zig--analyzer-executable)
+             (lambda () "/opt/bin/zig-analyzer"))
+            ((symbol-function 'mcg-doctor--zig-analyzer-version)
+             (lambda (_exe) "0.5.2"))
+            ((symbol-function 'executable-find)
+             (lambda (program) (and (string= program "zig") "/opt/bin/zig")))
+            ((symbol-function 'shell-command-to-string)
+             (lambda (&rest _) "0.17.1\n")))
     (let ((result (mcg-doctor--check-zig-lsp)))
-      (should (memq (plist-get result :status) '(:ok :warning)))
-      (should (string-match-p "zig-analyzer" (plist-get result :message))))))
+      (should (eq (plist-get result :status) :ok))
+      (should (string-match-p "zig-analyzer 0\\.5\\.2"
+                              (plist-get result :message)))
+      (should (string-match-p "zig 0\\.17\\.1" (plist-get result :message))))))
+
+(ert-deftest mcg-zig-analyzer-executable-falls-back-to-path ()
+  (require 'core-dev-tools)
+  (cl-letf (((symbol-function 'executable-find)
+             (lambda (program)
+               (and (string= program "zig-analyzer") "/opt/bin/zig-analyzer"))))
+    (let ((mcg-zig-analyzer-executable nil))
+      (should (equal (mcg-zig--analyzer-executable) "/opt/bin/zig-analyzer")))
+    ;; A stale explicit path must not win over a working PATH install.
+    (let ((mcg-zig-analyzer-executable "/nonexistent/zig-analyzer"))
+      (should (equal (mcg-zig--analyzer-executable)
+                     "/opt/bin/zig-analyzer")))))
 
 (ert-deftest mcg-doctor-registers-zig-lsp-check ()
   (let ((source (expand-file-name "config-org/core/core-doctor.org" mcg-emacs-dir)))

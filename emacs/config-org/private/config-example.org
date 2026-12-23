@@ -158,11 +158,13 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;; Zig LSP server: zig-analyzer (default) or zls.  Both run through lsp-bridge.
 ;; Default: mcg-zig-lsp-server = 'zig-analyzer
 ;; (setq mcg-zig-lsp-server 'zls)
+;; zig-analyzer is not vendored in this repo: install a 0.5.x release and put
+;; it on PATH, or set the absolute path below.
 ;; zig-analyzer supports only Zig 0.17.0/0.17.1 for build.zig projects.  If the
 ;; zig on PATH is a different version, point this at a dedicated 0.17 install
 ;; instead of replacing the global zig:
 ;; (setq mcg-zig-analyzer-zig-path "D:/tools/zig-0.17.1/zig.exe")
-;; Optional absolute path to the server binary (auto-detected by default):
+;; Optional absolute path to the server binary (found on PATH by default):
 ;; (setq mcg-zig-analyzer-executable "D:/path/to/zig-analyzer.exe")
 ;; Zig auto-format on save is OFF by default.  With auto-save (1s idle) it can
 ;; run zig fmt on a half-written struct/statement and corrupt the buffer.

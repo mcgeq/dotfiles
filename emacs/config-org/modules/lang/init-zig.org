@@ -405,6 +405,8 @@ LSP COMMANDS (via lsp-bridge):
 
 SERVER: zig-analyzer (default) or zls
   - Switch with M-x customize-variable RET mcg-zig-lsp-server
+  - zig-analyzer is not vendored here: install it and keep it on PATH,
+    or set mcg-zig-analyzer-executable to its full path.
   - zig-analyzer needs Zig 0.17.0/0.17.1; set mcg-zig-analyzer-zig-path
     to a dedicated 0.17 executable if your PATH has a different version.
 
@@ -413,6 +415,7 @@ SERVER: zig-analyzer (default) or zls
 INSTALLATION:
   - Zig: https://ziglang.org/download/
   - zig-analyzer: https://github.com/jinzhongjia/zig-analyzer
+    (0.5.x release asset; unpack and add to PATH)
   - ZLS (optional): https://github.com/zigtools/zls
 
 ═══════════════════════════════════════════

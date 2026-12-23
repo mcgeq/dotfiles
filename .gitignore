@@ -19,6 +19,11 @@ emacs/site-lisp/packages-lock.el
 emacs/config-org/private/config.org
 emacs/site-lisp/config/private/config.el
 
+# zig-analyzer is installed on PATH, not vendored; the zls.json override is
+# generated at startup and embeds machine-specific absolute paths
+emacs/site-lisp/extensions/lsp/zig-analyzer/
+emacs/langservers/zls.json
+
 # nushell
 nushell/history.*
 scoop/config.json
