@@ -345,6 +345,52 @@ hub, so report it here while the name is still visible."
    (mcg-doctor--zig-command 'test)
    (mcg-doctor--zig-command 'run)))
 
+(defun mcg-doctor--zig-analyzer-version (exe)
+  "Return the version string reported by zig-analyzer EXE, or nil."
+  (when (and exe (file-executable-p exe))
+    (ignore-errors
+      (with-temp-buffer
+        (when (eq 0 (call-process exe nil t nil "--version"))
+          (string-trim (buffer-string)))))))
+
+(defun mcg-doctor--check-zig-lsp ()
+  "Check the Zig LSP server that `mcg-zig-lsp-server' actually selects.
+The doctor used to report only whether `zls' was on PATH, which stayed green
+even when the default `zig-analyzer' executable was missing."
+  (let* ((server (if (boundp 'mcg-zig-lsp-server) mcg-zig-lsp-server 'zig-analyzer))
+         (zig (executable-find "zig"))
+         (zig-version (and zig (ignore-errors
+                                 (string-trim
+                                  (shell-command-to-string
+                                   (concat "\"" zig "\" version"))))))
+         (zig-compatible (and zig-version
+                              (string-match-p "\\`0\\.17\\." zig-version))))
+    (cond
+     ((not (eq server 'zig-analyzer))
+      (let ((zls (executable-find "zls")))
+        (if zls
+            (list :status :ok
+                  :message (format "Zig LSP: zls (%s)"
+                                   (abbreviate-file-name zls)))
+          (list :status :error
+                :message "Zig LSP: zls selected but not found on PATH"
+                :action "Install zls, or set `mcg-zig-lsp-server' back to 'zig-analyzer."))))
+     ((null (ignore-errors (mcg-zig--analyzer-executable)))
+      (list :status :error
+            :message "Zig LSP: zig-analyzer selected but no executable found"
+            :action "Drop zig-analyzer(.exe) into site-lisp/extensions/lsp/zig-analyzer/ or set `mcg-zig-analyzer-executable'."))
+     (t
+      (let ((exe (mcg-zig--analyzer-executable)))
+        (list :status (if zig-compatible :ok :warning)
+              :message
+              (format "Zig LSP: zig-analyzer %s at %s%s"
+                      (or (mcg-doctor--zig-analyzer-version exe) "unknown version")
+                      (abbreviate-file-name exe)
+                      (cond ((null zig-version) "; zig not found on PATH")
+                            (zig-compatible (format "; zig %s" zig-version))
+                            (t (format "; zig %s, but zig-analyzer needs 0.17.x for build.zig projects"
+                                       zig-version))))))))))
+
 (defun mcg-doctor--check-dev-environments ()
   "Report project-aware Python, Web, and Zig development strategies."
   (let* ((root (mcg-doctor--project-root))
@@ -536,6 +582,7 @@ Displays a report of configuration health and potential issues."
                  (cons "Extensions" #'mcg-doctor--check-extensions)
                  (cons "External Dev Tools" #'mcg-doctor--check-dev-tools)
                  (cons "Development Environments" #'mcg-doctor--check-dev-environments)
+                 (cons "Zig LSP" #'mcg-doctor--check-zig-lsp)
                  (cons "Tree-sitter Grammars" #'mcg-doctor--check-treesit-grammars)
                  (cons "GC Settings" #'mcg-doctor--check-gc-settings)
                  (cons "Native Compilation" #'mcg-doctor--check-native-comp))))

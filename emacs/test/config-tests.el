@@ -690,6 +690,49 @@
                              "run: zig build run"))
             (should (string-match-p (regexp-quote snippet) message))))))))
 
+(ert-deftest mcg-doctor-zig-lsp-check-covers-selected-server ()
+  (require 'core-doctor)
+  ;; Default is zig-analyzer: a missing executable must be an error, not silence.
+  (cl-letf (((symbol-function 'mcg-zig--analyzer-executable) (lambda () nil))
+            ((symbol-function 'executable-find)
+             (lambda (program) (and (string= program "zig") "/bin/zig")))
+            ((symbol-function 'shell-command-to-string) (lambda (&rest _) "0.17.1\n")))
+    (let ((result (mcg-doctor--check-zig-lsp)))
+      (should (eq (plist-get result :status) :error))
+      (should (string-match-p "no executable found" (plist-get result :message)))
+      (should (plist-get result :action))))
+  ;; zls selected but absent.
+  (let ((mcg-zig-lsp-server 'zls))
+    (cl-letf (((symbol-function 'executable-find) (lambda (_program) nil)))
+      (let ((result (mcg-doctor--check-zig-lsp)))
+        (should (eq (plist-get result :status) :error))
+        (should (string-match-p "zls selected but not found"
+                                (plist-get result :message))))))
+  ;; zls selected and present.
+  (let ((mcg-zig-lsp-server 'zls))
+    (cl-letf (((symbol-function 'executable-find)
+               (lambda (program) (and (string= program "zls") "/bin/zls"))))
+      (let ((result (mcg-doctor--check-zig-lsp)))
+        (should (eq (plist-get result :status) :ok))
+        (should (string-match-p "zls" (plist-get result :message)))))))
+
+(ert-deftest mcg-doctor-zig-lsp-reports-vendored-binary ()
+  (require 'core-doctor)
+  (let ((exe (expand-file-name
+              "site-lisp/extensions/lsp/zig-analyzer/zig-analyzer.exe"
+              mcg-emacs-dir)))
+    (skip-unless (file-executable-p exe))
+    (let ((result (mcg-doctor--check-zig-lsp)))
+      (should (memq (plist-get result :status) '(:ok :warning)))
+      (should (string-match-p "zig-analyzer" (plist-get result :message))))))
+
+(ert-deftest mcg-doctor-registers-zig-lsp-check ()
+  (let ((source (expand-file-name "config-org/core/core-doctor.org" mcg-emacs-dir)))
+    (with-temp-buffer
+      (insert-file-contents source)
+      (should (search-forward "(cons \"Zig LSP\" #'mcg-doctor--check-zig-lsp)"
+                              nil t)))))
+
 (ert-deftest mcg-doctor-renders-readable-ascii-report ()
   (require 'core-doctor)
   (cl-letf (((symbol-function 'display-buffer) #'ignore)
@@ -719,7 +762,9 @@
             ((symbol-function 'mcg-doctor--check-gc-settings)
              (lambda () (list :status :ok :message "GC ready")))
             ((symbol-function 'mcg-doctor--check-native-comp)
-             (lambda () (list :status :ok :message "Native comp ready"))))
+             (lambda () (list :status :ok :message "Native comp ready")))
+            ((symbol-function 'mcg-doctor--check-zig-lsp)
+             (lambda () (list :status :ok :message "Zig LSP ready"))))
     (mcg-doctor)
     (with-current-buffer "*MCG Doctor*"
       (let ((report (buffer-string)))
@@ -734,7 +779,7 @@
                            "[ERROR] Core Modules"
                            "  core-lib missing"
                            "  Action: Rebuild generated config."
-                           "Summary: 9 OK, 1 Warnings, 1 Errors"
+                           "Summary: 10 OK, 1 Warnings, 1 Errors"
                            "Configuration has errors that need attention."))
           (should (string-match-p (regexp-quote snippet) report)))
         (dolist (old-snippet '("[✓]" "[⚠]" "[✗]" "╔" "╚"))
@@ -768,7 +813,9 @@
             ((symbol-function 'mcg-doctor--check-gc-settings)
              (lambda () (list :status :ok :message "GC ready")))
             ((symbol-function 'mcg-doctor--check-native-comp)
-             (lambda () (list :status :ok :message "Native comp ready"))))
+             (lambda () (list :status :ok :message "Native comp ready")))
+            ((symbol-function 'mcg-doctor--check-zig-lsp)
+             (lambda () (list :status :ok :message "Zig LSP ready"))))
     (mcg-doctor)
     (with-current-buffer "*MCG Doctor*"
       (let* ((report (buffer-string))
@@ -786,7 +833,7 @@
         (should (< errors-pos error-check-pos warnings-pos))
         (should (< warnings-pos warning-check-pos ok-pos))
         (should (< ok-pos ok-check-pos))
-        (should (string-match-p "Summary: 9 OK, 1 Warnings, 1 Errors" report))))))
+        (should (string-match-p "Summary: 10 OK, 1 Warnings, 1 Errors" report))))))
 
 (ert-deftest mcg-doctor-warning-results-include-actions ()
   (require 'core-doctor)
