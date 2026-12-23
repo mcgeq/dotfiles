@@ -120,6 +120,11 @@ Quick key bindings handled in Initialize section.
       (when mcg-tools-magit-flyspell
         (add-hook 'git-commit-mode-hook #'flyspell-mode))
       
+      ;; `transient-define-prefix' 是宏，必须在它展开之前就可见；否则这一
+      ;; 形式会被当成普通函数调用，参数 `mcg/magit-menu' 先被求值，报
+      ;; void-variable。（字节编译时同理，见 scripts/compile-config.el）
+      (require 'transient)
+
       ;; Define the transient menu after magit is loaded
       (transient-define-prefix mcg/magit-menu ()
         "MCG Magit operations menu."

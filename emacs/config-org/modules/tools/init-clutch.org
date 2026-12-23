@@ -155,7 +155,9 @@ Clutch 数据库客户端核心配置。
   (require 'core-bindings)
   (mcg-bind-module-commands :tools 'clutch)
 
-  ;; Transient menu prefix
+  ;; Transient menu prefix. `transient-define-prefix' 是宏，先 require 再定义，
+  ;; 否则解释执行时参数会被求值（void-variable mcg/clutch-menu）。
+  (require 'transient)
   (transient-define-prefix mcg/clutch-menu ()
     "MCG Clutch database operations menu."
     [["Connect"

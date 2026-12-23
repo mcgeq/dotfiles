@@ -3307,4 +3307,29 @@ generated config in its own process instead of trusting the compiler."
         (goto-char (point-min))
         (should (search-forward "(tramp :load idle)" nil t))))))
 
+(ert-deftest mcg-transient-menus-require-macro-provider-first ()
+  "`transient-define-prefix' must follow an explicit transient require.
+Without the macro loaded the form degrades to a function call, so its
+first argument gets evaluated and both menus died with
+\"Symbol's value as variable is void\"."
+  (dolist (rel '("config-org/modules/tools/init-magit.org"
+                 "config-org/modules/tools/init-clutch.org"))
+    (with-temp-buffer
+      (insert-file-contents (expand-file-name rel mcg-emacs-dir))
+      (goto-char (point-min))
+      (let ((require-pos (search-forward "(require 'transient)" nil t)))
+        (should require-pos)
+        (goto-char (point-min))
+        (let ((def-pos (search-forward "(transient-define-prefix" nil t)))
+          (should def-pos)
+          (should (< require-pos def-pos))))))
+  ;; A missing provider must abort the build instead of emitting .elc
+  ;; that only fail at load time.
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name "scripts/compile-config.el"
+                                            mcg-emacs-dir))
+    (dolist (snippet '("mcg-compile--missing-macro-providers" "Aborting"))
+      (goto-char (point-min))
+      (should (search-forward snippet nil t)))))
+
 ;;; config-tests.el ends here

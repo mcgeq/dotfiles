@@ -38,9 +38,15 @@
 A macro that is not defined when a file is compiled is silently
 compiled as an ordinary function call, so its arguments get
 evaluated: compiling `(consult-customize consult-theme ...)' without
-consult loaded produced a `void-variable consult-theme' at runtime.
-Loading the providers first keeps the expansion identical to what an
-interpreted load would do.")
+consult loaded produced a `void-variable consult-theme' at runtime,
+and `(transient-define-prefix mcg/magit-menu ...)' without transient
+produced a `void-variable mcg/magit-menu'.  Loading the providers
+first keeps the expansion identical to what an interpreted load would
+do, and a missing provider aborts the run instead of shipping .elc
+that only fail at load time.")
+
+(defvar mcg-compile--missing-macro-providers nil
+  "Macro providers that could not be loaded during setup.")
 
 (defun mcg-compile--setup ()
   "Prepare an environment equivalent to the real startup load path."
@@ -57,10 +63,12 @@ interpreted load would do.")
                 (remove (file-name-as-directory mcg-compile--cache-dir)
                         native-comp-eln-load-path))))
   ;; Macros must exist before they are compiled, not before they run.
-  (dolist (feature mcg-compile--macro-providers)
-    (unless (require feature nil t)
-      (princ (format "  WARN %s missing; its macros compile as function calls\n"
-                     feature))))
+  (setq mcg-compile--missing-macro-providers
+        (seq-remove (lambda (feature) (require feature nil t))
+                    mcg-compile--macro-providers))
+  (dolist (feature mcg-compile--missing-macro-providers)
+    (princ (format "  ERROR %s missing; its macros would compile as function calls\n"
+                   feature)))
   t)
 
 (defun mcg-compile--config-files ()
@@ -135,6 +143,9 @@ kills Emacs with a non-zero status when anything failed."
          (skipped 0)
          (failed 0))
     (mcg-compile--setup)
+    (when mcg-compile--missing-macro-providers
+      (princ "Aborting: .elc compiled without those macros fails at load time.\n")
+      (kill-emacs 1))
     (princ (format "Compiling %d config files (native: %s)\n"
                    (length files) (if native "yes" "no")))
     (let ((inhibit-message (not verbose)))
