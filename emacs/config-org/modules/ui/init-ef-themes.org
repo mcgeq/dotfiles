@@ -59,9 +59,11 @@
      (t
       (mapc #'disable-theme custom-enabled-themes)
       (load-theme mcg-ui-theme t)
-      (with-eval-after-load 'consult
-        (when (fboundp 'consult-theme)
-          (consult-customize consult-theme :preview-key '(:debounce 0.5 any))))
+      ;; 主题预览键统一由 `consult-preview-key' 控制。新版 consult 里
+      ;; `consult-theme' 是交互命令而非 defcustom，对命令做 `consult-customize'
+      ;; 只有旧版语义；且该宏出现在 `with-eval-after-load' 的 lambda 中时，
+      ;; 若编译期 consult 宏未预载，会被编成普通函数调用，加载时求值
+      ;; `consult-theme' 变量直接 void-variable。这里不再做逐命令定制。
       (mcg-log "ef-themes configured: %s" mcg-ui-theme)))))
 #+end_src
 

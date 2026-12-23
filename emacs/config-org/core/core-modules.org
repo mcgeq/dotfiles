@@ -198,6 +198,19 @@ The strategy is one of `immediate', `idle', or `deferred'."
   (or (plist-get (mcg-module-metadata category module) :load)
       'immediate))
 
+(defun mcg-module-submodules (category module)
+  "Return the sibling modules that MODULE pulls in as a bundle.
+A hub module owns a private dependency list in the variable
+`mcg-<MODULE>-submodules'.  Those siblings are deliberately not
+registry entries: they have no load strategy of their own, are never
+scheduled independently, and are loaded through `mcg-require-module'
+by the hub.  Reading the list here keeps `mcg-list-modules' and
+`mcg-doctor' honest about what a module really brings in without
+adding a fourth scheduling strategy that would have to lie."
+  (let ((variable (intern (format "mcg-%s-submodules"
+                                  (mcg--module-symbol module)))))
+    (and (boundp variable) (symbol-value variable))))
+
 (defun mcg-list-modules-by-load-strategy (strategy)
   "Return enabled module keys whose `:load' metadata matches STRATEGY."
   (let ((result nil))
@@ -378,7 +391,9 @@ Returns t if successful, nil if failed."
      (t
       (condition-case err
           (mcg-profile (format "%s/%s" category mod-sym)
-            (load path nil t)
+            ;; Load without the .el suffix so Emacs can pick a compiled
+            ;; .elc (and its .eln) when the build produced one.
+            (load (file-name-sans-extension path) nil t)
             (push mod-key mcg-loaded-modules)
             (mcg--clear-module-error mod-key)
             (run-hook-with-args 'mcg-module-load-hook category mod-sym)
@@ -407,6 +422,30 @@ Returns t if successful, nil if failed."
 Returns t if successful, nil if failed.
 Errors are recorded in `mcg-module-load-errors'."
   (mcg--load-module-internal category module))
+#+end_src
+
+*** Require Module Function
+
+模块之间互相依赖时，不要用裸 `require'：那样文件虽然被求值，却不会记进
+`mcg-loaded-modules'，之后 idle / deferred 调度再加载一次就会重复执行
+（重复 add-hook、重复 advice）。统一走这个入口。
+
+#+begin_src emacs-lisp
+(defun mcg-require-module (category module)
+  "Ensure MODULE from CATEGORY is loaded through the module registry.
+Returns t when the module is loaded or was already loaded, nil when it
+is disabled or failed to load.
+
+Unlike a bare `require', the load is recorded in `mcg-loaded-modules',
+so a later idle/deferred load of the same module becomes a no-op."
+  (cond
+   ((mcg-module-loaded-p category module)
+    (mcg-log "Module %s/%s already loaded" category module)
+    t)
+   ((mcg-module-disabled-p category module)
+    (mcg-log "Module %s/%s is disabled; skipped" category module)
+    nil)
+   (t (mcg-load-module category module))))
 #+end_src
 
 *** Lazy Command Entry Functions
@@ -694,10 +733,16 @@ FEATURE can be a symbol (feature name) or a module key (CATEGORY . MODULE)."
               (let* ((mod-key (cons category module))
                      (loaded (member mod-key mcg-loaded-modules))
                      (deferred (assoc mod-key mcg-deferred-modules))
+                     (submodules (mcg-module-submodules category module))
                      (status (cond (loaded "✓")
                                    (deferred "⏳")
                                    (t "○"))))
-                (insert (format "      %s %-18s\n" status module))))
+                (insert (format "      %s %-18s%s\n" status module
+                                (if submodules
+                                    (format "↳ %d 个子模块: %s"
+                                            (length submodules)
+                                            (mapconcat #'symbol-name submodules " "))
+                                  "")))))
             (insert "\n")))
       (insert "    (无已启用模块)\n\n"))
 

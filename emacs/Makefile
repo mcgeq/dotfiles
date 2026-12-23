@@ -182,11 +182,22 @@ endif
 # Byte Compile
 # =============================================================================
 
-elc:
+elc: generate
 	@echo Byte-compiling configuration files...
-	$(EM) --batch -L "$(DST_DIR)" -L "$(DST_DIR)/core" \
-		--eval "(byte-recompile-directory \"$(DST_DIR)\" 0 t)"
+	$(EM) -Q --batch -l scripts/compile-config.el \
+		--eval "(mcg-compile-config)"
 	@echo [OK] Byte compilation complete!
+
+# .elc shadows .eln in `load', so clear them or the eln never gets used.
+native: generate clean-elc
+	@echo Native-compiling configuration files into .cache/eln-cache...
+	$(EM) -Q --batch -l scripts/compile-config.el \
+		--eval "(mcg-compile-config :native t)"
+	@echo [OK] Native compilation complete!
+
+# Compile first so the tests below exercise the compiled code, not the sources.
+check: elc test
+	@echo [OK] Tests and compilation gate passed!
 
 clean-elc:
 	@echo Cleaning .elc files...
@@ -198,9 +209,10 @@ endif
 	@echo [OK] .elc files cleaned!
 
 compile: all elc
-	@echo [OK] Full compile complete!
 
-.PHONY: elc clean-elc compile
+compile-native: all native
+
+.PHONY: elc native check clean-elc compile compile-native
 
 # =============================================================================
 # Testing
@@ -338,7 +350,7 @@ st: gsst
 # 完整构建
 # =============================================================================
 
-build: gsb all compile-ext elc
+build: gsb all compile-ext elc native
 	@echo [OK] Full build complete!
 
 .PHONY: build
@@ -355,13 +367,15 @@ help:
 	@echo   make all        - Generate config from Org files (default)
 	@echo   make generate   - Generate repository-local config without installation
 	@echo   make compile    - Generate and byte-compile config
-	@echo   make build      - Full build: init submodules + generate + compile
+	@echo   make build      - Full build: init submodules + generate + compile + native
+	@echo   make check      - Tests plus byte-compile gate (fails on compile errors)
 	@echo   make clean      - Clean generated .el files
 	@echo   make clean-all  - Clean all generated files
 	@echo   make list       - List source and target files
 	@echo.
 	@echo Byte Compile:
-	@echo   make elc        - Byte-compile config files
+	@echo   make elc        - Byte-compile config files (gate: non-zero on errors)
+	@echo   make native     - Native-compile config into .cache/eln-cache
 	@echo   make compile-ext - Byte-compile extensions
 	@echo   make clean-elc  - Clean config .elc files
 	@echo   make clean-ext  - Clean extension .elc files

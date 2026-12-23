@@ -373,7 +373,7 @@ posframe popup (in GUI mode) and help buffer (in terminal mode)."
 (defun mcg-lib-init ()
   "Initialize the core-lib module.
 Sets up caches and registries."
-  (unless mcg-extension-cache (mcg-cache-load))
+  (mcg-cache-ensure-loaded)
   (mcg-keybinding-init)
   (mcg-log "core-lib initialized"))
 #+end_src

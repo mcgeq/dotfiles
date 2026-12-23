@@ -29,8 +29,10 @@ Hugo 博客集成配置，整合 easy-hugo、ox-hugo 和 org-capture。
 ;;; Code:
 
 (require 'core-lib)
+(require 'core-modules)  ; mcg-require-module
 (require 'org-capture)
-(require 'init-org-capture)
+(unless (mcg-require-module :org 'org-capture)
+  (mcg-log-warning "capture module unavailable; Hugo capture templates skipped"))
 (require 'subr-x)
 #+end_src
 
@@ -151,9 +153,12 @@ Hugo 博客的 org-capture 模板。
 
 (defun mcg-org-hugo--slugify (value)
   "Return a Hugo-friendly slug for VALUE."
-  (if (fboundp 'org-hugo-slug)
-      (org-hugo-slug value)
-    (mcg-org-capture-slugify-filename value)))
+  (cond
+   ((fboundp 'org-hugo-slug) (org-hugo-slug value))
+   ((fboundp 'mcg-org-capture-slugify-filename)
+    (mcg-org-capture-slugify-filename value))
+   (t (replace-regexp-in-string
+       "[^a-z0-9]+" "-" (downcase (format "%s" value))))))
 
 (defun mcg-org-hugo--blank-value-p (value)
   "Return non-nil when VALUE should be treated as empty."

@@ -69,7 +69,9 @@ Keys expressed as symbols resolve private options at binding time.
      ("C-x u" . vundo)
      ("C-c u" . vundo)
      ("C-/" . vundo)
-     ("C-?" . undo-redo)))
+     ("C-?" . undo-redo))
+    (:enhance etaf-keys "enhance/etaf-keys"
+     ("C-c k" . mcg-keybindings)))
   "Shared rows of (CATEGORY MODULE SOURCE (KEY . COMMAND)...).")
 
 (defun mcg-bind-module-commands (category module &optional lazy)

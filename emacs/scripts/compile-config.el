@@ -1,0 +1,164 @@
+;;; compile-config.el --- Compile the tangled MCG config -*- lexical-binding: t; -*-
+;;
+;; Two jobs, both of which the config needs before startup can be fast:
+;;
+;;   1. byte-compile every generated .el so Emacs loads compiled code;
+;;   2. optionally native-compile them into the same eln cache that
+;;      early-init.el redirects to, so the eln is ready before the first
+;;      interactive session.
+;;
+;; Load path is taken from the config itself (`mcg-init-paths' +
+;; `mcg-setup-load-path'), so compilation sees exactly the libraries the
+;; runtime sees -- otherwise every lazy-loaded package shows up as a
+;; "not known to be defined" warning.
+;;
+;; Usage:
+;;   emacs -Q --batch -l scripts/compile-config.el
+;;   emacs -Q --batch -l scripts/compile-config.el --eval "(mcg-compile-config :native t)"
+;;
+;; Environment:
+;;   MCG_COMPILE_VERBOSE=1  dump compiler warnings instead of just counting.
+
+;;; Code:
+
+(defconst mcg-compile--root
+  (file-name-directory (directory-file-name
+                        (file-name-directory (or load-file-name buffer-file-name))))
+  "Repository emacs/ directory this script lives under.")
+
+(defconst mcg-compile--config-dir (expand-file-name "site-lisp/config" mcg-compile--root))
+(defconst mcg-compile--cache-dir (expand-file-name ".cache/eln-cache" mcg-compile--root))
+
+(defvar mcg-compile--warnings 0
+  "Number of compiler warnings seen in the last run.")
+
+(defconst mcg-compile--macro-providers
+  '(consult hydra transient)
+  "Packages providing macros the config uses in lazy blocks.
+A macro that is not defined when a file is compiled is silently
+compiled as an ordinary function call, so its arguments get
+evaluated: compiling `(consult-customize consult-theme ...)' without
+consult loaded produced a `void-variable consult-theme' at runtime.
+Loading the providers first keeps the expansion identical to what an
+interpreted load would do.")
+
+(defun mcg-compile--setup ()
+  "Prepare an environment equivalent to the real startup load path."
+  (setq user-emacs-directory mcg-compile--root)
+  (add-to-list 'load-path (expand-file-name "site-lisp/config/core" mcg-compile--root))
+  (require 'core-lib)
+  (mcg-init-paths mcg-compile--root)
+  (mcg-setup-load-path)
+  ;; Send native output where early-init.el sends it at runtime.
+  (when (and (fboundp 'native-comp-available-p) (native-comp-available-p))
+    (make-directory mcg-compile--cache-dir t)
+    (setq native-comp-eln-load-path
+          (cons (file-name-as-directory mcg-compile--cache-dir)
+                (remove (file-name-as-directory mcg-compile--cache-dir)
+                        native-comp-eln-load-path))))
+  ;; Macros must exist before they are compiled, not before they run.
+  (dolist (feature mcg-compile--macro-providers)
+    (unless (require feature nil t)
+      (princ (format "  WARN %s missing; its macros compile as function calls\n"
+                     feature))))
+  t)
+
+(defun mcg-compile--config-files ()
+  "Return every generated .el file under the config directory."
+  (sort (directory-files-recursively mcg-compile--config-dir "\\.el\\'")
+        #'string<))
+
+(defun mcg-compile--elc-name (file)
+  "Return the .elc path that byte-compiling FILE writes."
+  (concat (file-name-sans-extension file) ".elc"))
+
+(defun mcg-compile--count-warnings (from)
+  "Count warnings logged after buffer position FROM in the compile log."
+  (let ((log (get-buffer "*Compile-Log*")))
+    (if (not (buffer-live-p log))
+        0
+      (with-current-buffer log
+        (save-excursion
+          (goto-char from)
+          (how-many "Warning:" (point) (point-max)))))))
+
+(defconst mcg-compile--stamp
+  (or load-file-name buffer-file-name)
+  "This script; a .elc older than it may have been built by older rules.")
+
+(defun mcg-compile--elc-outdated-p (file)
+  "Return non-nil when FILE needs (re)compilation.
+An .elc older than this script is rebuilt: the rules that decide which
+macros get preloaded live here, so an .elc compiled before the current
+rules can have expanded a macro call into a plain function call and stay
+silently broken for as long as its mtime looks current."
+  (let ((elc (mcg-compile--elc-name file)))
+    (or (not (file-exists-p elc))
+        (file-newer-than-file-p file elc)
+        (and mcg-compile--stamp
+             (file-newer-than-file-p mcg-compile--stamp elc)))))
+
+(defun mcg-compile--compile-file (file &optional force)
+  "Byte-compile FILE, returning non-nil on success.
+With FORCE, recompile even when the .elc is current."
+  (let ((log-before 0))
+    (when (get-buffer "*Compile-Log*")
+      (with-current-buffer "*Compile-Log*" (setq log-before (point-max))))
+    (condition-case err
+        (let ((ok (byte-compile-file file)))
+          (setq mcg-compile--warnings
+                (+ mcg-compile--warnings
+                   (mcg-compile--count-warnings log-before)))
+          (and ok t))
+      (error
+       (princ (format "  ERROR %s: %s\n" file (error-message-string err)))
+       nil))))
+
+(defun mcg-compile--native-compile-file (file)
+  "Native-compile FILE, returning non-nil on success."
+  (condition-case err
+      (progn (native-compile file) t)
+    (error
+     (princ (format "  NATIVE ERROR %s: %s\n" file (error-message-string err)))
+     nil)))
+
+(defun mcg-compile-config (&rest args)
+  "Compile the generated config.
+ARGS is a plist: `:native' also native-compiles, `:force' recompiles
+even when outputs are current.  Returns the number of failures and
+kills Emacs with a non-zero status when anything failed."
+  (let* ((native (plist-get args :native))
+         (force (plist-get args :force))
+         (verbose (getenv "MCG_COMPILE_VERBOSE"))
+         (files (mcg-compile--config-files))
+         (compiled 0)
+         (skipped 0)
+         (failed 0))
+    (mcg-compile--setup)
+    (princ (format "Compiling %d config files (native: %s)\n"
+                   (length files) (if native "yes" "no")))
+    (let ((inhibit-message (not verbose)))
+      (dolist (file files)
+        (if (and (not force) (not (mcg-compile--elc-outdated-p file)))
+            (setq skipped (1+ skipped))
+          (if (mcg-compile--compile-file file force)
+              (setq compiled (1+ compiled))
+            (setq failed (1+ failed))))))
+    (princ (format "byte-compile: %d compiled, %d up to date, %d failed, %d warnings\n"
+                   compiled skipped failed mcg-compile--warnings))
+    (when (and native (not (and (fboundp 'native-comp-available-p)
+                                (native-comp-available-p))))
+      (princ "native-compile: unavailable in this Emacs build, skipped\n"))
+    (when (and native (fboundp 'native-comp-available-p) (native-comp-available-p))
+      (let ((ok 0) (nfail 0))
+        (dolist (file files)
+          (if (mcg-compile--native-compile-file file)
+              (setq ok (1+ ok))
+            (setq nfail (1+ nfail))))
+        (setq failed (+ failed nfail))
+        (princ (format "native-compile: %d ok, %d failed -> %s\n"
+                       ok nfail mcg-compile--cache-dir))))
+    (kill-emacs (if (> failed 0) 1 0))))
+
+(provide 'compile-config)
+;;; compile-config.el ends here

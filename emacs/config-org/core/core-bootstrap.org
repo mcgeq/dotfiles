@@ -391,7 +391,7 @@ Adds core, modules, and extensions directories to load-path."
   ;; Bootstrap has already installed the core path when this function runs.
   (require 'core-extensions)
   (let ((mcg-extensions-dir dir))
-    (unless mcg-extension-cache (mcg-cache-load))
+    (mcg-cache-ensure-loaded)
     (dolist (entry (mcg-list-extensions))
       (mcg--add-to-load-path-front (cdr entry)))))
 #+end_src

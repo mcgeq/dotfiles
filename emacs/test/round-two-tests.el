@@ -208,4 +208,35 @@
       (mcg-setup-idle-module-command-entries)
       (should (equal bound '((:tools compile t)))))))
 
+(ert-deftest mcg-round-two-index-persists-across-sessions ()
+  (let* ((root (make-temp-file "mcg-round-two-persist" t))
+         (mcg-extensions-dir (expand-file-name "extensions" root))
+         (mcg-cache-dir (expand-file-name "cache" root))
+         (mcg-extension-cache nil)
+         (mcg-extension-cache-file nil)
+         (mcg--cache-load-attempted nil)
+         (mcg-extension-cache-validate-signature t)
+         (mcg-extension-discovery-max-depth 3)
+         (load-path (copy-sequence load-path))
+         (package (expand-file-name "group/package" mcg-extensions-dir)))
+    (unwind-protect
+        (progn
+          (make-directory package t)
+          (make-directory mcg-cache-dir t)
+          (write-region "(provide 'fixture)" nil
+                        (expand-file-name "fixture.el" package))
+          ;; Session one: discovery writes the index to disk.
+          (should (equal (mcg-extension-path 'package) package))
+          (should (file-exists-p mcg-extension-cache-file))
+          ;; Session two: a fresh in-memory cache must be filled from disk
+          ;; without touching the extension tree.
+          (setq mcg-extension-cache nil
+                mcg--cache-load-attempted nil)
+          (cl-letf (((symbol-function 'mcg--discover-extensions-recursive)
+                     (lambda (&rest _)
+                       (ert-fail "Persisted index was rescanned from disk"))))
+            (mcg-cache-ensure-loaded)
+            (should (equal (mcg-extension-path 'package) package))))
+      (delete-directory root t))))
+
 (provide 'round-two-tests)

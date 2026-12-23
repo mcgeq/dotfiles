@@ -31,6 +31,7 @@
 ;;; Code:
 
 (require 'core-lib)
+(require 'core-modules)  ; mcg-require-module，用于加载 org 子模块
 (require 'org)
 #+end_src
 
@@ -203,20 +204,34 @@ Org 核心配置。
 ;;; Load Org Extensions
 ;;; ============================================================
 
-(require 'init-org-modern)
-(require 'init-org-appear)
-(require 'init-visual-fill-column)
-(require 'init-org-download)
-(require 'init-mixed-pitch)
+;; org 是一个 hub：这 12 个子模块不能被独立调度（没有自己的 :load 策略），
+;; 所以它们在 `mcg!' 里不单独声明，只由这里按固定顺序带起。名单本身是数据，
+;; `mcg-module-submodules' 读它，`mcg-list-modules' / `mcg-doctor' 据此显示
+;; org 实际拉起了什么，避免排查时只能读源码。
+(defconst mcg-org-submodules
+  '(org-modern
+    org-appear
+    visual-fill-column
+    org-download
+    mixed-pitch
+    ox-gfm                               ; needs `ox' first; loaded below
+    org-numbering
+    org-agenda
+    org-babel
+    org-capture
+    org-hugo                              ; Hugo integration (easy-hugo + ox-hugo)
+    org-extras)
+  "Modules loaded by the org hub, in load order.")
+
+;; 走模块注册表加载，保证 `mcg-loaded-modules' 与实际求值状态一致；
+;; 这样即使将来把这些子模块在 mcg! 里声明成 idle/deferred，也不会重复求值。
+(dolist (submodule mcg-org-submodules)
+  (unless (eq submodule 'ox-gfm)          ; 等 `ox' 就绪后单独加载
+    (mcg-require-module :org submodule)))
+
 (with-eval-after-load 'ox
-  (require 'init-ox-gfm)
+  (mcg-require-module :org 'ox-gfm)
   (add-to-list 'org-export-backends 'md))
-(require 'init-org-numbering)
-(require 'init-org-agenda)
-(require 'init-org-babel)
-(require 'init-org-capture)
-(require 'init-org-hugo)      ; Hugo integration (combines easy-hugo, ox-hugo)
-(require 'init-org-extras)
 #+end_src
 
 ** Org Mode Hook

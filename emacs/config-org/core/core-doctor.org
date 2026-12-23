@@ -113,6 +113,34 @@ and :message describing the result.")
     (list :status :ok
           :message "No module load errors")))
 
+(defun mcg-doctor--check-submodules ()
+  "Check that hub modules resolve every sibling they claim to load.
+A hub declares its bundle in `mcg-<MODULE>-submodules'; a member that
+does not exist on disk can only surface as a failed load deeper in the
+hub, so report it here while the name is still visible."
+  (let ((missing nil)
+        (checked 0))
+    (dolist (mod-key mcg-module-load-order)
+      (let ((submodules (mcg-module-submodules (car mod-key) (cdr mod-key))))
+        (when submodules
+          (dolist (submodule submodules)
+            (setq checked (1+ checked))
+            (unless (mcg-module-exists-p (car mod-key) submodule)
+              (push (format "%s/%s" (substring (symbol-name (car mod-key)) 1)
+                            submodule)
+                    missing))))))
+    (cond
+     ((null checked)
+      (list :status :ok :message "No hub modules declare submodules"))
+     (missing
+      (list :status :error
+            :message (format "Declared submodule file(s) missing: %s"
+                             (string-join (nreverse missing) ", "))
+            :action "Run `make generate`; if the module is gone for good, drop it from the hub's submodule list."))
+     (t
+      (list :status :ok
+            :message (format "All %d declared submodules exist" checked))))))
+
 (defun mcg-doctor--check-extensions ()
   "Check extensions directory status."
   (if (and mcg-extensions-dir (file-directory-p mcg-extensions-dir))
@@ -504,6 +532,7 @@ Displays a report of configuration health and potential issues."
                  (cons "Path Configuration" #'mcg-doctor--check-paths)
                  (cons "Core Modules" #'mcg-doctor--check-core-modules)
                  (cons "Module Errors" #'mcg-doctor--check-module-errors)
+                 (cons "Hub Submodules" #'mcg-doctor--check-submodules)
                  (cons "Extensions" #'mcg-doctor--check-extensions)
                  (cons "External Dev Tools" #'mcg-doctor--check-dev-tools)
                  (cons "Development Environments" #'mcg-doctor--check-dev-environments)

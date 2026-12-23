@@ -394,6 +394,19 @@
     (should (equal mcg-org-todo-keywords org-todo-keywords))
     (should (equal mcg-org-todo-keyword-faces org-todo-keyword-faces))))
 
+(ert-deftest mcg-org-hub-declares-its-submodules-as-data ()
+  "The hub's bundle must stay inspectable: `mcg-module-submodules' feeds
+`mcg-list-modules' and `mcg-doctor', and every name must resolve to a file."
+  (cl-letf (((symbol-function 'mcg-require-extension)
+             (lambda (&rest _args) nil)))
+    (require 'init-org))
+  (let ((submodules (mcg-module-submodules :org 'org)))
+    (should (= 12 (length submodules)))
+    (should (memq 'org-hugo submodules))
+    (should (memq 'ox-gfm submodules))
+    (dolist (submodule submodules)
+      (should (mcg-module-exists-p :org submodule)))))
+
 (ert-deftest mcg-org-ellipsis-is-configurable-and-ascii-safe ()
   (cl-letf (((symbol-function 'mcg-require-extension)
              (lambda (&rest _args) nil)))
@@ -693,6 +706,8 @@
                               :action "Rebuild generated config.")))
             ((symbol-function 'mcg-doctor--check-module-errors)
              (lambda () (list :status :ok :message "No module load errors")))
+            ((symbol-function 'mcg-doctor--check-submodules)
+             (lambda () (list :status :ok :message "Submodules ready")))
             ((symbol-function 'mcg-doctor--check-extensions)
              (lambda () (list :status :ok :message "Extensions ready")))
             ((symbol-function 'mcg-doctor--check-dev-tools)
@@ -719,7 +734,7 @@
                            "[ERROR] Core Modules"
                            "  core-lib missing"
                            "  Action: Rebuild generated config."
-                           "Summary: 8 OK, 1 Warnings, 1 Errors"
+                           "Summary: 9 OK, 1 Warnings, 1 Errors"
                            "Configuration has errors that need attention."))
           (should (string-match-p (regexp-quote snippet) report)))
         (dolist (old-snippet '("[✓]" "[⚠]" "[✗]" "╔" "╚"))
@@ -740,6 +755,8 @@
                               :action "Rebuild core.")))
             ((symbol-function 'mcg-doctor--check-module-errors)
              (lambda () (list :status :ok :message "Modules ready")))
+            ((symbol-function 'mcg-doctor--check-submodules)
+             (lambda () (list :status :ok :message "Submodules ready")))
             ((symbol-function 'mcg-doctor--check-extensions)
              (lambda () (list :status :ok :message "Extensions ready")))
             ((symbol-function 'mcg-doctor--check-dev-tools)
@@ -769,7 +786,7 @@
         (should (< errors-pos error-check-pos warnings-pos))
         (should (< warnings-pos warning-check-pos ok-pos))
         (should (< ok-pos ok-check-pos))
-        (should (string-match-p "Summary: 8 OK, 1 Warnings, 1 Errors" report))))))
+        (should (string-match-p "Summary: 9 OK, 1 Warnings, 1 Errors" report))))))
 
 (ert-deftest mcg-doctor-warning-results-include-actions ()
   (require 'core-doctor)
@@ -1407,10 +1424,15 @@
                          "(if (fboundp 'consult-theme)"
                          "(call-interactively #'consult-theme)"
                          "(completing-read \"Theme: \""
-                         "(mcg-bind-key \"C-c T\" #'mcg-ui-switch-theme \"ui/theme\")"
-                         "(consult-customize consult-theme :preview-key '(:debounce 0.5 any))"))
+                         "(mcg-bind-key \"C-c T\" #'mcg-ui-switch-theme \"ui/theme\")"))
         (goto-char (point-min))
-        (should (search-forward snippet nil t))))))
+        (should (search-forward snippet nil t)))
+      ;; 旧版 consult 把 `consult-theme' 当 defcustom，用 `consult-customize'
+      ;; 定制它的 preview-key。新版它是交互命令，该宏调用写在
+      ;; `with-eval-after-load' 的 lambda 里会被字节编译成普通函数调用，
+      ;; 加载 consult 时求值 `consult-theme' 变量直接 void-variable。
+      (goto-char (point-min))
+      (should-not (search-forward "consult-customize consult-theme" nil t)))))
 
 (ert-deftest mcg-pulsar-module-is-registered-as-ui ()
   (let ((source (expand-file-name "config-org/init.org" mcg-emacs-dir)))
@@ -2855,6 +2877,28 @@
                 (should-not (string-match-p (regexp-quote forbidden) output))))))
       (kill-buffer output-buffer))))
 
+(ert-deftest mcg-full-config-loads-with-no-module-errors ()
+  "Every declared immediate module must load in a real startup.
+A .elc compiled without the macro its source depends on still compiles
+cleanly and only fails when something finally loads it, so this runs the
+generated config in its own process instead of trusting the compiler."
+  (let* ((default-directory mcg-test-root)
+         (emacs-bin (expand-file-name invocation-name invocation-directory))
+         (output-buffer (generate-new-buffer " *mcg-module-error-output*"))
+         (status nil))
+    (unwind-protect
+        (progn
+          (setq status
+                (call-process emacs-bin nil (list output-buffer t) nil
+                              "-Q" "--batch"
+                              "-L" "site-lisp/config"
+                              "-L" "site-lisp/config/core"
+                              "-l" "site-lisp/config/init.el"
+                              "--eval" "(kill-emacs (length mcg-module-load-errors))"))
+          (ert-info ((with-current-buffer output-buffer (buffer-string)))
+            (should (= 0 status))))
+      (kill-buffer output-buffer))))
+
 (ert-deftest mcg-readme-states-personal-distribution-positioning ()
   (dolist (case '(("README.org" . "personal Emacs distribution")
                   ("README_CN.org" . "个人 Emacs 发行版")))
@@ -3017,6 +3061,38 @@
     (should (eq (symbol-value 'mcg-test-loaded-module) 'loaded))
     (should (member '(:test . alpha) mcg-loaded-modules))
     (should-not mcg-module-load-errors)))
+
+(ert-deftest mcg-require-module-loads-once-and-respects-disabled-list ()
+  (let* ((root (make-temp-file "mcg-require-module-test" t))
+         (mcg-modules-dir (expand-file-name "modules" root))
+         (mcg-loaded-modules nil)
+         (mcg-module-load-errors nil)
+         (mcg-module-error-traces nil)
+         (mcg-profile-mode nil)
+         (module-dir (expand-file-name "test" mcg-modules-dir))
+         (module-file (expand-file-name "init-beta.el" module-dir)))
+    (setq mcg-test-require-count 0)
+    (make-directory module-dir t)
+    (write-region
+     (concat ";;; init-beta.el --- test module -*- lexical-binding: t; -*-\n"
+             "(setq mcg-test-require-count (1+ (or mcg-test-require-count 0)))\n"
+             "(provide 'init-beta)\n")
+     nil module-file)
+    ;; First require evaluates the file and records the registry entry.
+    (should (mcg-require-module :test 'beta))
+    (should (= mcg-test-require-count 1))
+    (should (member '(:test . beta) mcg-loaded-modules))
+    ;; A repeat require, and a later scheduled load, must both be no-ops.
+    (should (mcg-require-module :test 'beta))
+    (should (mcg-load-module :test 'beta))
+    (should (= mcg-test-require-count 1))
+    ;; A disabled module is never evaluated nor recorded.
+    (setq mcg-loaded-modules nil
+          mcg-test-require-count 0)
+    (let ((mcg-disabled-modules '((:test beta))))
+      (should-not (mcg-require-module :test 'beta)))
+    (should (= mcg-test-require-count 0))
+    (should-not (member '(:test . beta) mcg-loaded-modules))))
 
 (ert-deftest mcg-idle-load-does-not-mark-failed-module-as-loaded ()
   (let* ((root (make-temp-file "mcg-idle-module-test" t))

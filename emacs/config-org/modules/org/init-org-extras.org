@@ -22,7 +22,10 @@ Org Extras - cal-china-x and keybindings.
 ;;; Code:
 
 (require 'core-lib)
-(require 'init-org-agenda)  ; Load calendar configuration from agenda module
+(require 'core-modules)  ; mcg-require-module
+;; 日历配置来自 agenda 模块；走注册表加载以保持加载状态一致。
+(unless (mcg-require-module :org 'org-agenda)
+  (mcg-log-warning "agenda module unavailable; calendar keybindings left as-is"))
 #+end_src
 
 ** Org Mode Keybindings

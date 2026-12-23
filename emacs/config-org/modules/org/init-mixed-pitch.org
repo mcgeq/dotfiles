@@ -22,7 +22,10 @@ Mixed pitch mode for org.
 ;;; Code:
 
 (require 'core-lib)
-(require 'init-font)  ; Load font utilities
+(require 'core-modules)  ; mcg-require-module
+;; 字体工具由 :ui font 模块提供；走注册表加载，保持加载状态一致。
+(unless (mcg-require-module :ui 'font)
+  (mcg-log-warning "font module unavailable; mixed-pitch falls back to default fonts"))
 #+end_src
 
 ** Configuration
@@ -43,8 +46,12 @@ Mixed pitch mode for org.
     (when (and mcg-org-enable-mixed-pitch
                (mcg-require-extension "mixed-pitch" t))
       (when (display-graphic-p)
-        (let ((mono-font (or (mcg-get-monospace-font) "monospace"))
-              (serif-font (mcg-get-serif-font)))
+        (let ((mono-font (if (fboundp 'mcg-get-monospace-font)
+                             (mcg-get-monospace-font)
+                           "monospace"))
+              (serif-font (if (fboundp 'mcg-get-serif-font)
+                              (mcg-get-serif-font)
+                            "serif")))
           (custom-set-faces
            `(default ((t (:font ,mono-font))))
            `(fixed-pitch ((t (:font ,mono-font :height 1.0))))

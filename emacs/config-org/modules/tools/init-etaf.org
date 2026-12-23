@@ -21,6 +21,12 @@ installation is explicit and opening installed applications is offline.
 (defconst mcg-etaf-archive '("etaf" . "https://etaf.top/packages/")
   "Official ETAF package archive.")
 
+;; Declared special so `(let ((package-archives ...))' below stays a dynamic
+;; binding when this file is byte-compiled.  Without the declaration the
+;; compiler cannot know package.el defines it and emits a lexical binding,
+;; which sends `package-refresh-contents' to the global archive list.
+(defvar package-archives)
+
 (defun mcg-etaf--discover-packages ()
   "Read installed package descriptors without activating unrelated packages."
   (require 'package)

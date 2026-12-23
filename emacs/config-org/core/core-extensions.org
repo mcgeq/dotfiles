@@ -29,6 +29,10 @@ Set during initialization based on mcg-cache-dir.")
   "Version number for the cache format.
 Increment when cache format changes to invalidate old caches.")
 
+(defvar mcg--cache-load-attempted nil
+  "Non-nil once the on-disk extension cache has been read this session.
+Keeps cache reads to one attempt even when callers run in any order.")
+
 (defcustom mcg-extension-cache-validate-signature t
   "Non-nil means validate extension cache signature before using cached entries."
   :type 'boolean
@@ -90,28 +94,38 @@ Returns VALUE."
 
 #+begin_src emacs-lisp
 (defun mcg-cache-save ()
-  "Save the extension cache to disk."
+  "Save the extension cache to disk.
+Writes to a temporary file first so an interrupted save cannot leave a
+truncated cache behind."
   (interactive)
   (mcg-cache-init)
-  (when mcg-extension-cache-file
-    (with-temp-file mcg-extension-cache-file
-      (insert ";; MCG Extension Cache - Auto-generated\n")
-      (insert (format ";; Version: %d\n" mcg-extension-cache-version))
-      (insert (format ";; Generated: %s\n\n" (current-time-string)))
-      (insert "(setq mcg-extension-cache\n")
-      (insert "  #s(hash-table size ")
-      (insert (format "%d " (hash-table-count mcg-extension-cache)))
-      (insert "test equal data (\n")
-      (maphash (lambda (k v)
-                 (insert (format "    %S %S\n" k v)))
-               mcg-extension-cache)
-      (insert "  )))\n"))
-    (mcg-log "Extension cache saved to %s" mcg-extension-cache-file)))
+  (when (and mcg-extension-cache-file
+             (> (hash-table-count mcg-extension-cache) 0))
+    (let ((temp-file (concat mcg-extension-cache-file ".tmp")))
+      (unwind-protect
+          (progn
+            (with-temp-file temp-file
+              (insert ";;; extension-cache.el --- MCG extension cache -*- lexical-binding: t; -*-\n")
+              (insert (format ";; Version: %d\n" mcg-extension-cache-version))
+              (insert (format ";; Generated: %s\n\n" (current-time-string)))
+              (insert "(setq mcg-extension-cache\n")
+              (insert "  #s(hash-table size ")
+              (insert (format "%d " (hash-table-count mcg-extension-cache)))
+              (insert "test equal data (\n")
+              (maphash (lambda (k v)
+                         (insert (format "    %S %S\n" k v)))
+                       mcg-extension-cache)
+              (insert "  )))\n"))
+            (rename-file temp-file mcg-extension-cache-file t)
+            (mcg-log "Extension cache saved to %s" mcg-extension-cache-file))
+        (when (file-exists-p temp-file)
+          (ignore-errors (delete-file temp-file)))))))
 
 (defun mcg-cache-load ()
   "Load the extension cache from disk if available."
   (interactive)
   (mcg-cache-init)
+  (setq mcg--cache-load-attempted t)
   (when (and mcg-extension-cache-file
              (file-exists-p mcg-extension-cache-file))
     (condition-case err
@@ -122,6 +136,14 @@ Returns VALUE."
        (mcg-log-warning "Failed to load extension cache: %s"
                         (error-message-string err))
        (mcg-cache-clear)))))
+
+(defun mcg-cache-ensure-loaded ()
+  "Read the on-disk extension cache at most once per session.
+Callers may run in any order; the first call performs the read.  The
+cache table always exists afterwards, even when no file was read."
+  (unless mcg--cache-load-attempted
+    (mcg-cache-load))
+  (mcg-cache-init))
 #+end_src
 
 *** Cache Signature
@@ -180,7 +202,8 @@ Reuse watched paths unless REFRESH or discovery options require a new walk."
 
 (defun mcg-cache-update-signature ()
   "Persist current extension directory signature into cache."
-  (mcg-cache-store 'cache-signature (mcg--extensions-signature)))
+  (mcg-cache-store 'cache-signature (mcg--extensions-signature))
+  (mcg-cache-save))
 #+end_src
 
 ** Extension Discovery
@@ -237,7 +260,7 @@ If FORCE-REFRESH is non-nil, bypass the cache and rediscover extensions."
   (unless mcg-extensions-dir
     (mcg-init-paths))
 
-  (mcg-cache-init)
+  (mcg-cache-ensure-loaded)
   (let* ((cached (gethash 'all-extensions mcg-extension-cache 'missing))
          (signature (when (or force-refresh
                               mcg-extension-cache-validate-signature
@@ -259,6 +282,8 @@ If FORCE-REFRESH is non-nil, bypass the cache and rediscover extensions."
           (mcg-cache-store (car ext) (cdr ext)))
         ;; A changed parent may introduce new paths that must now be watched.
         (mcg-cache-store 'cache-signature (mcg--extensions-signature t))
+        ;; Persist so the next start skips the directory walk entirely.
+        (mcg-cache-save)
         (mcg-log "Discovered %d extensions" (length extensions))
         extensions))))
 #+end_src

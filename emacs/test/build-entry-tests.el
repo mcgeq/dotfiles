@@ -51,4 +51,16 @@
     (should-not (string-match-p "for file in" output))
     (should-not (string-match-p "overriding recipe" output))))
 
+(ert-deftest mcg-makefile-compiles-before-it-tests ()
+  "The gate is only worth having if `check' compiles first and then tests
+the compiled output -- otherwise a broken .elc ships untested."
+  (let ((makefile (with-temp-buffer
+                    (insert-file-contents (expand-file-name "Makefile" mcg-emacs-dir))
+                    (buffer-string))))
+    (should (string-match-p "^elc: generate" makefile))
+    (should (string-match-p "^native: generate" makefile))
+    (should (string-match-p "^check: elc test" makefile))
+    (should (string-match-p "scripts/compile-config\\.el" makefile))
+    (should (file-exists-p (expand-file-name "scripts/compile-config.el" mcg-emacs-dir)))))
+
 ;;; build-entry-tests.el ends here

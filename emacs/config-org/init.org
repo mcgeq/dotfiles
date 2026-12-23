@@ -171,6 +171,7 @@
    :enhance
    help
    recentf
+   (etaf-keys :load idle)
 
    ;; Writing
    :writing
@@ -191,6 +192,13 @@
 #+begin_src emacs-lisp
 ;; Loading strategy is declared per module in `mcg!' with `:load'.
 ;; Bare module declarations default to `immediate'.
+;;
+;; A hub module (e.g. `org') bundles private dependencies that are never
+;; scheduled on their own.  Those are not declared here: the hub lists them in
+;; `mcg-<MODULE>-submodules' and loads them via `mcg-require-module', which is
+;; what `mcg-list-modules' and `mcg-doctor' read to show what a module really
+;; pulls in.  Declaring a bundle member here would force it into one of the
+;; three strategies above and either load it eagerly or lie about its trigger.
 #+end_src
 
 ** Setup Lazy Command Entries
