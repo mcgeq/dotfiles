@@ -659,7 +659,7 @@ Python 工具与格式化命令、Web 格式化检测及 Zig 构建命令统一�
 文件触发加载失败后，下次访问仍可重试。
 
 Zig 的 LSP 通过 lsp-bridge 提供，默认使用独立的 =zig-analyzer= 服务端，也可切回
-=zls=。该二进制不再随仓库分发：安装 0.5.x 版本并放进 PATH，或用
+=zls=。该二进制不再随仓库分发：从上游安装任一版本并放进 PATH，或用
 =mcg-zig-analyzer-executable= 指向它。=mcg-zig-lsp-server= 用于选择服务端，
 =mcg-zig-analyzer-zig-path= 可为 build.zig 项目指向单独的 Zig 0.17
 安装（zig-analyzer 对这类项目仅支持 Zig 0.17.0/0.17.1）。

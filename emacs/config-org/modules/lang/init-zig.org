@@ -415,7 +415,7 @@ SERVER: zig-analyzer (default) or zls
 INSTALLATION:
   - Zig: https://ziglang.org/download/
   - zig-analyzer: https://github.com/jinzhongjia/zig-analyzer
-    (0.5.x release asset; unpack and add to PATH)
+    (release asset; unpack and add to PATH)
   - ZLS (optional): https://github.com/zigtools/zls
 
 ═══════════════════════════════════════════

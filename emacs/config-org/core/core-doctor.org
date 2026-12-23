@@ -378,7 +378,7 @@ even when the default `zig-analyzer' executable was missing."
      ((null (ignore-errors (mcg-zig--analyzer-executable)))
       (list :status :error
             :message "Zig LSP: zig-analyzer selected but no executable found"
-            :action "Install zig-analyzer 0.5.x and put it on PATH, or set `mcg-zig-analyzer-executable' to its full path."))
+            :action "Install zig-analyzer and put it on PATH, or set `mcg-zig-analyzer-executable' to its full path."))
      (t
       (let ((exe (mcg-zig--analyzer-executable)))
         (list :status (if zig-compatible :ok :warning)
