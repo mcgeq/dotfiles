@@ -23,6 +23,31 @@
 ;; Copy generated early-init.el to ~/.emacs.d/early-init.el
 ;;
 
+;;; Executable Path
+
+(defun mcg--early-init-git-usr-bin ()
+  "Return Git's usr/bin directory, or nil when unavailable."
+  (let* ((git (executable-find "git"))
+         (cmd-dir (and git (file-name-directory git)))
+         (git-root (and cmd-dir
+                        (file-name-directory (directory-file-name cmd-dir)))))
+    (when git-root
+      (let ((dir (expand-file-name "usr/bin" git-root)))
+        (and (file-directory-p dir) dir)))))
+
+(defun mcg--early-init-use-gnu-ls ()
+  "Prefer Git's GNU ls for Dired when the system has no usable ls.
+Git on GNU/Linux and macOS lives outside a Git install tree, so the lookup
+simply finds nothing there and the platform default stays untouched."
+  (let* ((usr-bin (mcg--early-init-git-usr-bin))
+         (name (if (eq system-type 'windows-nt) "ls.exe" "ls"))
+         (ls (and usr-bin (expand-file-name name usr-bin))))
+    (when (and ls (file-executable-p ls))
+      (setq insert-directory-program ls
+            ls-lisp-use-insert-directory-program t))))
+
+(mcg--early-init-use-gnu-ls)
+
 ;;; Performance Optimization
 
 ;; Save original values for restoration after startup

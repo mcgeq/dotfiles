@@ -34,36 +34,70 @@
 ;;; Variables
 ;;; ============================================================
 
-(setq dirvish-quick-access-entries
-      '(("h" "~/" "Home")
-        ("d" "~/Downloads/" "Downloads")
-        ("m" "/mnt/" "Drives")
-        ("t" "~/.local/share/Trash/files/" "TrashCan")))
+;;; ============================================================
+;;; Dired Settings
+;;; ============================================================
 
-(setq dirvish-mode-line-format
-      '(:left (sort symlink) :right (omit yank index)))
-
-;; Dirvish 属性配置（顺序很重要）
-(setq dirvish-attributes
-      '(vc-state subtree-state nerd-icons collapse git-msg file-time file-size))
-
-(setq dirvish-large-directory-threshold 20000)
-
-;; 显示详细信息（默认为 t 会隐藏详情）
-(setq dirvish-hide-details nil)
-
-;; Dired 参数
+;; GNU ls switches.  `insert-directory-program' is pinned to Git's GNU ls in
+;; early-init; without it ls-lisp ignores the long options below.
 (setq dired-listing-switches
       "-l --almost-all --human-readable --group-directories-first --no-group")
 (put 'dired-find-alternate-file 'disabled nil)
 
-;; 在 dirvish-setup-hook 中强制显示详细信息
-(defun mcg/dirvish-show-details ()
-  "Force show details in Dirvish buffers."
-  (when (fboundp 'dired-hide-details-mode)
-    (dired-hide-details-mode -1)))
+;; Dirvish opens a parent-directory pane, which makes dwim-target cheap and
+;; makes one-buffer-per-directory the default annoyance.
+(setq dired-dwim-target t
+      dired-kill-when-opening-new-dired-buffer t
+      dired-auto-revert-buffer t
+      dired-create-destination-dirs 'ask)
 
-(add-hook 'dirvish-setup-hook #'mcg/dirvish-show-details)
+;;; ============================================================
+;;; Dirvish Settings
+;;; ============================================================
+
+;; Applied after Dirvish defines its defcustoms, so Customize sees these values
+;; and the :type declarations actually run.
+(with-eval-after-load 'dirvish
+  ;; On this Emacs `~' resolves to %APPDATA% (Roaming), not the user profile,
+  ;; so the shortcuts have to be built from USERPROFILE; entries whose target
+  ;; does not exist are dropped instead of becoming dead links.
+  (let ((home (file-name-as-directory (or (getenv "USERPROFILE")
+                                          (expand-file-name "~")))))
+    (setq dirvish-quick-access-entries
+          (seq-filter
+           (lambda (entry) (file-directory-p (nth 1 entry)))
+           `(("h" ,home "Home")
+             ("d" ,(expand-file-name "Downloads/" home) "Downloads")
+             ("p" ,(expand-file-name "projects/" home) "Projects")
+             ("c" "C:/" "Drives")))))
+
+  (setq dirvish-mode-line-format
+        '(:left (sort symlink) :right (omit yank index)))
+
+  ;; 属性配置（顺序很重要）
+  (setq dirvish-attributes
+        '(vc-state subtree-state nerd-icons collapse git-msg file-time file-size))
+
+  (setq dirvish-large-directory-threshold 20000)
+
+  ;; 显示详细信息（默认为 t 会隐藏详情）
+  (setq dirvish-hide-details nil)
+
+  ;; 预览缓存上限；默认 nil 会让 ~/.emacs.d/dirvish 无限增长
+  (setq dirvish-cache-max-size (* 800 1024 1024))
+
+  ;; video-mtn 需要 mtn、epub 需要 epub-thumbnailer，两者在本平台拿不到；
+  ;; 保留的 dispatcher 都有对应工具，避免每次打开目录都打印
+  ;; "install ... to preview" 提示。
+  (setq dirvish-preview-dispatchers '(image gif pdf archive font audio))
+
+  ;; 在 dirvish-setup-hook 中强制显示详细信息
+  (defun mcg/dirvish-show-details ()
+    "Force show details in Dirvish buffers."
+    (when (fboundp 'dired-hide-details-mode)
+      (dired-hide-details-mode -1)))
+
+  (add-hook 'dirvish-setup-hook #'mcg/dirvish-show-details))
 #+end_src
 
 ** Dirvish Core Configuration

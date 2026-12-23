@@ -3251,4 +3251,37 @@ generated config in its own process instead of trusting the compiler."
     (should (eq (lookup-key keymap (kbd "C-c t")) #'ignore))
     (should (= 1 (length mcg-keybinding-conflicts)))))
 
+(ert-deftest mcg-dired-dirvish-settings-are-declared-and-portable ()
+  "Dired/Dirvish settings must not rely on dead paths or missing tools."
+  (let ((dirvish-src (expand-file-name "config-org/modules/editor/init-dirvish.org"
+                                       mcg-emacs-dir))
+        (early-src (expand-file-name "config-org/early-init.org" mcg-emacs-dir)))
+    (with-temp-buffer
+      (insert-file-contents dirvish-src)
+      (dolist (snippet '("dired-dwim-target t"
+                         "dired-kill-when-opening-new-dired-buffer t"
+                         "dired-auto-revert-buffer t"
+                         "dired-create-destination-dirs 'ask"
+                         "dirvish-cache-max-size"
+                         "(with-eval-after-load 'dirvish"
+                         "USERPROFILE"))
+        (goto-char (point-min))
+        (should (search-forward snippet nil t)))
+      ;; dispatcher 列表必须与平台可用的工具一致，否则每次打开目录都会提示
+      ;; 安装拿不到的程序
+      (goto-char (point-min))
+      (should (search-forward
+               "dirvish-preview-dispatchers '(image gif pdf archive font audio)"
+               nil t))
+      ;; 曾经写死、在本机不存在的快捷入口
+      (dolist (dead '("/mnt/" ".local/share/Trash"))
+        (goto-char (point-min))
+        (should-not (search-forward dead nil t))))
+    (with-temp-buffer
+      (insert-file-contents early-src)
+      (dolist (snippet '("insert-directory-program"
+                         "ls-lisp-use-insert-directory-program"))
+        (goto-char (point-min))
+        (should (search-forward snippet nil t))))))
+
 ;;; config-tests.el ends here
