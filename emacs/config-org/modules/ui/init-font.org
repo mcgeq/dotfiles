@@ -25,14 +25,21 @@
 
 #+begin_src emacs-lisp
 (defcustom mcg-font-default-candidates
-  '("Cascadia Mono" "FiraCode Nerd Font" "Consolas")
-  "Default monospace font candidates."
+  '("JetBrains Mono NL" "JetBrains Mono" "Cascadia Mono" "Consolas")
+  "Default monospace font candidates.
+
+The first entry is the no-ligature build of JetBrains Mono: identical
+metrics to the ligature build, but glyphs never fuse, so column
+alignment in dired listings and tables stays predictable."
   :type '(repeat string)
   :group 'mcg)
 
 (defcustom mcg-font-cjk-candidates
-  '("Microsoft YaHei UI" "Microsoft YaHei" "KaiTi")
-  "CJK font candidates."
+  '("Noto Sans SC" "Microsoft YaHei UI" "Microsoft YaHei" "KaiTi")
+  "CJK font candidates.
+
+Noto Sans SC first: at small sizes its hinting is far cleaner than
+Microsoft YaHei UI's."
   :type '(repeat string)
   :group 'mcg)
 
@@ -42,16 +49,35 @@
   :type '(repeat string)
   :group 'mcg)
 
-(defcustom mcg-ui-icon-font-family "FiraCode Nerd Font"
-  "Nerd icons font family."
+(defcustom mcg-font-icon-candidates
+  '("JetBrainsMonoNL NF" "FiraCode Nerd Font" "Symbols Nerd Font Mono")
+  "Nerd icons font candidates.
+
+Preferring the Nerd build of the text font keeps inline icons on the
+same baseline and stroke weight as the glyphs next to them, instead of
+borrowing a second family with a different x-height."
+  :type '(repeat string)
+  :group 'mcg)
+
+(defcustom mcg-ui-icon-font-family (car mcg-font-icon-candidates)
+  "Preferred Nerd icons font family."
   :type 'string
   :group 'mcg)
 
 (defcustom mcg-font-height
-  (cond (mcg-is-windows 115)
+  (cond (mcg-is-windows 125)
         (mcg-is-mac 150)
         (t 130))
   "Default font height."
+  :type 'integer
+  :group 'mcg)
+
+(defcustom mcg-line-spacing 3
+  "Extra line spacing in pixels.
+
+An integer is deliberate: Emacs accepts a float here as a fraction of the
+line height, but that pushes every line through a slower redisplay path.
+Three pixels at 12.5pt gives the same visual breathing room for less work."
   :type 'integer
   :group 'mcg)
 #+end_src
@@ -86,10 +112,14 @@
   (mcg--pick-font mcg-font-emoji-candidates))
 
 (defun mcg-get-icon-font ()
-  "Get the configured icon font family."
-  (if (mcg--font-available-p mcg-ui-icon-font-family)
-      mcg-ui-icon-font-family
-    (mcg--pick-font mcg-font-default-candidates)))
+  "Get the configured icon font family.
+
+Falls back through `mcg-font-icon-candidates' when the preferred family
+is not installed, then through the text fonts as a last resort."
+  (or (and (mcg--font-available-p mcg-ui-icon-font-family)
+           mcg-ui-icon-font-family)
+      (mcg--pick-font mcg-font-icon-candidates)
+      (mcg--pick-font mcg-font-default-candidates)))
 
 (defun mcg-get-serif-font ()
   "Get a serif font for variable-pitch faces."
@@ -102,11 +132,27 @@
 ;;; Font Setup
 ;;; ============================================================
 
-(defun mcg--setup-fonts ()
-  "Setup default/CJK/emoji fonts."
+(defun mcg--apply-font-faces (&rest _)
+  "Point the font-dependent faces at the configured families.
+
+Cheap: only touches faces, never rebuilds a fontset, so it is safe to run
+on every theme change (consult-theme previews load and disable themes in
+rapid succession)."
   (when (display-graphic-p)
     (when-let* ((main (mcg-get-monospace-font)))
       (set-face-attribute 'default nil :family main :height mcg-font-height))
+    ;; 比例字体（org/markdown/help 正文）也用 CJK 族：中英混排时两者同高，
+    ;; 不会出现一行里字数忽宽忽窄的锯齿。
+    (when-let* ((cjk (mcg-get-cjk-font)))
+      (set-face-attribute 'variable-pitch nil :family cjk :height 1.0))))
+
+(defun mcg--setup-fontsets ()
+  "Rebuild the CJK and emoji fontsets.
+
+Expensive: each `set-fontset-font' call reorders a fontset and forces every
+glyph in the frame to be re-resolved.  Run it at startup only, never from
+`enable-theme-functions'."
+  (when (display-graphic-p)
     (when-let* ((cjk (mcg-get-cjk-font)))
       (dolist (charset '(han kana cjk-misc bopomofo))
         (set-fontset-font t charset (font-spec :family cjk) nil 'prepend)))
@@ -116,6 +162,14 @@
         (mcg-log "font configured, icon font: %s" mcg-ui-icon-font-family)
       (mcg-log-warning "icon font not found: %s (icons may be garbled)"
                        mcg-ui-icon-font-family))))
+
+;; `enable-theme-functions' is an abnormal hook: it calls each function with
+;; the theme name, so the signature must tolerate arguments.
+(defun mcg--setup-fonts (&rest _)
+  "Setup fonts, fontsets and line spacing."
+  (setq-default line-spacing mcg-line-spacing)
+  (mcg--apply-font-faces)
+  (mcg--setup-fontsets))
 #+end_src
 
 ** Initialize
@@ -123,6 +177,9 @@
 #+begin_src emacs-lisp
 (mcg--setup-fonts)
 (add-hook 'server-after-make-frame-hook #'mcg--setup-fonts)
+;; `load-theme' 会按主题重算所有 face，`default' 上设的 family/height 随之丢失；
+;; 这里只补 face，不重建 fontset —— 换主题（含 consult-theme 预览）时够快。
+(add-hook 'enable-theme-functions #'mcg--apply-font-faces)
 #+end_src
 
 ** Provide

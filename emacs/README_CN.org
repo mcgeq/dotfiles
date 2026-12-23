@@ -54,7 +54,6 @@
    - [[https://github.com/tarsius/hl-todo][hl-todo]]: TODO/FIXME 高亮与项目搜索
    - [[https://github.com/protesilaos/pulsar][pulsar]]: 跳转后的当前行闪烁定位
    - [[https://www.gnu.org/software/emacs/manual/html_node/emacs/Several-Buffers.html][ibuffer]]: 内置缓冲区总览与项目过滤
-   - [[https://github.com/manateelazycat/awesome-tray][Awesome-tray]]: 轻量状态栏
    - [[https://github.com/minad/consult][Consult]]: 快速跳转和项目搜索
    - [[https://github.com/tumashu/pyim][Pyim]]: 终端 Emacs 中文输入（C-\ 切换，默认全拼）
    - Markdown 按需加载，Vale 默认关闭，可按项目启用文稿诊断
@@ -252,7 +251,7 @@ site-lisp/extensions/
 ├── org/            # Org-mode 扩展 (org-modern, ox-hugo, org-download)
 ├── search/         # 搜索工具 (blink-search, color-rg, consult-todo)
 ├── snippets/       # 代码片段库 (yasnippet, yasnippet-snippets)
-├── ui/             # UI 组件 (awesome-tray, holo-layer, pulsar, themes/, nerd-icons)
+├── ui/             # UI 组件 (holo-layer, pulsar, themes/, nerd-icons)
 ├── utils/          # 工具包 (auto-save, sort-tab, mwim, hydra)
 └── docs/           # 文档工具 (markdown-mode, markdown-ts-mode)
 #+end_src
@@ -355,8 +354,8 @@ make st
 
 | 加载类型 | 加载时机 | 模块 |
 |----------+----------+------|
-| Immediate | 启动时 | 首屏必需项：font、ef-themes、nerd-icons、pulsar、编辑默认值、minibuffer 基础、project/diagnostics 基础 |
-| Idle | 空闲 2 秒后 | 视觉外壳和重/按需工具：awesome-tray、holo-layer、vundo、yasnippet、compile、blink-search、dirvish、tramp、org、magit、clutch、lsp-bridge、color-rg、majutsu、vale |
+| Immediate | 启动时 | 首屏必需项：font、ef-themes、mode-line、nerd-icons、pulsar、编辑默认值、minibuffer 基础、project/diagnostics 基础 |
+| Idle | 空闲 2 秒后 | 视觉外壳和重/按需工具：holo-layer、vundo、yasnippet、compile、blink-search、dirvish、tramp、org、magit、clutch、lsp-bridge、color-rg、majutsu、vale |
 | Deferred | 按需触发 | 有文件类型触发器的语言与写作模块，例如 python、cpp、zig、web 和 markdown |
 
 部分 idle 模块会在模块加载前暴露轻量 lazy command entry。按键入口启动后立即可用，
@@ -378,9 +377,8 @@ blink-search、color-rg、dirvish、org capture、clutch、majutsu 这些高频�
 同名包按排序后的遍历顺序选择首个路径并发出警告。=mcg-extension-direct-path= 保留为
 索引的兼容入口；=M-x mcg-show-extensions= 可以强制刷新。
 
-其中两个 idle 决策是刻意保留的：
+其中一个 idle 决策是刻意保留的：
 
-- =awesome-tray= 会替换 mode-line，放到首个 scratch frame 之后加载可以避免启动时明显重绘。
 - =org= 是 Windows 启动期最重的模块之一，所以 agenda/capture 支持默认放到首帧之后加载；需要时可以调整它的 =:load= 元数据。
 
 调整加载策略后，建议运行 =make profile-startup=。它会输出模块耗时和当前 idle
@@ -455,10 +453,9 @@ M-x mcg-list-modules
 
 #+begin_src emacs-lisp
 (mcg! :ui
-      font ef-themes nerd-icons pulsar
+      font ef-themes mode-line nerd-icons pulsar
       (holo-layer :load idle)
-      (awesome-tray :load idle)
-      
+
       :editor
       defaults hl-todo ibuffer (vundo :load idle) mwim treesit format
       (dirvish :load idle)

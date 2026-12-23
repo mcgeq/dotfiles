@@ -47,10 +47,43 @@
     (mcg-log "Sort tab keybindings configured"))
 #+END_SRC
 
+** Faces
+
+sort-tab 自带 gruvbox 色调（current `#504945`、other `#bdae93`），和本配置的
+ef-dream 底色不是同一色系，tab 条因此像一块贴上去的补丁。换色后才和窗口融为
+一体。同样要挂在 `enable-theme-functions' 上：换主题时 face 会重算，否则又退回
+gruvbox。
+
+#+begin_src emacs-lisp
+(defconst mcg-sort-tab-current-background "#3a3440"
+  "Current tab background; same family as the mode line background.")
+
+(defconst mcg-sort-tab-current-foreground "#efd5c5"
+  "Current tab foreground.")
+
+(defconst mcg-sort-tab-other-foreground "#8a8090"
+  "Inactive tab foreground.")
+
+(defun mcg--apply-sort-tab-faces (&rest _)
+  "Retint sort-tab faces to match the active ef-theme."
+  (when (facep 'sort-tab-current-tab-face)
+    (set-face-attribute 'sort-tab-current-tab-face nil
+                        :background mcg-sort-tab-current-background
+                        :foreground mcg-sort-tab-current-foreground
+                        :weight 'bold)
+    (set-face-attribute 'sort-tab-other-tab-face nil
+                        :foreground mcg-sort-tab-other-foreground
+                        :weight 'normal)
+    (set-face-attribute 'sort-tab-separator-face nil
+                        :foreground mcg-sort-tab-current-background)))
+#+end_src
+
 ** Initialize
 
 #+begin_src emacs-lisp
   (mcg--setup-sort-tab)
+  (mcg--apply-sort-tab-faces)
+  (add-hook 'enable-theme-functions #'mcg--apply-sort-tab-faces)
   (mcg--setup-sort-tab-keybinding)
 #+end_src
 

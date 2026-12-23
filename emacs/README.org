@@ -58,7 +58,6 @@ and generated configuration can be rebuilt from this repo.
    - [[https://github.com/tarsius/hl-todo][hl-todo]]: TODO/FIXME keyword highlighting and project search
    - [[https://github.com/protesilaos/pulsar][pulsar]]: Current-line pulse after navigation
    - [[https://www.gnu.org/software/emacs/manual/html_node/emacs/Several-Buffers.html][ibuffer]]: Built-in buffer overview and project filtering
-   - [[https://github.com/manateelazycat/awesome-tray][Awesome-tray]]: Lightweight status display
    - [[https://github.com/minad/consult][Consult]]: Fast navigation and project search
    - [[https://github.com/tumashu/pyim][Pyim]]: Chinese input in terminal Emacs (C-\ to toggle, quanpin by default)
    - Markdown is deferred and Vale is optional for prose diagnostics
@@ -264,7 +263,7 @@ site-lisp/extensions/
 ├── org/            # Org-mode extensions (org-modern, ox-hugo, org-download)
 ├── search/         # Search tools (blink-search, color-rg, consult-todo)
 ├── snippets/       # Snippet libraries (yasnippet, yasnippet-snippets)
-├── ui/             # UI components (awesome-tray, holo-layer, pulsar, themes/, nerd-icons)
+├── ui/             # UI components (holo-layer, pulsar, themes/, nerd-icons)
 ├── utils/          # Utility packages (auto-save, sort-tab, mwim, hydra)
 └── docs/           # Documentation tools (markdown-mode, markdown-ts-mode)
 #+end_src
@@ -364,10 +363,9 @@ Use =mcg!= macro in =init.org= to declare enabled modules:
 
 #+begin_src emacs-lisp
 (mcg! :ui
-      font ef-themes nerd-icons pulsar
+      font ef-themes mode-line nerd-icons pulsar
       (holo-layer :load idle)
-      (awesome-tray :load idle)
-      
+
       :editor
       defaults hl-todo ibuffer (vundo :load idle) mwim treesit format
       (dirvish :load idle)
@@ -437,8 +435,8 @@ buffer can appear early while heavier or on-demand tools finish loading later:
 
 | Loading Type | When Loaded | Modules |
 |--------------+-------------+---------|
-| Immediate    | At startup  | first-frame essentials: font, ef-themes, nerd-icons, pulsar, editor defaults, minibuffer basics, project/diagnostics basics |
-| Idle         | After 2s idle | visual chrome and heavy/on-demand tools: awesome-tray, holo-layer, vundo, yasnippet, compile, blink-search, dirvish, tramp, org, magit, clutch, lsp-bridge, color-rg, majutsu, vale |
+| Immediate    | At startup  | first-frame essentials: font, ef-themes, mode-line, nerd-icons, pulsar, editor defaults, minibuffer basics, project/diagnostics basics |
+| Idle         | After 2s idle | visual chrome and heavy/on-demand tools: holo-layer, vundo, yasnippet, compile, blink-search, dirvish, tramp, org, magit, clutch, lsp-bridge, color-rg, majutsu, vale |
 | Deferred     | On demand   | trigger-backed language and writing modules such as python, cpp, zig, web, and markdown |
 
 Within one =mcg!= declaration, repeated category/module pairs retain their first
@@ -469,10 +467,8 @@ track Elisp filenames, so removal of the last =lisp/= source invalidates the
 cache even when directory timestamps coincide. =mcg-extension-direct-path= remains
 a compatible entry into this index; =M-x mcg-show-extensions= forces a refresh.
 
-Two idle choices are intentional:
+One idle choice is intentional:
 
-- =awesome-tray= replaces the mode-line, so loading it after the first scratch
-  frame keeps startup from visibly redrawing.
 - =org= is one of the heaviest Windows startup modules, so agenda/capture
   support is loaded after the first frame unless you change its =:load= metadata.
 

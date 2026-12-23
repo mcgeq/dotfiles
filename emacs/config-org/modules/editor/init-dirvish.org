@@ -43,8 +43,10 @@
 
 ;; GNU ls switches.  `insert-directory-program' is pinned to Git's GNU ls in
 ;; early-init; without it ls-lisp ignores the long options below.
+;; `--time-style=long-iso' pins the date column to a fixed 16 characters, so
+;; names start at the same column no matter how old a file is.
 (setq dired-listing-switches
-      "-l --almost-all --human-readable --group-directories-first --no-group")
+      "-l --almost-all --human-readable --group-directories-first --no-group --time-style=long-iso")
 (put 'dired-find-alternate-file 'disabled nil)
 
 ;; Dirvish opens a parent-directory pane, which makes dwim-target cheap and
@@ -78,8 +80,15 @@
         '(:left (sort symlink) :right (omit yank index)))
 
   ;; 属性配置（顺序很重要）
+  ;; `collapse' 去掉：它的 `{}' / `[]' 折叠标记宽度不定，会把文件名起始列
+  ;; 顶歪，是列表看起来参差的主因。
+  ;; `file-time' / `file-size' 去掉：ls 已经输出这两列，再叠一层只会重复。
   (setq dirvish-attributes
-        '(vc-state subtree-state nerd-icons collapse git-msg file-time file-size))
+        '(vc-state subtree-state nerd-icons git-msg))
+
+  ;; 三值含义：(DEPTH MAX-PARENT-WIDTH PREVIEW-WIDTH)。
+  ;; 预览默认占 55%，纯 bin 目录里只剩一行灰字，把宽度还给列表。
+  (setq dirvish-default-layout '(1 0.11 0.35))
 
   (setq dirvish-large-directory-threshold 20000)
 

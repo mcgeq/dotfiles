@@ -29,6 +29,59 @@
   :group 'mcg)
 #+end_src
 
+** Visual Overrides
+
+主题之上的一层统一视觉定制。`load-theme' 会重算所有 face，之前用
+`set-face-attribute' 设的值会被主题抹掉，因此这些设置挂在
+`enable-theme-functions' 上，每次换主题后重新应用一次。
+
+#+begin_src emacs-lisp
+;;; 色板：与 `ef-dream' 的底色同一色系，只做明度分层，不引入第二种色相。
+(defconst mcg-ui-color-frame-background "#232025"
+  "Frame background; keep in sync with `mcg-initial-frame-background'.")
+
+(defconst mcg-ui-color-mode-line-background "#2b2732"
+  "Active mode line background: one step lighter than the frame.")
+
+(defconst mcg-ui-color-mode-line-foreground "#efd5c5"
+  "Active mode line foreground.")
+
+(defconst mcg-ui-color-mode-line-inactive-foreground "#6e6577"
+  "Inactive mode line foreground, deliberately low contrast.")
+
+(defconst mcg-ui-mode-line-padding 6
+  "Vertical padding (px) around the mode line, drawn as a same-colour box.
+
+`:box' with the background colour is the cheapest way to thicken a mode
+line into a soft band; no extra package required.")
+
+(defun mcg--apply-theme-faces (&rest _)
+  "Re-apply MCG's visual overrides after a theme is enabled."
+  (let ((active-bg mcg-ui-color-mode-line-background)
+        (inactive-bg mcg-ui-color-frame-background))
+    ;; mode line：激活窗口是一条比背景略亮的柔带，未激活窗口完全融进背景。
+    (dolist (face '(mode-line mode-line-active))
+      (set-face-attribute face nil
+                          :background active-bg
+                          :foreground mcg-ui-color-mode-line-foreground
+                          :box (list :line-width mcg-ui-mode-line-padding
+                                     :color active-bg)))
+    (set-face-attribute 'mode-line-inactive nil
+                        :background inactive-bg
+                        :foreground mcg-ui-color-mode-line-inactive-foreground
+                        :box (list :line-width mcg-ui-mode-line-padding
+                                   :color inactive-bg))
+    ;; 1px 窗口分隔线
+    (set-face-attribute 'window-divider nil
+                        :foreground active-bg
+                        :background active-bg))
+  ;; ef-themes 不管 `fringe'，它落在 Emacs 默认的 gray 上，会在每个窗口左右
+  ;; 各画一条浅灰轨；设成背景色等于把 fringe 藏起来。
+  (set-face-attribute 'fringe nil
+                      :background mcg-ui-color-frame-background
+                      :foreground mcg-ui-color-frame-background))
+#+end_src
+
 ** Setup
 
 #+begin_src emacs-lisp
@@ -71,6 +124,10 @@
 
 #+begin_src emacs-lisp
 (mcg--setup-ef-themes)
+(mcg--apply-theme-faces)
+(add-hook 'enable-theme-functions #'mcg--apply-theme-faces)
+;; 时钟由 `init-mode-line.el' 在 mode line 右端渲染，这里不再往
+;; `global-mode-string' 里塞一份，否则两处都会显示。
 (mcg-bind-key "C-c T" #'mcg-ui-switch-theme "ui/theme")
 #+end_src
 

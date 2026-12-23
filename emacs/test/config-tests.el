@@ -984,7 +984,6 @@
                          "(dirvish :load idle)"
                          "(clutch :load idle)"
                          "(holo-layer :load idle)"
-                         "(awesome-tray :load idle)"
                          "(org :load idle)"
                          "(vundo :load idle)"
                          "(yasnippet :load idle)"
@@ -2420,7 +2419,7 @@
         (dolist (snippet '("Immediate"
                            "Idle"
                            "Deferred"
-                           "awesome-tray"
+                           "holo-layer"
                            "org"
                            "scratch"
                            "make profile-startup"))

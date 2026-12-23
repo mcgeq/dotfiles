@@ -112,9 +112,6 @@
 [submodule "emacs-modus-themes"]
 	path = emacs/site-lisp/extensions/ui/themes/modus-themes
 	url = https://github.com/protesilaos/modus-themes.git
-[submodule "emacs-awesome-tray"]
-	path = emacs/site-lisp/extensions/ui/awesome-tray
-	url = https://github.com/manateelazycat/awesome-tray.git
 [submodule "emacs-vundo"]
 	path = emacs/site-lisp/extensions/editor/vundo
 	url = https://github.com/casouri/vundo.git

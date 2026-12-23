@@ -186,15 +186,6 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;; Default: 'ef-dream
 ;; (setq mcg-ui-theme 'ef-winter)
 
-;; Awesome Tray position
-;; Options: 'left, 'center, 'right
-;; Default: 'center
-;; (setq mcg-awesome-tray-position 'left)
-
-;; Awesome Tray active modules
-;; Default: (quote (mode process gc))
-;; (setq mcg-awesome-tray-active-modules '(mode process gc mal))
-
 ;; Font configuration
 ;; Default: auto-detect
 ;; (setq mcg-font-default-candidates '("JetBrains Mono" "Fira Code"))

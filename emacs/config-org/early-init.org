@@ -171,11 +171,15 @@ simply finds nothing there and the platform default stays untouched."
 #+begin_src emacs-lisp
 ;;; Frame Configuration
 
-(defvar mcg-frame-width 140
-  "Default frame width in characters.")
+(defvar mcg-frame-width 0.76
+  "Default frame width.
 
-(defvar mcg-frame-height 56
-  "Default frame height in lines.")
+A float in (0.0, 1.0) is a fraction of the screen width.  Floats are used
+for both dimensions because a column/line count silently overflows once
+the font grows, and Windows then shrinks the frame to whatever fits.")
+
+(defvar mcg-frame-height 0.90
+  "Default frame height, as a fraction of the screen height.")
 
 (defvar mcg-initial-frame-background "#232025"
   "Initial frame background color used before the theme is loaded.")
@@ -183,12 +187,20 @@ simply finds nothing there and the platform default stays untouched."
 (defvar mcg-initial-frame-foreground "#efd5c5"
   "Initial frame foreground color used before the theme is loaded.")
 
+(defvar mcg-frame-internal-border-width 8
+  "Internal border width in pixels around every frame.
+
+Text flush against the window edge is the main reason a default Emacs
+frame looks cramped; a same-color border reads as padding.")
+
 ;; Set frame size and disable UI elements for initial and default frames
 (setq default-frame-alist
       `((width . ,mcg-frame-width)
         (height . ,mcg-frame-height)
         (background-color . ,mcg-initial-frame-background)
         (foreground-color . ,mcg-initial-frame-foreground)
+        (internal-border-width . ,mcg-frame-internal-border-width)
+        (internal-border-color . ,mcg-initial-frame-background)
         (vertical-scroll-bars . nil)
         (horizontal-scroll-bars . nil)
         (tool-bar-lines . 0)
@@ -200,6 +212,22 @@ simply finds nothing there and the platform default stays untouched."
 (setq tool-bar-mode nil
       menu-bar-mode nil
       scroll-bar-mode nil)
+
+;; Window dividers: a 1px line between windows instead of the default wide
+;; gap.  Bottom edges matter as much as right ones here: the inactive mode
+;; line is tinted to the frame colour, so stacked windows would otherwise fuse.
+(setq window-divider-default-places 'right-and-bottom
+      window-divider-default-right-width 1
+      window-divider-default-bottom-width 1)
+
+(defun mcg--enable-window-dividers ()
+  "Enable `window-divider-mode' once startup has settled."
+  (when (fboundp 'window-divider-mode)
+    (window-divider-mode 1)))
+
+;; `after-init-hook', not `window-setup-hook': touching window parameters
+;; while the initial frame is still being laid out invites resize churn.
+(add-hook 'after-init-hook #'mcg--enable-window-dividers)
 
 ;; Frame resize behavior
 (setq frame-resize-pixelwise t)
