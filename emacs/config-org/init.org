@@ -119,7 +119,6 @@
    font
    ef-themes
    nerd-icons
-   -dashboard
    pulsar
    (holo-layer :load idle)
    (awesome-tray :load idle)

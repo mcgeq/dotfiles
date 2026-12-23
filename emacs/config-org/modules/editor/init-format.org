@@ -44,7 +44,7 @@
     zig-mode zig-ts-mode
     web-mode html-mode css-mode css-ts-mode scss-mode less-css-mode
     js-mode js-ts-mode js-jsx-mode typescript-mode typescript-ts-mode tsx-ts-mode
-    json-mode json-ts-mode yaml-mode yaml-ts-mode)
+    json-ts-mode yaml-mode yaml-ts-mode)
   "Major modes where `mcg-format-on-save' is allowed."
   :type '(repeat symbol)
   :group 'mcg)
@@ -75,7 +75,6 @@
     (typescript-mode . mcg-format-with-external-command)
     (typescript-ts-mode . mcg-format-with-external-command)
     (tsx-ts-mode . mcg-format-with-external-command)
-    (json-mode . mcg-format-with-external-command)
     (json-ts-mode . mcg-format-with-external-command)
     (yaml-mode . mcg-format-with-external-command)
     (yaml-ts-mode . mcg-format-with-external-command))
@@ -86,7 +85,7 @@
 (defvar mcg-format-web-modes
   '(web-mode html-mode css-mode css-ts-mode scss-mode less-css-mode
     js-mode js-ts-mode js-jsx-mode typescript-mode typescript-ts-mode tsx-ts-mode
-    json-mode json-ts-mode yaml-mode yaml-ts-mode)
+    json-ts-mode yaml-mode yaml-ts-mode)
   "Major modes that use project-aware Web formatter detection.")
 
 (defcustom mcg-format-external-command-alist
@@ -110,7 +109,6 @@
     (typescript-mode . mcg-format--web-external-candidates)
     (typescript-ts-mode . mcg-format--web-external-candidates)
     (tsx-ts-mode . mcg-format--web-external-candidates)
-    (json-mode . mcg-format--web-external-candidates)
     (json-ts-mode . mcg-format--web-external-candidates)
     (yaml-mode . mcg-format--web-external-candidates)
     (yaml-ts-mode . mcg-format--web-external-candidates))

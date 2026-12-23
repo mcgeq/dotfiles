@@ -452,7 +452,7 @@ OV is the overlay object."
 (setq-default python-indent-offset 4)
 (setq-default python-indent-guess-indent-offset nil)
 
-;; 确保常用缩进变量已定义（避免 lsp-bridge 等包在 json-mode 等模式下报错）
+;; 确保常用缩进变量已定义（避免 lsp-bridge 等包在 JS/JSON 等模式下报错）
 (unless (boundp 'js-indent-level)
   (defvar js-indent-level 2 "JavaScript 缩进级别。"))
 #+end_src
@@ -521,7 +521,7 @@ OV is the overlay object."
   (dolist (hook '(c-mode-hook c-ts-mode-hook c++-mode-hook c++-ts-mode-hook
                   web-mode-hook js-mode-hook js-ts-mode-hook
                   typescript-ts-mode-hook tsx-ts-mode-hook
-                  json-mode-hook css-mode-hook scss-mode-hook))
+                  json-ts-mode-hook css-mode-hook scss-mode-hook))
     (add-hook hook (lambda ()
                      (setq indent-tabs-mode nil)
                      (mcg-editor--adjust-languages-indent 2))))

@@ -998,162 +998,6 @@
                        ("C-x u" . vundo)))
       (should (eq (lookup-key global-map (kbd (car binding))) (cdr binding))))))
 
-(ert-deftest mcg-dashboard-module-is-disabled-by-default-after-nerd-icons ()
-  (let ((init-source
-         (expand-file-name "config-org/init.org" mcg-emacs-dir)))
-    (with-temp-buffer
-      (insert-file-contents init-source)
-      (goto-char (point-min))
-      (should (search-forward "nerd-icons" nil t))
-      (let ((nerd-icons-position (point)))
-        (should (search-forward "-dashboard" nil t))
-        (should (> (point) nerd-icons-position))))))
-
-(ert-deftest mcg-dashboard-defaults-prefer-nerd-icons ()
-  (let ((dashboard-source
-         (expand-file-name "config-org/modules/ui/init-dashboard.org" mcg-emacs-dir)))
-    (should (file-exists-p dashboard-source))
-    (with-temp-buffer
-      (insert-file-contents dashboard-source)
-      (dolist (setting '("mcg-dashboard-icon-type"
-                         "'nerd-icons"
-                         "mcg-dashboard-startup-banner"
-                         "'ascii"
-                         "mcg-dashboard-banner-ascii"
-                         "_      ____"
-                         "\\____"
-                         "mcg-dashboard-banner-title"
-                         "nil"
-                         "mcg-dashboard-footer-messages"
-                         "By mcge"
-                         "dashboard-footer-messages"
-                         "dashboard-startup-banner"
-                         "dashboard-banner-ascii"
-                         "dashboard-icon-type"
-                         "dashboard-set-heading-icons"
-                         "dashboard-set-file-icons"
-                         "mcg--setup-dashboard"))
-        (goto-char (point-min))
-        (should (search-forward setting nil t)))
-      (goto-char (point-min))
-      (should-not (search-forward "(require 'all-the-icons" nil t)))))
-
-(ert-deftest mcg-dashboard-setup-configures-nerd-icons-after-dashboard-loads ()
-  (let ((dashboard-setup-called nil)
-        (dashboard-startup-render-called nil))
-    (when (featurep 'init-dashboard)
-      (unload-feature 'init-dashboard t))
-    (provide 'nerd-icons)
-    (setq dashboard-heading-icons nil
-          dashboard-footer-icon nil
-          dashboard-footer-messages nil
-          dashboard-icon-type nil
-          dashboard-set-heading-icons nil
-          dashboard-set-file-icons nil)
-    (cl-letf (((symbol-function 'mcg-require-extension)
-               (lambda (&rest _args) t))
-              ((symbol-function 'dashboard-setup-startup-hook)
-               (lambda () (setq dashboard-setup-called t)))
-              ((symbol-function 'dashboard-insert-startupify-lists)
-               (lambda (&rest _args)
-                 (setq dashboard-startup-render-called t)
-                 (get-buffer-create "*dashboard*")))
-              ((symbol-function 'switch-to-buffer)
-               (lambda (buffer-or-name &rest _args)
-                 (get-buffer-create buffer-or-name))))
-      (require 'init-dashboard)
-      (should-not dashboard-setup-called)
-      (should dashboard-startup-render-called)
-      (should (eq dashboard-icon-type 'nerd-icons))
-      (should (eq dashboard-startup-banner 'ascii))
-      (should (string-match-p "_      ____" dashboard-banner-ascii))
-      (should (string-match-p "\\\\____" dashboard-banner-ascii))
-      (should-not dashboard-banner-logo-title)
-      (should (equal dashboard-footer-messages '("By mcge")))
-      (should dashboard-set-heading-icons)
-      (should dashboard-set-file-icons)
-      (should (equal "nf-oct-history" (cdr (assq 'recents dashboard-heading-icons))))
-      (should (equal "nf-oct-rocket" (cdr (assq 'projects dashboard-heading-icons)))))))
-
-(ert-deftest mcg-dashboard-startup-displays-without-after-init-prerender ()
-  (let ((dashboard-source
-         (expand-file-name "config-org/modules/ui/init-dashboard.org" mcg-emacs-dir)))
-    (with-temp-buffer
-      (insert-file-contents dashboard-source)
-      (dolist (setting '("mcg-dashboard-open-startup-buffer"
-                         "mcg-release-startup-redisplay"))
-        (goto-char (point-min))
-        (should (search-forward setting nil t)))
-      (goto-char (point-min))
-      (should-not (search-forward "(dashboard-setup-startup-hook)" nil t))
-      (goto-char (point-min))
-      (should-not (search-forward "initial-buffer-choice" nil t)))))
-
-(ert-deftest mcg-dashboard-configures-recentf-before-startup-render ()
-  (let ((dashboard-source
-         (expand-file-name "config-org/modules/ui/init-dashboard.org" mcg-emacs-dir)))
-    (with-temp-buffer
-      (insert-file-contents dashboard-source)
-      (let ((recentf-position (progn
-                                (goto-char (point-min))
-                                (search-forward "mcg-dashboard-setup-recentf" nil t)))
-            (render-position (progn
-                               (goto-char (point-min))
-                               (search-forward "mcg-dashboard-open-startup-buffer" nil t))))
-        (should recentf-position)
-        (should render-position)
-        (should (< recentf-position render-position)))
-      (dolist (setting '("recentf-save-file"
-                         "recentf-auto-cleanup"
-                         "'never"))
-        (goto-char (point-min))
-        (should (search-forward setting nil t))))))
-
-(ert-deftest mcg-dashboard-early-display-does-not-refresh-twice-at-startup ()
-  (let ((dashboard-source
-         (expand-file-name "config-org/modules/ui/init-dashboard.org" mcg-emacs-dir)))
-    (with-temp-buffer
-      (insert-file-contents dashboard-source)
-      (goto-char (point-min))
-      (should-not
-       (search-forward "add-hook 'emacs-startup-hook #'dashboard-initialize" nil t))
-      (goto-char (point-min))
-      (should-not
-       (search-forward "add-hook 'window-setup-hook #'dashboard-resize-on-hook" nil t))
-      (goto-char (point-min))
-      (should (search-forward "mcg-dashboard-enable-resize-refresh" nil t)))))
-
-(ert-deftest mcg-dashboard-startup-renders-before-switching-once ()
-  (let ((events nil)
-        (initial-buffer-choice nil)
-        (window-size-change-functions nil)
-        (window-setup-hook nil)
-        (dashboard-buffer-name "*dashboard*"))
-    (when (featurep 'init-dashboard)
-      (unload-feature 'init-dashboard t))
-    (provide 'nerd-icons)
-    (cl-letf (((symbol-function 'mcg-require-extension)
-               (lambda (&rest _args) t))
-              ((symbol-function 'dashboard-setup-startup-hook)
-               (lambda ()
-                 (ert-fail "dashboard-setup-startup-hook should not be used")))
-              ((symbol-function 'dashboard-open)
-               (lambda (&rest _args)
-                 (ert-fail "dashboard-open switches before rendering and should not be used at startup")))
-              ((symbol-function 'dashboard-insert-startupify-lists)
-               (lambda (&rest _args)
-                 (push 'render events)
-                 (get-buffer-create dashboard-buffer-name)))
-              ((symbol-function 'switch-to-buffer)
-               (lambda (buffer-or-name &rest _args)
-                 (push (list 'switch buffer-or-name) events)
-                 (get-buffer-create buffer-or-name))))
-      (require 'init-dashboard)
-      (should (equal (reverse events)
-                     (list 'render (list 'switch dashboard-buffer-name))))
-      (should-not initial-buffer-choice)
-      (should (memq #'mcg-dashboard-enable-resize-refresh window-setup-hook)))))
-
 (ert-deftest mcg-consult-integrates-completion-in-region-and-minibuffer-history ()
   (require 'init-consult)
   (should (eq (lookup-key global-map (kbd "C-x b")) #'consult-buffer))
@@ -2437,23 +2281,6 @@
         (goto-char (point-min))
         (should (search-forward setting nil t))))))
 
-(ert-deftest mcg-config-example-documents-dashboard-options ()
-  (let ((source-example
-         (expand-file-name "config-org/private/config-example.org" mcg-emacs-dir)))
-    (with-temp-buffer
-      (insert-file-contents source-example)
-      (dolist (setting '("mcg-dashboard-enabled"
-                         "mcg-dashboard-startup"
-                         "mcg-dashboard-items"
-                         "mcg-dashboard-icon-type"
-                         "mcg-dashboard-startup-banner"
-                         "mcg-dashboard-banner-ascii"
-                         "mcg-dashboard-footer-messages"
-                         "mcg-dashboard-nerd-icons-heading-icons"
-                         "nerd-icons"))
-        (goto-char (point-min))
-        (should (search-forward setting nil t))))))
-
 (ert-deftest mcg-tangle-does-not-leave-generated-el-files-in-config-org ()
   (let* ((source-dir (expand-file-name "config-org" mcg-emacs-dir))
          (generated-files
@@ -2507,7 +2334,7 @@
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
 
-(ert-deftest mcg-startup-profile-script-does-not-highlight-disabled-dashboard ()
+(ert-deftest mcg-startup-profile-script-does-not-highlight-dashboard ()
   (let ((path (expand-file-name "scripts/profile-startup.el" mcg-emacs-dir)))
     (with-temp-buffer
       (insert-file-contents path)
@@ -2588,7 +2415,6 @@
         (dolist (snippet '(":ui"
                            "ef-themes"
                            "nerd-icons"
-                           "-dashboard"
                            "pulsar"
                            ":editor"
                            "hl-todo"
@@ -3064,18 +2890,18 @@ generated config in its own process instead of trusting the compiler."
         (mcg-disabled-modules nil)
         (mcg-module-load-order nil)
         (mcg-module-metadata-alist nil))
-    (mcg! :ui font (dashboard :load immediate) -holo-layer
+    (mcg! :ui font (pulsar :load immediate) -holo-layer
           :tools project (magit :load idle)
           :writing (markdown :load deferred))
     (should (equal mcg-modules-alist
-                   '((:ui . (font dashboard))
+                   '((:ui . (font pulsar))
                      (:tools . (project magit))
                      (:writing . (markdown)))))
     (should (equal mcg-disabled-modules
                    '((:ui . (holo-layer)))))
     (should (equal mcg-module-load-order
                    '((:ui . font)
-                     (:ui . dashboard)
+                     (:ui . pulsar)
                      (:tools . project)
                      (:tools . magit)
                      (:writing . markdown))))
@@ -3084,7 +2910,7 @@ generated config in its own process instead of trusting the compiler."
     (should (equal (mcg-module-load-strategy :writing 'markdown) 'deferred))
     (should (equal (mcg-list-modules-by-load-strategy 'immediate)
                    '((:ui . font)
-                     (:ui . dashboard)
+                     (:ui . pulsar)
                      (:tools . project))))
     (should (equal (mcg-list-modules-by-load-strategy 'idle)
                    '((:tools . magit))))

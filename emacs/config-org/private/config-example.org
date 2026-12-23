@@ -197,37 +197,6 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;; Default: auto-detect
 ;; (setq mcg-font-default-candidates '("JetBrains Mono" "Fira Code"))
 
-;; Dashboard startup screen
-;; Dashboard module is disabled by default in config-org/init.org so startup
-;; opens the standard *scratch* buffer. Change -dashboard to dashboard there
-;; before using these options.
-;; Module defaults: enabled, shown at startup, icons prefer nerd-icons.
-;; Agenda is not included by default to keep startup light.
-;; (setq mcg-dashboard-enabled t)
-;; (setq mcg-dashboard-startup t)
-;; (setq mcg-dashboard-icon-type 'nerd-icons)
-;; (setq mcg-dashboard-startup-banner 'ascii)
-;; (setq mcg-dashboard-banner-ascii
-;;       (concat
-;;        " _      ____  _____ _____ _      ____  ____  ____ \n"
-;;        "/ \\__/|/   _\\/  __//  __// \\__/|/  _ \\/   _\\/ ___\\\n"
-;;        "| |\\/|||  /  | |  _|  \\  | |\\/||| / \\||  /  |    \\\n"
-;;        "| |  |||  \\_ | |*//|  /* | |  ||| |-|||  \\_ \\___ |\n"
-;;        "\\_/  \\|\\____/\\____\\\\____\\\\_/  \\|\\_/ \\|\\____/\\____/\n"
-;;        "                                                  "))
-;; (setq mcg-dashboard-banner-title nil)
-;; (setq mcg-dashboard-footer-messages '("By mcge"))
-;; (setq mcg-dashboard-items
-;;       '((recents . 5)
-;;         (projects . 5)
-;;         (bookmarks . 5)))
-;; (setq mcg-dashboard-nerd-icons-heading-icons
-;;       '((recents . "nf-oct-history")
-;;         (bookmarks . "nf-oct-bookmark")
-;;         (agenda . "nf-oct-calendar")
-;;         (projects . "nf-oct-rocket")
-;;         (registers . "nf-oct-database")))
-
 #+end_src
 
 ** Editor Configuration

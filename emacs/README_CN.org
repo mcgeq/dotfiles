@@ -166,7 +166,7 @@ emacs/
 
 | 类别       | 模块数 | 描述                         |
 |------------+--------+------------------------------|
-| ui         |      6 | 主题、状态栏、字体、图标、定位闪烁；Dashboard 可选 |
+| ui         |      6 | 主题、状态栏、字体、图标、定位闪烁 |
 | editor     |      8 | 编辑默认值、TODO 高亮、缓冲区总览 |
 | completion |      8 | Vertico、Consult、片段、动作 |
 | tools      |     13 | Git、搜索、LSP bridge、项目、pyim 输入 |
@@ -252,8 +252,8 @@ site-lisp/extensions/
 ├── org/            # Org-mode 扩展 (org-modern, ox-hugo, org-download)
 ├── search/         # 搜索工具 (blink-search, color-rg, consult-todo)
 ├── snippets/       # 代码片段库 (yasnippet, yasnippet-snippets)
-├── ui/             # UI 组件 (dashboard, awesome-tray, holo-layer, pulsar, themes/, nerd-icons)
-├── utils/          # 工具包 (auto-save, sort-tab, mwim, json-mode, hydra)
+├── ui/             # UI 组件 (awesome-tray, holo-layer, pulsar, themes/, nerd-icons)
+├── utils/          # 工具包 (auto-save, sort-tab, mwim, hydra)
 └── docs/           # 文档工具 (markdown-mode, markdown-ts-mode)
 #+end_src
 
@@ -455,7 +455,7 @@ M-x mcg-list-modules
 
 #+begin_src emacs-lisp
 (mcg! :ui
-      font ef-themes nerd-icons -dashboard pulsar
+      font ef-themes nerd-icons pulsar
       (holo-layer :load idle)
       (awesome-tray :load idle)
       

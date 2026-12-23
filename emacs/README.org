@@ -172,7 +172,7 @@ emacs/
 
 | Category   | Modules | Description                         |
 |------------+---------+-------------------------------------|
-| ui         |       6 | Theme, tray, font, icons, pulse feedback; dashboard is optional |
+| ui         |       6 | Theme, tray, font, icons, pulse feedback |
 | editor     |       8 | Editing defaults, TODO highlights, buffer overview |
 | completion |       8 | Vertico, Consult, snippets, actions |
 | tools      |      13 | Git, search, LSP bridge, project, pyim input |
@@ -264,8 +264,8 @@ site-lisp/extensions/
 ├── org/            # Org-mode extensions (org-modern, ox-hugo, org-download)
 ├── search/         # Search tools (blink-search, color-rg, consult-todo)
 ├── snippets/       # Snippet libraries (yasnippet, yasnippet-snippets)
-├── ui/             # UI components (dashboard, awesome-tray, holo-layer, pulsar, themes/, nerd-icons)
-├── utils/          # Utility packages (auto-save, sort-tab, mwim, json-mode, hydra)
+├── ui/             # UI components (awesome-tray, holo-layer, pulsar, themes/, nerd-icons)
+├── utils/          # Utility packages (auto-save, sort-tab, mwim, hydra)
 └── docs/           # Documentation tools (markdown-mode, markdown-ts-mode)
 #+end_src
 
@@ -364,7 +364,7 @@ Use =mcg!= macro in =init.org= to declare enabled modules:
 
 #+begin_src emacs-lisp
 (mcg! :ui
-      font ef-themes nerd-icons -dashboard pulsar
+      font ef-themes nerd-icons pulsar
       (holo-layer :load idle)
       (awesome-tray :load idle)
       

@@ -181,9 +181,6 @@
 [submodule "emacs-org-appear"]
 	path = emacs/site-lisp/extensions/org/org-appear
 	url = https://github.com/awth13/org-appear.git
-[submodule "emacs-org-supertag"]
-	path = emacs/site-lisp/extensions/org/org-supertag
-	url = https://github.com/yibie/org-supertag.git
 [submodule "emacs-ht"]
 	path = emacs/site-lisp/extensions/org/ht
 	url = https://github.com/Wilfred/ht.el.git
@@ -205,12 +202,6 @@
 [submodule "emacs-mwim"]
 	path = emacs/site-lisp/extensions/utils/mwim
 	url = https://github.com/alezost/mwim.el.git
-[submodule "emacs-json-mode"]
-	path = emacs/site-lisp/extensions/utils/json-mode
-	url = https://github.com/json-emacs/json-mode.git
-[submodule "emacs-json-snatcher"]
-	path = emacs/site-lisp/extensions/utils/json-snatcher
-	url = https://github.com/Sterlingg/json-snatcher.git
 [submodule "emacs-web-mode"]
 	path = emacs/site-lisp/extensions/lsp/web-mode
 	url = https://github.com/fxbois/web-mode.git
@@ -244,9 +235,6 @@
 [submodule "plz"]
 	path = emacs/site-lisp/extensions/git/plz
 	url = https://github.com/alphapapa/plz.el.git
-[submodule "dashboard"]
-	path = emacs/site-lisp/extensions/ui/dashboard
-	url = https://github.com/emacs-dashboard/dashboard.git
 [submodule "emacs-hl-todo"]
 	path = emacs/site-lisp/extensions/editor/hl-todo
 	url = https://github.com/tarsius/hl-todo.git
