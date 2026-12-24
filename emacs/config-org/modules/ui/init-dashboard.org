@@ -97,9 +97,9 @@ recognisable."
   :type 'integer
   :group 'mcg-dashboard)
 
-(defcustom mcg-dashboard-footer-row 39
-  "Row the key hints are pinned to, counted from the top of the buffer."
-  :type 'integer
+(defcustom mcg-dashboard-footer-row nil
+  "Deprecated; the key hints now sit on the last row of the window."
+  :type '(choice (const nil) integer)
   :group 'mcg-dashboard)
 
 (defconst mcg-dashboard--logotype
@@ -162,11 +162,27 @@ face 重名，主题切换时不会被覆盖。
   "Face for the label in the footer.")
 
 (defface mcg-dashboard-hl
-  '((t :inherit hl-line :extend t))
+  '((t :background "#2d2833" :extend nil))
   "Face for the selected row.
 
-Extends to the full window width so the highlight reads as a row rather
-than a ragged patch behind the text.")
+Deliberately not extended: a bar running the full 142-column frame reads
+as a banner and fights the centred header, whereas one that stops at the
+end of the row keeps the eye on the 60-column column the page is built
+around. The tint is only a shade above the page background — `hl-line'
+paints every column of the row whatever the copy says, so a saturated
+colour would win the eye against the logotype.")
+
+(defface mcg-dashboard-rule
+  '((t :foreground "#3a3342"))
+  "Face for the hairline that closes the header and the footer.")
+
+(defface mcg-dashboard-navigator
+  '((t :foreground "#8a7e94"))
+  "Face for the navigator buttons under the version line.")
+
+(defface mcg-dashboard-navigator-key
+  '((t :foreground "#b48ead" :weight bold))
+  "Face for the key letter inside a navigator button.")
 #+end_src
 
 ** Data
@@ -296,6 +312,12 @@ Computed on each render from `window-width' rather than pinned with
 start at an odd place, while leading spaces keep the text and the
 `hl-line' bar sharing the same origin.")
 
+(defvar-local mcg-dashboard--rendered-height 0
+  "Window body height the current render was laid out for.
+
+Footer placement and vertical centring both depend on the window height,
+so a resize has to invalidate the render.")
+
 (defun mcg-dashboard--lead ()
   "Return the left padding that centres the content column."
   (make-string mcg-dashboard--indent ?\s))
@@ -310,9 +332,12 @@ leave rows rendered against two different indents."
   (dolist (win (window-list frame 'no-minibuffer))
     (with-current-buffer (window-buffer win)
       (when (and (derived-mode-p 'mcg-dashboard-mode)
-                 (> (abs (- (window-body-width win)
-                            (+ mcg-dashboard-width (* 2 mcg-dashboard--indent))))
-                    2))
+                 (or (> (abs (- (window-body-width win)
+                                (+ mcg-dashboard-width (* 2 mcg-dashboard--indent))))
+                        2)
+                     (> (abs (- (window-body-height win)
+                                mcg-dashboard--rendered-height))
+                        1)))
         (with-selected-window win
           (mcg-dashboard-revert))))))
 
@@ -416,14 +441,27 @@ axis, while the lists below stay left-aligned."
                                           "default"))))
              "  \u00b7  ")
             'face 'mcg-dashboard-subtitle))
+          "\n\n")
+  ;; 一条极淡的横线把标题区和下面的列表分开。没有它时，居中标题和
+  ;; 左对齐的列表在同一片底色上直接相接，眼睛找不到分界，整页读起来
+  ;; 像一堆等价的段落。
+  (insert (mcg-dashboard--lead)
+          (propertize (make-string mcg-dashboard-width ?\u2500)
+                      'face 'mcg-dashboard-rule)
           "\n\n"))
 
 (defun mcg-dashboard--insert-footer ()
-  "Pin the key hints to `mcg-dashboard-footer-row' and write them."
-  (let ((gap (- mcg-dashboard-footer-row
-                 (line-number-at-pos (point-max)))))
-    (when (> gap 0)
-      (insert (make-string gap ?\n))))
+  "Write the key hints directly under the content.
+
+An earlier version parked them on `(window-body-height)'-th row, on the
+theory that hints pinned to the bottom edge frame the page. That row is
+a promise the window does not keep: line spacing and the tab-line eat
+several rows of it, so the hints were written into a row below the
+visible area and disappeared entirely. Keeping them attached to the
+content instead means they are always on screen, and the block —
+hints included — is then centred as one unit."
+  (goto-char (point-max))
+  (insert "\n\n")
   (insert (mcg-dashboard--lead))
   (dolist (pair '(("r" . "recent") ("p" . "project") ("s" . "search")
                   ("g" . "refresh") ("q" . "quit")))
@@ -431,12 +469,30 @@ axis, while the lists below stay left-aligned."
             (propertize (concat " " (cdr pair) "    ")
                         'face 'mcg-dashboard-hint-label))))
 
+(defun mcg-dashboard--centre-vertically ()
+  "Push the block down so it sits in the middle of the window.
+
+Without this every row hugs the top edge and the page reads as a buffer
+that ran out of content, not as a screen. The block is measured after it
+is built, so the padding adapts to whether PROJECTS has anything in it."
+  (let* ((rows (count-lines (point-min) (point-max)))
+         ;; `window-body-height' counts rows the window would like to have;
+         ;; a tab-line and the extra line spacing mean a few of them are
+         ;; never actually painted. Budgeting two of them keeps the block
+         ;; inside the visible area instead of pushing the last row under
+         ;; the mode-line.
+         (avail (max 10 (- (window-body-height) 4)))
+         (pad (max 1 (/ (- avail rows) 2))))
+    (goto-char (point-min))
+    (insert (make-string pad ?\n))))
+
 (defun mcg-dashboard-revert (&rest _)
   "Rebuild the dashboard buffer from scratch."
   (let ((inhibit-read-only t))
     (setq mcg-dashboard--first-entry nil)
     (setq mcg-dashboard--indent
           (max 0 (/ (- (truncate (window-body-width)) mcg-dashboard-width) 2)))
+    (setq mcg-dashboard--rendered-height (window-body-height))
     (erase-buffer)
 
     (mcg-dashboard--insert-identity)
@@ -463,9 +519,16 @@ axis, while the lists below stay left-aligned."
             (propertize (let ((system-time-locale "C"))
                           (format-time-string "%a %d %b   %H:%M"))
                         'face 'mcg-dashboard-entry))
-    (insert "\n")
+    (insert "\n\n"
+            (mcg-dashboard--lead)
+            (propertize (make-string mcg-dashboard-width ?\u2500)
+                        'face 'mcg-dashboard-rule)
+            "\n")
 
+    ;; footer 先写、居中后做：footer 现在跟着内容走，让它一起参与居中，
+    ;; 整块（含 hint 行）在窗口里才是真正对称的。
     (mcg-dashboard--insert-footer)
+    (mcg-dashboard--centre-vertically)
     ;; 光标停在第一个条目上，而不是 point-min：否则 `hl-line' 会高亮
     ;; 遮住 logotype 的第一行。没有任何条目时干脆关掉高亮。
     (goto-char (or mcg-dashboard--first-entry (point-min)))
@@ -529,7 +592,19 @@ down with it."
   (setq-local cursor-type nil)
   (setq-local revert-buffer-function #'mcg-dashboard-revert)
   (setq-local hl-line-face 'mcg-dashboard-hl)
+  ;; `hl-line' 的 overlay 会带着主题的 face 建好，之后 `defface' 再改
+  ;; `mcg-dashboard-hl' 也追不上它——真机上那条紫带始终是 ef-dream 的
+  ;; `hl-line' 色。只有 buffer 级 remap 能把颜色压回背景附近的浅灰紫，
+  ;; 也正是这一步让整行不再抢走 logo 的注意力。
+  (face-remap-add-relative 'hl-line '(:background "#2d2833"))
+  (face-remap-add-relative 'mcg-dashboard-hl '(:background "#2d2833"))
   (setq-local mode-line-format '("%e" (:eval (mcg-dashboard--mode-line))))
+  ;; `hl-line-mode' builds its overlay only on an off→on transition. A
+  ;; buffer that was already highlighted — by `global-hl-line-mode' or by
+  ;; an earlier call — keeps the overlay it built with the old face, so
+  ;; `hl-line-face' appeared to have no effect at all. Toggling once
+  ;; forces the overlay to be rebuilt against the local face.
+  (hl-line-mode -1)
   (hl-line-mode 1))
 #+end_src
 
