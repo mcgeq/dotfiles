@@ -60,7 +60,7 @@
       (mcg-org-mode-setup)
       (should (local-variable-p 'prettify-symbols-alist))
       (should (local-variable-p 'system-time-locale))
-      (should (= line-spacing 2)))))
+      (should (= line-spacing 3)))))
 
 (ert-deftest mcg-round-four-storage-root-syncs-org-runtime-variables ()
   (require 'org-agenda)

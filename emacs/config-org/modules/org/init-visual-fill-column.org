@@ -31,12 +31,12 @@ Visual fill column for org mode.
 ;;; Configuration
 ;;; ============================================================
 
-(defcustom mcg-org-enable-visual-fill nil
+(defcustom mcg-org-enable-visual-fill t
   "Whether to enable visual fill column."
   :type 'boolean
   :group 'mcg-org)
 
-(defcustom mcg-org-visual-fill-width 88
+(defcustom mcg-org-visual-fill-width 100
   "Visual fill column width."
   :type 'integer
   :group 'mcg-org)
@@ -46,7 +46,9 @@ Visual fill column for org mode.
   (with-eval-after-load 'org
     (when (and mcg-org-enable-visual-fill
                (mcg-require-extension "visual-fill-column" t))
-      (setq visual-fill-column-width mcg-org-visual-fill-width)
+      (setq visual-fill-column-width mcg-org-visual-fill-width
+            visual-fill-column-center-text t
+            visual-fill-column-enable-sensible-window-split t)
       (add-hook 'org-mode-hook #'visual-fill-column-mode)
       (mcg-log "Visual fill column configured"))))
 #+end_src

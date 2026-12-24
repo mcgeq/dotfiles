@@ -35,27 +35,33 @@ Mixed pitch mode for org.
 ;;; Configuration
 ;;; ============================================================
 
-(defcustom mcg-org-enable-mixed-pitch nil
-  "Whether to enable mixed fonts (serif + monospace)."
+(defcustom mcg-org-enable-mixed-pitch t
+  "Whether to enable mixed fonts (proportional prose + monospace code)."
   :type 'boolean
   :group 'mcg-org)
 
 (defun mcg--setup-mixed-pitch ()
-  "Set up mixed-pitch mode."
+  "Set up mixed-pitch mode for Org buffers.
+`init-font' already configures the default monospace family and the
+proportional `variable-pitch' family; mixed-pitch remaps them per buffer, so
+no theme-unstable `custom-set-faces' call is needed here."
   (with-eval-after-load 'org
     (when (and mcg-org-enable-mixed-pitch
                (mcg-require-extension "mixed-pitch" t))
-      (when (display-graphic-p)
-        (let ((mono-font (if (fboundp 'mcg-get-monospace-font)
-                             (mcg-get-monospace-font)
-                           "monospace"))
-              (serif-font (if (fboundp 'mcg-get-serif-font)
-                              (mcg-get-serif-font)
-                            "serif")))
-          (custom-set-faces
-           `(default ((t (:font ,mono-font))))
-           `(fixed-pitch ((t (:font ,mono-font :height 1.0))))
-           `(variable-pitch ((t (:font ,serif-font :height 1.0)))))))
+      (dolist (face '(org-document-info-keyword org-meta-line
+                      org-special-keyword org-property-value
+                      org-drawer org-date org-tag org-todo org-done
+                      org-checkbox org-ellipsis org-src org-code
+                      org-verbatim org-table org-block
+                      org-block-begin-line org-block-end-line
+                      org-modern-symbol org-modern-label
+                      org-modern-block-name org-modern-tag
+                      org-modern-todo org-modern-done org-modern-priority
+                      org-modern-habit org-modern-date-active
+                      org-modern-time-active org-modern-date-inactive
+                      org-modern-time-inactive))
+        (add-to-list 'mixed-pitch-fixed-pitch-faces face))
+      (add-hook 'org-mode-hook #'mixed-pitch-mode)
       (mcg-log "Mixed pitch configured"))))
 #+end_src
 

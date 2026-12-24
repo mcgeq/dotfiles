@@ -44,8 +44,8 @@ Org 模式相关的配置变量。
 ;;; Variables
 ;;; ============================================================
 
-(defcustom mcg-org-enable-pretty-symbols t
-  "Whether to enable Org mode symbol beautification."
+(defcustom mcg-org-enable-pretty-symbols nil
+  "Whether to enable extra `prettify-symbols-mode' rules in Org buffers."
   :type 'boolean
   :group 'mcg-org)
 
@@ -54,14 +54,12 @@ Org 模式相关的配置变量。
   :type 'string
   :group 'mcg-org)
 
-(defconst mcg-org-prettify-symbols-alist
-  (mapcan (lambda (entry)
-            (list entry (cons (upcase (car entry)) (cdr entry))))
-          '(("#+begin_src" . "↪")
-            ("#+end_src" . "↩")
-            (":PROPERTIES:" . "⥼")
-            (":END:" . "⥽")))
-  "Default prettification rules installed only in Org buffers.")
+(defcustom mcg-org-prettify-symbols-alist nil
+  "Extra prettify-symbols rules installed in Org buffers.
+Block delimiters and drawers are left to `org-modern'; keeping this list
+empty by default avoids duplicate overlays competing for the same text."
+  :type '(repeat (cons string string))
+  :group 'mcg-org)
 
 (defcustom mcg-org-ellipsis " ..."
   "String shown after folded Org headlines and drawers.
@@ -70,14 +68,15 @@ Use an ASCII-safe default to avoid missing-glyph boxes on Windows fonts."
   :group 'mcg-org)
 
 (defcustom mcg-org-bullets-alist
-  '(("◉" "○" "✸" "✿" "✤" "✜" "◆" "▶")
-    ((43 . "◆")
-     (45 . "▸")
+  '(("◈" "◇" "▸" "▹" "•")
+    ((43 . "•")
+     (45 . "•")
      (42 . "•")))
-  "Unified Org bullets configuration.
+  "Unified Org headline and list bullet configuration.
 Structure: (headline-bullets item-bullet-alist)
-where headline-bullets is a list of symbols for each level,
-and item-bullet-alist is an alist mapping ASCII codes to bullet characters.
+where headline-bullets is the replacement list for `org-modern-replace-stars'
+for each heading level, and item-bullet-alist maps ASCII marker codes to a
+single consistent list bullet.
 
 Used by org-modern for consistent appearance."
   :type '(list (repeat string) (repeat (cons integer string)))
@@ -103,13 +102,15 @@ Used by org-modern for consistent appearance."
   :group 'mcg-org)
 
 (defcustom mcg-org-todo-keyword-faces
-  '(("TODO"       :foreground "#7c7c75" :weight bold)
-    ("HOLD"       :foreground "#feb24c" :weight bold)
-    ("WIP"        :foreground "#0098dd" :weight bold)
-    ("WAIT"       :foreground "#9f7efe" :weight bold)
-    ("DONE"       :foreground "#50a14f" :weight bold)
-    ("CANCELLED"  :foreground "#ff6480" :weight bold))
-  "Face definitions for Org TODO keywords."
+  '(("TODO"       :inherit org-todo :weight bold)
+    ("HOLD"       :inherit warning :weight bold)
+    ("WIP"        :inherit font-lock-keyword-face :weight bold)
+    ("WAIT"       :inherit font-lock-builtin-face :weight bold)
+    ("DONE"       :inherit success :weight bold)
+    ("CANCELLED"  :inherit shadow :weight bold))
+  "Face definitions for Org TODO keywords.
+Inherit theme faces instead of hard-coded colors so switching ef-themes
+keeps the TODO workflow coherent with the active palette."
   :type 'sexp
   :group 'mcg-org)
 
@@ -142,6 +143,65 @@ Org 核心配置。
   ;; Blog directory is initialized by init-org-hugo.el
   (mcg-log "Org directories initialized"))
 
+(defun mcg-org-theme-color (face attribute fallback)
+  "Return FACE's theme-aware ATTRIBUTE color, falling back to FALLBACK.
+Querying with inheritance keeps Org faces aligned with the active theme
+instead of hard-coding a palette that only matches one ef-themes preset."
+  (let ((value (face-attribute face attribute nil t)))
+    (if (and (stringp value)
+             (not (string= value "unspecified")))
+        value
+      fallback)))
+
+(defun mcg--apply-org-faces (&rest _)
+  "Apply the Org typographic hierarchy on top of the active theme.
+Called once at load time and again from `enable-theme-functions' so a theme
+switch does not discard the org-level scale or muted metadata colors."
+  (let* ((accent (mcg-org-theme-color 'org-level-1 :foreground "#E58FB0"))
+         (foreground (mcg-org-theme-color 'default :foreground "#EFE9DF"))
+         (muted (mcg-org-theme-color 'shadow :foreground "#7F8C8D")))
+    ;; Document header: title carries emphasis, metadata recedes.
+    (set-face-attribute 'org-document-title nil
+                        :foreground accent :weight 'bold :height 1.32)
+    (set-face-attribute 'org-document-info nil
+                        :foreground muted :weight 'normal :height 0.95)
+    (set-face-attribute 'org-document-info-keyword nil
+                        :foreground muted :weight 'normal :height 0.9)
+    (set-face-attribute 'org-meta-line nil
+                        :foreground muted :weight 'normal :height 0.9)
+    (set-face-attribute 'org-special-keyword nil
+                        :foreground muted :weight 'normal :height 0.95)
+    (set-face-attribute 'org-property-value nil
+                        :foreground foreground :weight 'normal :height 0.95)
+    ;; Headings share one accent family; scale and weight create the hierarchy.
+    (set-face-attribute 'org-level-1 nil
+                        :foreground accent :weight 'bold :height 1.28)
+    (set-face-attribute 'org-level-2 nil
+                        :foreground accent :weight 'bold :height 1.18)
+    (set-face-attribute 'org-level-3 nil
+                        :foreground foreground :weight 'bold :height 1.10)
+    (set-face-attribute 'org-level-4 nil
+                        :foreground foreground :weight 'semi-bold :height 1.04)
+    (dolist (face '(org-level-5 org-level-6 org-level-7 org-level-8))
+      (set-face-attribute face nil
+                          :foreground foreground :weight 'normal :height 1.0))
+    (set-face-attribute 'org-headline-done nil
+                        :foreground muted :weight 'normal)
+    ;; Code blocks: keep syntax colors and corner markers, but drop the heavy
+    ;; theme fill so a long block does not read as a giant gray rectangle.
+    (set-face-attribute 'org-block nil :background nil)
+    (set-face-attribute 'org-block-begin-line nil
+                        :background nil :foreground muted
+                        :weight 'normal :height 0.85)
+    (set-face-attribute 'org-block-end-line nil
+                        :background nil :foreground muted
+                        :weight 'normal :height 0.85)
+    (set-face-attribute 'org-ellipsis nil :foreground muted)
+    (set-face-attribute 'org-date nil :foreground accent)
+    (set-face-attribute 'org-tag nil :foreground muted)
+    (set-face-attribute 'org-todo nil :weight 'bold)
+    (set-face-attribute 'org-done nil :weight 'bold)))
+
 (defun mcg--setup-org-core ()
   "Set up org mode core configuration."
   (mcg-org-sync-storage)
@@ -150,11 +210,11 @@ Org 核心配置。
         org-log-into-drawer t
         org-pretty-entities t
         org-startup-indented t
-        org-hide-leading-stars nil
+        org-hide-leading-stars t
         org-hide-emphasis-markers t
         org-image-actual-width '(800)
         org-startup-with-inline-images t
-        org-indent-mode-turns-on-hiding-stars nil
+        org-indent-mode-turns-on-hiding-stars t
         org-log-done 'time
         org-log-repeat 'time
         org-log-redeadline 'note
@@ -164,29 +224,10 @@ Org 核心配置。
   (setq org-todo-keywords mcg-org-todo-keywords)
   (setq org-todo-keyword-faces mcg-org-todo-keyword-faces)
 
-  (custom-set-faces
-   '(org-level-1 ((t (:height 1.15))))
-   '(org-level-2 ((t (:height 1.13))))
-   '(org-level-3 ((t (:height 1.11))))
-   '(org-level-4 ((t (:height 1.09))))
-   '(org-level-5 ((t (:height 1.07))))
-   '(org-level-6 ((t (:height 1.05))))
-   '(org-level-7 ((t (:height 1.03))))
-   '(org-level-8 ((t (:height 1.01))))
-   '(org-tag ((t (:inherit 'fixed-pitch))))
-   '(org-date ((t (:inherit 'fixed-pitch))))
-   '(org-todo ((t (:inherit 'fixed-pitch))))
-   '(org-done ((t (:inherit 'fixed-pitch))))
-   '(org-drawer ((t (:inherit 'fixed-pitch))))
-   '(org-ellipsis ((t (:inherit 'fixed-pitch))))
-   '(org-headline-done ((t (:inherit 'variable-pitch)))))
+  (mcg--apply-org-faces)
+  (add-hook 'enable-theme-functions #'mcg--apply-org-faces)
 
-  (setq org-list-demote-modify-bullet '(("+" . "-") ("-" . "+") ("*" . "+") ("1." . "a.")))
-
-  (font-lock-add-keywords
-   'org-mode
-   '(("^ +\\([-*]\\) "
-      (0 (prog1 () (compose-region (match-beginning 1) (match-end 1) "▻"))))))
+  (setq org-list-demote-modify-bullet nil)
 
   (setq org-time-stamp-custom-formats
         '("<%Y-%m-%d %A %H:%M:%S>" . "<%Y-%m-%d %A %H:%M:%S>"))
@@ -241,13 +282,14 @@ Org 核心配置。
 
 (defun mcg-org-mode-setup ()
   "Org mode initialization setup."
-  (setq-local line-spacing 2)
+  (setq-local line-spacing 3)
   (setq-local system-time-locale mcg-org-time-locale)
   (setq-local prettify-symbols-alist (copy-tree mcg-org-prettify-symbols-alist))
   (setq-local prettify-symbols-unprettify-at-point t)
   (visual-line-mode 1)
 
-  (when mcg-org-enable-pretty-symbols
+  (when (and mcg-org-enable-pretty-symbols
+             mcg-org-prettify-symbols-alist)
     (prettify-symbols-mode 1)))
 #+end_src
 

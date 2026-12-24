@@ -37,40 +37,59 @@ Org Modern - Modern visual style for Org mode.
   :group 'mcg-org)
 
 (defcustom mcg-org-modern-todo-faces
-  '(("TODO" :inverse-video t :inherit org-todo)
-    ("HOLD" :inverse-video t)
-    ("WIP" :inverse-video t)
-    ("WAIT" :inverse-video t)
-    ("DONE" :inverse-video t :inherit org-done)
-    ("CANCELLED" :inverse-video t))
-  "Face definitions for org-modern TODO labels."
+  '(("TODO" :inherit org-todo :weight bold)
+    ("HOLD" :inherit warning :weight bold)
+    ("WIP" :inherit font-lock-keyword-face :weight bold)
+    ("WAIT" :inherit font-lock-builtin-face :weight bold)
+    ("DONE" :inherit success :weight bold)
+    ("CANCELLED" :inherit shadow :weight bold))
+  "Face definitions for org-modern TODO labels.
+Use inherited theme faces instead of inverse-video blocks so labels stay soft
+and remain readable after switching themes."
   :type 'sexp
   :group 'mcg-org)
+
+(defun mcg--apply-org-modern-faces (&rest _)
+  "Apply theme-aware styling to org-modern decoration faces."
+  (when (and (fboundp 'mcg-org-theme-color)
+             (facep 'org-modern-block-name))
+    (let ((accent (mcg-org-theme-color 'org-level-1 :foreground "#E58FB0"))
+          (muted (mcg-org-theme-color 'shadow :foreground "#7F8C8D")))
+      (set-face-attribute 'org-modern-block-name nil
+                          :foreground muted :weight 'normal :height 0.85)
+      (when (facep 'org-modern-symbol)
+        (set-face-attribute 'org-modern-symbol nil
+                            :foreground accent :weight 'normal)))))
 
 (defun mcg--setup-org-modern ()
   "Set up org-modern."
   (with-eval-after-load 'org
     (when (and mcg-org-enable-org-modern
                (mcg-require-extension "org-modern" t))
-      ;; Use unified bullets from mcg-org-bullets-alist
+      ;; org-modern-star only accepts nil, `fold' or `replace'; the custom
+      ;; glyph list belongs in `org-modern-replace-stars'.
       (let ((headline-bullets (car mcg-org-bullets-alist))
             (item-bullets (cadr mcg-org-bullets-alist)))
-        (setq org-modern-star headline-bullets
+        (setq org-modern-star 'replace
+              org-modern-replace-stars headline-bullets
+              org-modern-cycle-stars nil
               org-modern-list item-bullets))
       (setq org-modern-table-vertical 1
             org-modern-table-horizontal 0.2
             org-modern-todo-faces mcg-org-modern-todo-faces
             org-modern-priority-faces
-            '((?A :inverse-video t :inherit org-priority)
-              (?B :inverse-video t :inherit org-priority)
-              (?C :inverse-video t :inherit org-priority))
+            '((?A :inherit error :weight bold)
+              (?B :inherit warning :weight bold)
+              (?C :inherit shadow :weight bold))
             org-modern-block-fringe nil
             org-modern-block-name
             '((t . t)
-              ("src" "»" "«")
-              ("example" "»–" "–«")
+              ("src" "╭─" "╰─")
+              ("example" "╭─" "╰─")
               ("quote" "❝" "❞")))
 
+      (mcg--apply-org-modern-faces)
+      (add-hook 'enable-theme-functions #'mcg--apply-org-modern-faces)
       (global-org-modern-mode 1)
       (mcg-log "Org modern configured"))))
 #+end_src
