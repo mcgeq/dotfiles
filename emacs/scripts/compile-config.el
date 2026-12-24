@@ -51,6 +51,9 @@ that only fail at load time.")
 (defun mcg-compile--setup ()
   "Prepare an environment equivalent to the real startup load path."
   (setq user-emacs-directory mcg-compile--root)
+  ;; Core .el files edited since the last build must not be shadowed by
+  ;; their older .elc during setup, or macros and helpers come from stale code.
+  (setq load-prefer-newer t)
   (add-to-list 'load-path (expand-file-name "site-lisp/config/core" mcg-compile--root))
   (require 'core-lib)
   (mcg-init-paths mcg-compile--root)

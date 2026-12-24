@@ -402,6 +402,17 @@ Adds core, modules, and extensions directories to load-path."
   
   (mcg-log "Setup load-path with %d entries" (length load-path)))
 
+(defun mcg--extension-loadable-dirs (path)
+  "Return PATH plus its loadable `extensions' helper directory, if any.
+Packages such as Vertico and Dirvish keep optional libraries in an
+`extensions/' subdirectory.  Extension discovery stops at PATH because
+it already contains .el files, so these helper directories need to be
+added explicitly."
+  (let ((extensions (expand-file-name "extensions" path)))
+    (append (list path)
+            (when (mcg--directory-has-el-files-p extensions)
+              (list extensions)))))
+
 (defun mcg--add-extensions-to-load-path (dir)
   "Add extension paths from the shared index rooted at DIR."
   ;; Bootstrap has already installed the core path when this function runs.
@@ -409,12 +420,12 @@ Adds core, modules, and extensions directories to load-path."
   (let ((mcg-extensions-dir dir))
     (mcg-cache-ensure-loaded)
     (dolist (entry (mcg-list-extensions))
-      (let* ((path (cdr entry))
-             (elc-dir (mcg--extension-elc-dir-for path)))
-        (mcg--add-to-load-path-front path)
-        ;; Cached .elc must shadow the submodule sources when it exists.
-        (when (and elc-dir (file-directory-p elc-dir))
-          (mcg--add-to-load-path-front elc-dir))))))
+      (dolist (path (mcg--extension-loadable-dirs (cdr entry)))
+        (let ((elc-dir (mcg--extension-elc-dir-for path)))
+          (mcg--add-to-load-path-front path)
+          ;; Cached .elc must shadow the submodule sources when it exists.
+          (when (and elc-dir (file-directory-p elc-dir))
+            (mcg--add-to-load-path-front elc-dir)))))))
 #+end_src
 
 ** GC Optimization

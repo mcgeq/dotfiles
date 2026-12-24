@@ -133,6 +133,10 @@ Clutch 数据库客户端核心配置。
 ;;; Initialize
 ;;; ============================================================
 
+;; 编译期也要先加载 transient，否则 `transient-define-prefix' 会被
+;; 当作普通函数调用，运行时先求值参数 `mcg/clutch-menu' 而报 void-variable。
+(eval-when-compile (require 'transient))
+
 (when (mcg-require-extension 'clutch)
   ;; Load backend modules using require (they are submodules of clutch)
   (require 'clutch-db-mysql nil t)
@@ -155,8 +159,8 @@ Clutch 数据库客户端核心配置。
   (require 'core-bindings)
   (mcg-bind-module-commands :tools 'clutch)
 
-  ;; Transient menu prefix. `transient-define-prefix' 是宏，先 require 再定义，
-  ;; 否则解释执行时参数会被求值（void-variable mcg/clutch-menu）。
+  ;; Transient menu prefix. `transient-define-prefix' 是宏，运行期先 require
+  ;; 再定义；编译期由文件顶部的 eval-when-compile 保证宏已加载。
   (require 'transient)
   (transient-define-prefix mcg/clutch-menu ()
     "MCG Clutch database operations menu."

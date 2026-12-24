@@ -109,6 +109,11 @@ Quick key bindings handled in Initialize section.
 (mcg-require-extension 'transient)
 (mcg-require-extension 'with-editor)
 
+;; 编译期（字节编译或 JIT 原生编译）也要先加载 transient，否则
+;; `transient-define-prefix' 会被当成普通函数调用，运行时先求值参数
+;; `mcg/magit-menu' 而报 void-variable。
+(eval-when-compile (require 'transient))
+
 ;; Load magit (which includes magit-section)
 (if (mcg-require-extension 'magit)
     (progn
@@ -120,9 +125,8 @@ Quick key bindings handled in Initialize section.
       (when mcg-tools-magit-flyspell
         (add-hook 'git-commit-mode-hook #'flyspell-mode))
       
-      ;; `transient-define-prefix' 是宏，必须在它展开之前就可见；否则这一
-      ;; 形式会被当成普通函数调用，参数 `mcg/magit-menu' 先被求值，报
-      ;; void-variable。（字节编译时同理，见 scripts/compile-config.el）
+      ;; `transient-define-prefix' 是宏，必须在它展开之前就可见；
+      ;; 这里保留运行期 require，编译期由上面的 eval-when-compile 保证。
       (require 'transient)
 
       ;; Define the transient menu after magit is loaded

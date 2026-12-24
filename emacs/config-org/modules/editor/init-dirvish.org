@@ -18,10 +18,9 @@
 
 (require 'core-lib)
 
-;; 添加 dirvish 子模块目录到 load-path
-(let ((dirvish-dir (file-name-directory (locate-library "dirvish"))))
-  (when dirvish-dir
-    (add-to-list 'load-path (expand-file-name "extensions" dirvish-dir))))
+;; Dirvish's `extensions/' directory (dirvish-vc, dirvish-icons,
+;; dirvish-side, ...) is added to `load-path' by `mcg-setup-load-path';
+;; resolving it from `locate-library' would point at the .cache/ext-elc mirror.
 
 (require 'dirvish-vc nil t)  ; dirvish-vc 是 dirvish 的子模块
 (require 'dirvish-icons nil t)  ; dirvish-icons 提供图标支持

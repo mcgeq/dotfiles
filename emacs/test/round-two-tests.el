@@ -34,6 +34,18 @@
       (should-not (member (file-name-as-directory package) load-path))
       (should (equal (mcg-extension-path 'package) lisp)))))
 
+(ert-deftest mcg-round-two-bootstrap-adds-extension-helper-directory ()
+  "Packages like Vertico and Dirvish keep helpers under extensions/."
+  (mcg-test-round-two-extensions
+    (let* ((package (mcg-test-round-two-package root "group/package"))
+           (helper (expand-file-name "extensions" package)))
+      (make-directory helper t)
+      (write-region "(provide 'package-sort)"
+                    nil (expand-file-name "package-sort.el" helper))
+      (mcg--add-extensions-to-load-path root)
+      (should (member (file-name-as-directory helper) load-path))
+      (should (locate-library "package-sort")))))
+
 (ert-deftest mcg-round-two-nested-package-addition-invalidates-cache ()
   (mcg-test-round-two-extensions
     (mcg-test-round-two-package root "group/old")

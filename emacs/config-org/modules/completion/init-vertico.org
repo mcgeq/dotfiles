@@ -19,10 +19,9 @@
 
 (require 'core-lib)
 
-;; 添加 vertico 扩展目录到 load-path
-(let ((vertico-dir (file-name-directory (locate-library "vertico"))))
-  (when vertico-dir
-    (add-to-list 'load-path (expand-file-name "extensions" vertico-dir))))
+;; Vertico's `extensions/' directory (vertico-sort, vertico-directory, ...)
+;; is added to `load-path' by `mcg-setup-load-path'; resolving it from
+;; `locate-library' would point at the .cache/ext-elc mirror instead.
 #+end_src
 
 ** Setup

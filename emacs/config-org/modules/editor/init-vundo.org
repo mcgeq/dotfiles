@@ -91,6 +91,11 @@ Vundo Hydra 导航菜单配置。
 ;;; Vundo Hydra
 ;;; ============================================================
 
+;; `defhydra' 是宏：字节/原生编译时必须先加载 hydra，否则它会被当作普通
+;; 函数调用，运行时参数 `hydra-vundo' 先被求值而报 void-variable。
+;; 编译期加载一次即可，运行期仍由 `mcg--setup-vundo-hydra' 按需加载。
+(eval-when-compile (require 'hydra nil t))
+
 (defun mcg--setup-vundo-hydra ()
   "Setup Vundo Hydra menu."
   (when (and (featurep 'vundo)
