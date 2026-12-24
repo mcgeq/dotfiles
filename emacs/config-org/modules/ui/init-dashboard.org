@@ -12,15 +12,32 @@
 
 排版的三条纪律，也是它看上去「现代」的全部来源：
 
-- 版心只占 60 列，居中于 142 列窗口。留白是设计的一部分，不是没填满；
-- 只用一种强调色（`#b48ead'），且只出现在分区标题、选中态、键位字母三处；
+- 版心占 68 列，居中于 142 列窗口。留白是设计的一部分，不是没填满；
+- 只用一种强调色（`#c59fd6'），且只出现在分区标题、选中态、键帽三处；
 - 分区靠垂直节奏分隔（标题后空一行、分区之间空两行），不画框线、不加分隔符。
+
+视觉层次：
+
+- 顶部是 6 行块状 `MCG` 字标，按行从浅薰衣草渐变到强调紫；下面是
+  版本号与一行启动摘要，再以一条发丝线收口；
+- 列表行把图标留给 nerd-icons 自己的配色，目录与时间为次级灰紫，
+  文件名为最亮层；选中条用 `hl-line-range-function' 裁到版心宽度，
+  不再横贯整个窗口；
+- 文件路径优先整条显示；放不下时省略中段（保留盘符/项目头与文件名），
+  完整路径留在 `help-echo` 里；右侧时长走固定栏位，用 `:align-to`
+  拉伸到绝对列，所以中文字符串那一行也不会把时长挤偏；
+- 底部是左右对齐的日期/时钟，下面是键帽样式的快捷键提示。
 
 三个关键取舍：
 
-- 右对齐一律用空格填充加 `string-width' 计算，**不用**
-  `(space :align-to ...)'。后者在 mode line 里实测会让 redisplay 停住，
-  整个 frame 变成「未响应」，代价太大；
+- 右对齐：纯 ASCII 行仍用空格填充加 `string-width' 计算，不用
+  `(space :align-to ...)'——它在 mode line 里实测会让 redisplay 停住，
+  整个 frame 变成「未响应」。但列表行的时长栏是例外：路径里一个中文字符
+  在 GUI 里实际画出来往往比两列窄，按列数补空格仍会把该行时长挤左几列。
+  缓冲区文本里的 `:align-to' 没有 mode line 那个问题，所以这一处用
+  `(space :align-to 绝对列)' 把时长钉在固定列上；
+- 超长路径不截断尾部、也不撑破版心：中间用 `…' 省略，且优先在 `/'
+  处断开，避免留下半个目录名；诊断信息（帮助回显）里始终是完整路径；
 - 图标宽度按 `(string-width icon)' 自适应。`nerd-icons-font-family' 没指向
   真 Nerd Font 时图标会 fallback 到系统字体，宽度不再是 1 列，硬编码一个
   空格会让整列错位；
@@ -50,6 +67,8 @@
 (defvar recentf-list)
 (defvar project-known-project-roots)
 (defvar nerd-icons-font-family)
+(defvar sort-tab-render-function)
+(defvar sort-tab-last-active-buffer)
 ;; startup.el 定义，但 `-Q --batch' 不加载它，变量会是 void。给 nil
 ;; 默认值，读取处再用 `bound-and-true-p' 兜底。
 (defvar emacs-init-time nil)
@@ -59,6 +78,8 @@
 (declare-function consult-ripgrep "consult" (&optional dir))
 (declare-function recentf-open-files "recentf" (&optional file-list))
 (declare-function project-switch-project "project" (dir))
+(declare-function sort-tab-get-buffer "sort-tab" ())
+(declare-function sort-tab-render-tabs "sort-tab" (visible-buffer-infos current-buffer))
 #+end_src
 
 ** Variables
@@ -69,11 +90,12 @@
   :group 'mcg
   :prefix "mcg-dashboard-")
 
-(defcustom mcg-dashboard-width 60
+(defcustom mcg-dashboard-width 68
   "Width of the content column, in characters.
 
-The frame is 142 columns wide, so 60 leaves 41 columns of margin on each
-side and keeps the block centred."
+The frame is 142 columns wide, so 68 leaves 37 columns of margin on each
+side and keeps the block centred while giving the path column room to
+stay readable."
   :type 'integer
   :group 'mcg-dashboard)
 
@@ -87,31 +109,27 @@ side and keeps the block centred."
   :type 'integer
   :group 'mcg-dashboard)
 
-(defcustom mcg-dashboard-name-width 24
-  "Maximum display width of an entry's file name.
-
-The name gets the budget first and the parent directory takes whatever is
-left, because a truncated file name tells you nothing about which file a
-row is, while a shortened directory still leaves the tail of the path
-recognisable."
-  :type 'integer
-  :group 'mcg-dashboard)
-
 (defcustom mcg-dashboard-footer-row nil
   "Deprecated; the key hints now sit on the last row of the window."
   :type '(choice (const nil) integer)
   :group 'mcg-dashboard)
 
 (defconst mcg-dashboard--logotype
-  '(" __  __    ____    ____   _____ "
-    "|  \\/  |  / ___|  / ___| | ____|"
-    "| |\\/| | | |      | |  _ |  _|  "
-    "| |  | | | |___   | |_| || |___ "
-    "|_|  |_|  \\____|  \\____| |_____|")
-  "Five-line block logotype, 31 columns wide.
+  '("███╗   ███╗ ██████╗ ██████╗ ███████╗"
+    "████╗ ████║██╔════╝██╔════╝ ██╔════╝"
+    "██╔████╔██║██║     ██║  ███╗█████╗  "
+    "██║╚██╔╝██║██║     ██║   ██║██╔══╝  "
+    "██║ ╚═╝ ██║╚██████╗╚██████╔╝███████╗"
+    "╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝")
+  "Six-line ANSI Shadow logotype spelling MCGE, 36 columns wide.
 
-Kept as literal strings so `mcg-dashboard-revert' can insert them directly;
-the trailing space on each line preserves the column alignment.")
+Every line is padded to the same width so the block keeps one centre
+axis. The glyphs are block and box-drawing characters that JetBrains
+Mono covers at 600/1000 advance, so they stay strictly monospaced.")
+
+(defconst mcg-dashboard--logotype-colors
+  '("#f5eaf8" "#ecd8f1" "#dfc2e9" "#d0abdd" "#bd94cf" "#a97dbe")
+  "Per-line foreground colours of the logotype, light to deep.")
 #+end_src
 
 ** Faces
@@ -122,85 +140,84 @@ face 重名，主题切换时不会被覆盖。
 
 #+begin_src emacs-lisp
 (defface mcg-dashboard-logotype
-  '((t :foreground "#cdbfd2"))
-  "Face for the ASCII logotype.")
+  '((t :foreground "#e9d9ef"))
+  "Fallback face for the block logotype; each line overrides the colour.")
 
 (defface mcg-dashboard-title
-  '((t :foreground "#f7efe7" :weight bold :height 1.5))
+  '((t :foreground "#f7efe7" :weight bold :height 1.25))
   "Face for the Emacs version line.")
 
 (defface mcg-dashboard-subtitle
-  '((t :foreground "#7d7284"))
+  '((t :foreground "#93869f"))
   "Face for the startup summary line.")
 
 (defface mcg-dashboard-section
-  '((t :foreground "#b48ead" :weight bold))
+  '((t :foreground "#c59fd6" :weight bold))
   "Face for section headings.")
 
+(defface mcg-dashboard-count
+  '((t :foreground "#6f637d"))
+  "Face for the muted count at the right edge of a section heading.")
+
 (defface mcg-dashboard-entry
-  '((t :foreground "#efd5c5"))
+  '((t :foreground "#f2e4dc"))
   "Face for entry names.")
 
 (defface mcg-dashboard-age
-  '((t :foreground "#6b6076"))
+  '((t :foreground "#9386a0"))
   "Face for the right-aligned age column.")
 
 (defface mcg-dashboard-dir
-  '((t :foreground "#544b5e"))
-  "Face for the dimmed parent directory after an entry's name.")
+  '((t :foreground "#7f738e"))
+  "Face for the parent directory after an entry's name.")
 
-(defface mcg-dashboard-icon
-  '((t :foreground "#8a7e94"))
-  "Face for entry icons.")
-
-(defface mcg-dashboard-hint-key
-  '((t :foreground "#b48ead" :weight bold))
-  "Face for the key letter in the footer.")
+(defface mcg-dashboard-keycap
+  '((t :foreground "#f0dff5" :background "#3a3245" :weight bold))
+  "Face for the keycap glyph in the footer.")
 
 (defface mcg-dashboard-hint-label
-  '((t :foreground "#7d7284"))
+  '((t :foreground "#93869f"))
   "Face for the label in the footer.")
 
+(defface mcg-dashboard-date
+  '((t :foreground "#93869f"))
+  "Face for the date on the clock row.")
+
+(defface mcg-dashboard-clock
+  '((t :foreground "#f2e4dc" :weight bold))
+  "Face for the time on the clock row.")
+
 (defface mcg-dashboard-hl
-  '((t :background "#2d2833" :extend nil))
+  '((t :background "#322c3a" :extend nil))
   "Face for the selected row.
 
-Deliberately not extended: a bar running the full 142-column frame reads
-as a banner and fights the centred header, whereas one that stops at the
-end of the row keeps the eye on the 60-column column the page is built
-around. The tint is only a shade above the page background — `hl-line'
-paints every column of the row whatever the copy says, so a saturated
-colour would win the eye against the logotype.")
+The bar is clipped to `mcg-dashboard-width' by
+`mcg-dashboard--hl-range', so it reads as a card inside the content
+column instead of a full-frame banner.")
 
 (defface mcg-dashboard-rule
   '((t :foreground "#3a3342"))
   "Face for the hairline that closes the header and the footer.")
-
-(defface mcg-dashboard-navigator
-  '((t :foreground "#8a7e94"))
-  "Face for the navigator buttons under the version line.")
-
-(defface mcg-dashboard-navigator-key
-  '((t :foreground "#b48ead" :weight bold))
-  "Face for the key letter inside a navigator button.")
 #+end_src
 
 ** Data
 
 #+begin_src emacs-lisp
 (defun mcg-dashboard--init-time ()
-  "Return startup time as a short string like \"0.42s\", or nil.
+  "Return startup time formatted like \"1.77s\", or nil.
 
 `emacs-init-time' exists twice: a numeric variable, and a function that
 returns a formatted string. The function is absent under `-Q --batch', so
-fall back to the number rather than to wall-clock time."
+fall back to the number rather than to wall-clock time. The raw value has
+six decimals; trim it to two so the subtitle stays a summary, not a
+benchmark."
   (let ((raw (cond ((fboundp 'emacs-init-time)
                     (ignore-errors (emacs-init-time)))
                    ((numberp (bound-and-true-p emacs-init-time))
                     (format "%.2f" (bound-and-true-p emacs-init-time))))))
     (when (and (stringp raw)
                (string-match "\\([0-9]+\\(?:\\.[0-9]+\\)?\\)" raw))
-      (concat (match-string 1 raw) "s"))))
+      (format "%.2fs" (string-to-number (match-string 1 raw))))))
 
 (defun mcg-dashboard--age (path)
   "Return a short age string for PATH, or nil when unavailable.
@@ -235,29 +252,13 @@ half-loaded nerd-icons never breaks the page."
 (defun mcg-dashboard--icon (path)
   "Return PATH's icon padded so it always occupies exactly two columns.
 
-The colour is layered on with `add-face-text-property' instead of
-`propertize'. `propertize' replaces the whole face property, which throws
-away the `:family \"nerd-icons\"' that makes the glyph resolve at all; the
-fallback then draws two tofu boxes instead of an icon."
+The glyph keeps the face nerd-icons attaches to it, so each file type
+carries its own colour instead of being flattened to one grey. Only the
+padding is ours; width is measured rather than assumed because a missing
+icon font falls back to a wider glyph."
   (let* ((icon (copy-sequence (mcg-dashboard--raw-icon path)))
          (width (string-width icon)))
-    (when (> (length icon) 0)
-      (add-face-text-property 0 (length icon) 'mcg-dashboard-icon nil icon))
     (concat icon (make-string (max 1 (- 2 width)) ?\s))))
-
-(defun mcg-dashboard--tail (string width)
-  "Return STRING cut to WIDTH columns, keeping its tail and marking the cut."
-  (if (<= (string-width string) width)
-      string
-    (let ((budget (max 1 (1- width)))
-          (chars (reverse (string-to-list string)))
-          (acc nil)
-          (used 0))
-      (while (and chars (<= (+ used (char-width (car chars))) budget))
-        (setq used (+ used (char-width (car chars))))
-        (push (car chars) acc)
-        (setq chars (cdr chars)))
-      (concat "\u2026" (apply #'string acc)))))
 
 (defun mcg-dashboard--recent ()
   "Return up to `mcg-dashboard-recent-count' usable recent files.
@@ -343,62 +344,137 @@ leave rows rendered against two different indents."
 
 (add-hook 'window-size-change-functions #'mcg-dashboard--recentre)
 
-(defun mcg-dashboard--pad (used)
-  "Return spaces filling the column from USED to the right edge."
-  (make-string (max 1 (- mcg-dashboard-width used)) ?\s))
+(defun mcg-dashboard--heading (title count)
+  "Insert TITLE as a tracked section heading with a right-aligned COUNT.
 
-(defun mcg-dashboard--heading (title)
-  "Insert TITLE as a tracked, accent-coloured section heading.
+The accent bar anchors the label, the letter spacing separates it from
+the entries below without drawing a rule, and the muted count at the far
+edge of the column closes the row."
+  (let* ((spaced (mapconcat #'char-to-string (string-to-list title) " "))
+         (bar (propertize "\u258d " 'face 'mcg-dashboard-section))
+         (label (propertize spaced 'face 'mcg-dashboard-section))
+         (count-str (if (and count (> count 0)) (number-to-string count) ""))
+         (pad (max 1 (- mcg-dashboard-width
+                        (string-width bar) (string-width label)
+                        (string-width count-str)))))
+    (insert (mcg-dashboard--lead) bar label
+            (make-string pad ?\s)
+            (propertize count-str 'face 'mcg-dashboard-count)
+            "\n")))
 
-The letter spacing is what separates a heading from an entry without
-drawing a rule: RECENT reads as a label, not as another row."
-  (insert (mcg-dashboard--lead)
-          (propertize
-           (mapconcat #'char-to-string (string-to-list title) " ")
-           'face 'mcg-dashboard-section))
-  (insert "\n"))
+(defconst mcg-dashboard--age-width 4
+  "Columns reserved for the right-hand age rail.")
+
+(defun mcg-dashboard--fit-start (string width)
+  "Return the longest prefix of STRING no wider than WIDTH columns."
+  (let ((chars (string-to-list string))
+        (used 0)
+        (acc nil))
+    (while (and chars (<= (+ used (char-width (car chars))) width))
+      (setq used (+ used (char-width (car chars))))
+      (push (car chars) acc)
+      (setq chars (cdr chars)))
+    (apply #'string (nreverse acc))))
+
+(defun mcg-dashboard--fit-end (string width)
+  "Return the longest suffix of STRING no wider than WIDTH columns."
+  (let ((chars (reverse (string-to-list string)))
+        (used 0)
+        (acc nil))
+    (while (and chars (<= (+ used (char-width (car chars))) width))
+      (setq used (+ used (char-width (car chars))))
+      (push (car chars) acc)
+      (setq chars (cdr chars)))
+    (apply #'string acc)))
+
+(defun mcg-dashboard--elide-middle (string width)
+  "Return STRING shortened to at most WIDTH columns, keeping both ends.
+
+The elision mark `…' goes in the middle: the head carries the drive or
+project prefix and the tail carries the file name, so both ends are
+what makes the path recognisable. When STRING is a path, the two cuts
+snap to `/` boundaries so the result never shows half a directory
+component (no `f:/mcge…ps/pans')."
+  (cond
+   ((<= (string-width string) width) string)
+   ((<= width 0) "")
+   ((= width 1) "\u2026")
+   (t
+    (let* ((budget (1- width))
+           (head-budget (max 1 (/ budget 3)))
+           (tail-budget (max 1 (- budget head-budget)))
+           (head (mcg-dashboard--fit-start string head-budget))
+           (tail (mcg-dashboard--fit-end string tail-budget)))
+      (when (string-match "\\`\\(.*/\\)[^/]*\\'" head)
+        (setq head (match-string 1 head)))
+      (when (string-match "/" tail)
+        (let ((trimmed (substring tail (1+ (match-beginning 0)))))
+          (unless (string-empty-p trimmed)
+            (setq tail trimmed))))
+      (concat head "\u2026" tail)))))
 
 (defun mcg-dashboard--entry (path)
-  "Insert one row for PATH: icon, file name, dimmed parent, age on the right.
+  "Insert one row for PATH: icon, path, age pinned to the right rail.
 
-The name is the button and the directory is decoration, not a prefix.
-A row that starts with `f:/mcgeq/cpps/pans/pans/include/pans/ma...' tells
-you nothing — the one column that identifies the file is the one that got
-cut — so the tail of the path is kept and the head is elided instead."
+The path is shown in full when it fits. When it is wider than the room
+left before the age rail, its middle is elided and the file name kept:
+identity lives at the tail of a path, so cutting the end would throw
+away the one part that tells the rows apart. The complete path stays
+available as the row's `help-echo' tooltip and is what the name button
+opens.
+
+The age is pushed to its column with a `:align-to' stretch instead of
+a counted run of spaces. A CJK glyph is drawn narrower than the two
+canonical columns `string-width' credits it with, so a space count left
+a row with a Chinese file name several columns short of the others; a
+stretch targets an absolute column and does not care how wide the glyphs
+before it actually rendered."
   (let* ((icon (mcg-dashboard--icon path))
          (file (directory-file-name path))
-         (name (truncate-string-to-width
-                (file-name-nondirectory file)
-                mcg-dashboard-name-width nil nil "\u2026"))
-         (namew (max 1 (- mcg-dashboard-name-width (string-width name))))
+         (dir (or (file-name-directory file) ""))
+         (name (file-name-nondirectory file))
+         (budget (max 8 (- mcg-dashboard-width
+                           4                    ; lead space + icon columns
+                           1                    ; minimum gap before the rail
+                           mcg-dashboard--age-width)))
+         (over (> (+ (string-width dir) (string-width name)) budget))
+         (name-fit (if over
+                       (mcg-dashboard--elide-middle
+                        name (max 1 (min (string-width name)
+                                         (- budget 4))))
+                     name))
+         (namew (string-width name-fit))
+         (dir-fit (if (not over)
+                      dir
+                    (if (> (- budget namew) 0)
+                        (mcg-dashboard--elide-middle dir (- budget namew))
+                      "")))
          (age (mcg-dashboard--age path))
-         (agew (if age (string-width age) 0))
-         (dirbudget (max 0 (- mcg-dashboard-width
-                             4                 ; lead + icon columns
-                             mcg-dashboard-name-width
-                             agew
-                             3)))              ; separators around the dir
-         (dir (mcg-dashboard--tail (or (file-name-directory file) "")
-                                   dirbudget))
-         (dirw (string-width dir))
-         (dirfill (make-string (max 0 (- dirbudget dirw)) ?\s))
-         (used (+ 4 mcg-dashboard-name-width
-                  (if (> dirw 0) (+ 3 dirbudget) 0) ; space + dir + fill + two
-                  agew))
-         (fill (if age (mcg-dashboard--pad used) "")))
+         (rail (+ mcg-dashboard--indent
+                  (- mcg-dashboard-width mcg-dashboard--age-width)))
+         (row-start (point)))
     (insert (mcg-dashboard--lead) "  " icon)
+    (when (> (string-width dir-fit) 0)
+      (insert (propertize dir-fit 'face 'mcg-dashboard-dir
+                          'help-echo path)))
     (unless mcg-dashboard--first-entry
       (setq mcg-dashboard--first-entry (point)))
-    (insert-text-button name
+    (insert-text-button name-fit
                         'follow-link t
                         'face 'mcg-dashboard-entry
+                        'help-echo path
                         'action (lambda (_) (find-file path)))
-    (insert (make-string namew ?\s))
-    (when (> dirw 0)
-      (insert " " (propertize dir 'face 'mcg-dashboard-dir) dirfill "  "))
     (when age
-      (insert fill (propertize age 'face 'mcg-dashboard-age)))
-    (insert "\n")))
+      ;; 一个空格带着 `:align-to' 拉伸到 rail 列，后面紧跟定宽右对齐的
+      ;; 时长；无论前面路径里有没有中文、实际画出来是几列，时长都落在
+      ;; 同一列上。
+      (insert (propertize " " 'display `(space :align-to ,rail))
+              (propertize (format (format "%%%ds" mcg-dashboard--age-width) age)
+                          'face 'mcg-dashboard-age)))
+    (insert "\n")
+    ;; 整行都挂上目标路径，RET 落在图标、目录或时长上也能打开这一行，
+    ;; 不必恰好把光标停在文件名按钮上。
+    (put-text-property row-start (1- (point)) 'mcg-dashboard-path path)))
 
 (defun mcg-dashboard--centre-pad (text)
   "Return the leading whitespace that centres TEXT in the column."
@@ -406,29 +482,51 @@ cut — so the tail of the path is kept and the head is elided instead."
                   (max 0 (/ (- mcg-dashboard-width (string-width text)) 2)))
                ?\s))
 
-(defun mcg-dashboard--centre (text)
+(defun mcg-dashboard--centre (text &optional width-scale)
   "Return TEXT preceded by the padding that centres it visually.
 
-The padding is deliberately left un-propertised. A face carrying
-`:height 1.5' scales every character it covers, spaces included, so
-putting it on the padded string widened 64 spaces by half and shoved the
-title a few hundred pixels right of the column centre."
-  (concat (mcg-dashboard--centre-pad text) text))
+WIDTH-SCALE is the horizontal growth caused by a face's `:height'
+attribute, e.g. 1.25 for `mcg-dashboard-title' (keep in sync with the
+face definition). The padding itself stays
+un-propertised so it is never scaled; the text's own rendered width,
+however, grows with the face, so it has to be multiplied into the
+centring calculation or the title drifts right of the logotype axis."
+  (let* ((scale (or width-scale 1))
+         (width (* (string-width text) scale))
+         (pad (max 0 (round (/ (- mcg-dashboard-width width) 2.0)))))
+    (concat (make-string (+ mcg-dashboard--indent pad) ?\s) text)))
+
+(defun mcg-dashboard--hl-range ()
+  "Return (BEG . END) clipping `hl-line' to the content column.
+
+Without this the overlay stretches to the window edges and the selected
+row reads as a full-width banner that fights the centred block."
+  (let* ((bol (line-beginning-position))
+         (eol (line-end-position))
+         (beg (min eol (+ bol mcg-dashboard--indent)))
+         (end (min eol (+ bol mcg-dashboard--indent mcg-dashboard-width))))
+    (cons beg (max beg end))))
 
 (defun mcg-dashboard--insert-identity ()
   "Insert the logotype and the centred identity lines.
 
-Centring is what makes the top read as a title block rather than as the
-first paragraph of a buffer: the logotype and the version line share one
-axis, while the lists below stay left-aligned."
-  (dolist (line mcg-dashboard--logotype)
-    (insert (mcg-dashboard--centre-pad line)
-            (propertize line 'face 'mcg-dashboard-logotype 'line-spacing 0)
-            "\n"))
-  (insert "\n")
+Each logotype row carries its own shade from the gradient list. The
+padding before it stays un-propertised so :height scaling never moves
+the centre axis; the logotype rows also pin `line-spacing' to zero so
+the block glyphs stack into one solid wordmark instead of drifting apart."
+  (seq-mapn
+   (lambda (line color)
+     (insert (mcg-dashboard--centre-pad line)
+             (propertize line
+                         'face (list 'mcg-dashboard-logotype
+                                     (list :foreground color))
+                         'line-spacing 0)
+             "\n"))
+   mcg-dashboard--logotype mcg-dashboard--logotype-colors)
   (insert (mcg-dashboard--centre
            (propertize (format "Emacs %s" emacs-version)
-                       'face 'mcg-dashboard-title))
+                       'face 'mcg-dashboard-title)
+           1.25)
           "\n")
   (insert (mcg-dashboard--centre
            (propertize
@@ -451,23 +549,28 @@ axis, while the lists below stay left-aligned."
           "\n\n"))
 
 (defun mcg-dashboard--insert-footer ()
-  "Write the key hints directly under the content.
+  "Write the key hints centred under the content.
 
-An earlier version parked them on `(window-body-height)'-th row, on the
-theory that hints pinned to the bottom edge frame the page. That row is
-a promise the window does not keep: line spacing and the tab-line eat
-several rows of it, so the hints were written into a row below the
-visible area and disappeared entirely. Keeping them attached to the
-content instead means they are always on screen, and the block —
-hints included — is then centred as one unit."
+Each key sits on a tinted keycap and its label follows in muted grey;
+two spaces separate the groups. The row is centred inside the content
+column (not the whole window), so the hint bar shares the axis of the
+logotype and the date row instead of sitting flush left."
   (goto-char (point-max))
-  (insert "\n\n")
-  (insert (mcg-dashboard--lead))
-  (dolist (pair '(("r" . "recent") ("p" . "project") ("s" . "search")
-                  ("g" . "refresh") ("q" . "quit")))
-    (insert (propertize (car pair) 'face 'mcg-dashboard-hint-key)
-            (propertize (concat " " (cdr pair) "    ")
-                        'face 'mcg-dashboard-hint-label))))
+  (let* ((items '(("r" . "recent") ("p" . "project") ("s" . "search")
+                  ("g" . "refresh")))
+         (total (+ (apply #'+ (mapcar (lambda (pair)
+                                        (+ 3 1 (string-width (cdr pair))))
+                                      items))
+                   (* 2 (1- (length items)))))
+         (pad (max 0 (/ (- mcg-dashboard-width total) 2))))
+    (insert "\n\n" (mcg-dashboard--lead) (make-string pad ?\s))
+    (let ((first t))
+      (dolist (pair items)
+        (unless first (insert (make-string 2 ?\s)))
+        (insert (propertize (format " %s " (car pair)) 'face 'mcg-dashboard-keycap)
+                (propertize (concat " " (cdr pair))
+                            'face 'mcg-dashboard-hint-label))
+        (setq first nil)))))
 
 (defun mcg-dashboard--centre-vertically ()
   "Push the block down so it sits in the window without hugging the edge.
@@ -511,7 +614,7 @@ on and pulls it into the upper part of the window where the eye enters."
 
     (let ((files (mcg-dashboard--recent)))
       (when files
-        (mcg-dashboard--heading "RECENT")
+        (mcg-dashboard--heading "RECENT" (length files))
         (insert "\n")
         (dolist (path files)
           (mcg-dashboard--entry path))
@@ -519,20 +622,29 @@ on and pulls it into the upper part of the window where the eye enters."
 
     (let ((roots (mcg-dashboard--projects)))
       (when roots
-        (mcg-dashboard--heading "PROJECTS")
+        (mcg-dashboard--heading "PROJECTS" (length roots))
         (insert "\n")
         (dolist (root roots)
           (mcg-dashboard--entry root))
         (insert "\n")))
 
-    ;; 时间单独收尾，不再带 "NOW" 标题：它是页面上唯一一条实时信息，
-    ;; 一个全大写的分区标题反而把它降成第三组列表，读者会先找它的条目
-    ;; 再发现那行只是个时钟。
-    (insert "\n"
-            (mcg-dashboard--lead)
-            (propertize (let ((system-time-locale "C"))
-                          (format-time-string "%a %d %b   %H:%M"))
-                        'face 'mcg-dashboard-entry))
+    ;; 日期与时间分列版心两端：日期用次级灰紫，时间用标题同色加粗。
+    ;; 星期与月份自己拼中文，不依赖 locale；时间同样用 `:align-to'
+    ;; 钉在右边界，否则中文日期实际画得比列数窄，时钟会跟着左漂。
+    (let* ((now (current-time))
+           (parts (decode-time now))
+           (date (format "%d月%d日 %s"
+                         (nth 4 parts)
+                         (nth 3 parts)
+                         (nth (nth 6 parts)
+                              '("周日" "周一" "周二" "周三" "周四" "周五" "周六"))))
+           (time (format-time-string "%H:%M" now))
+           (rail (+ mcg-dashboard--indent
+                    (- mcg-dashboard-width (string-width time)))))
+      (insert (mcg-dashboard--lead)
+              (propertize date 'face 'mcg-dashboard-date)
+              (propertize " " 'display `(space :align-to ,rail))
+              (propertize time 'face 'mcg-dashboard-clock)))
     (insert "\n\n"
             (mcg-dashboard--lead)
             (propertize (make-string mcg-dashboard-width ?\u2500)
@@ -552,6 +664,20 @@ on and pulls it into the upper part of the window where the eye enters."
 ** Commands
 
 #+begin_src emacs-lisp
+(defun mcg-dashboard-open-entry ()
+  "Open the file or project on the current row.
+
+RET works anywhere on an entry row — icon, directory, file name or
+age — instead of only on the file-name button. Without this, RET on
+any other column fell through to `newline', which in this read-only
+buffer just signalled \"Buffer is read-only\"."
+  (interactive)
+  (let ((path (get-text-property (line-beginning-position)
+                                 'mcg-dashboard-path)))
+    (if path
+        (find-file path)
+      (user-error "No entry on this line"))))
+
 (defun mcg-dashboard-search ()
   "Search the current project, preferring `consult-ripgrep' when available."
   (interactive)
@@ -583,20 +709,11 @@ Returns the buffer rather than switching to it because this is what
     (define-key map (kbd "p") #'project-switch-project)
     (define-key map (kbd "s") #'mcg-dashboard-search)
     (define-key map (kbd "g") #'mcg-dashboard-revert)
+    (define-key map (kbd "RET") #'mcg-dashboard-open-entry)
+    (define-key map (kbd "<return>") #'mcg-dashboard-open-entry)
     (define-key map (kbd "q") #'quit-window)
     map)
   "Keymap for `mcg-dashboard-mode'.")
-
-(defun mcg-dashboard--mode-line ()
-  "Return a mode line string with the clock pushed to the right.
-
-Width comes from `window-width' rather than `(space :align-to ...)'.
-The latter stalls redisplay while the window width is still unsettled,
-which is exactly the situation at startup, and takes the whole frame
-down with it."
-  (let* ((clock (format-time-string "%H:%M"))
-         (pad (max 1 (- (window-width) (string-width clock) 2))))
-    (concat (make-string pad ?\s) clock "  ")))
 
 (define-derived-mode mcg-dashboard-mode special-mode "Dashboard"
   "Major mode for the MCG start page."
@@ -604,8 +721,13 @@ down with it."
   (setq-local truncate-lines t)
   (setq-local display-line-numbers nil)
   (setq-local cursor-type nil)
+  ;; 全局 `mcg-line-spacing' 是 3；列表页收一点呼吸感，行与行之间仍
+  ;; 留白，但六条 RECENT 不至于拉成一整个屏幕。logotype 行仍然用
+  ;; `line-spacing 0' 文本属性覆盖。
+  (setq-local line-spacing 2)
   (setq-local revert-buffer-function #'mcg-dashboard-revert)
   (setq-local hl-line-face 'mcg-dashboard-hl)
+  (setq-local hl-line-range-function #'mcg-dashboard--hl-range)
   ;; `hl-line' 的 overlay 会带着主题的 face 建好，之后 `defface' 再改
   ;; `mcg-dashboard-hl' 也追不上它——真机上那条紫带始终是 ef-dream 的
   ;; `hl-line' 色。只有 buffer 级 remap 能把颜色压回背景附近的浅灰紫，
@@ -621,7 +743,9 @@ down with it."
   ;; 然后下一轮 turn-on 又把格式填回去。
   (setq-local tab-line-exclude t)
   (when (bound-and-true-p tab-line-mode) (tab-line-mode -1))
-  (setq-local mode-line-format '("%e" (:eval (mcg-dashboard--mode-line))))
+  ;; 启动页是一整屏排版，底部再挂一条模式栏会抢走时钟行的收尾；
+  ;; `mode-line-format' 为 nil 时该窗口整条模式栏都不占行，不只是留白。
+  (setq-local mode-line-format nil)
   ;; `hl-line-mode' builds its overlay only on an off→on transition. A
   ;; buffer that was already highlighted — by `global-hl-line-mode' or by
   ;; an earlier call — keeps the overlay it built with the old face, so
@@ -634,6 +758,25 @@ down with it."
 ** Initialize
 
 #+begin_src emacs-lisp
+(defun mcg-dashboard--sort-tab-render (visible-buffer-infos current-buffer)
+  "Render sort-tab, leaving the strip blank on the dashboard.
+
+sort-tab always shows the current buffer, even hidden ones, so the
+dashboard's `*dashboard*' tab sat in the top-left as a lone tab. A blank
+strip still reserves its row but reads as top margin, keeping the page
+free of chrome without touching the sort-tab window itself."
+  (if (with-current-buffer current-buffer
+        (derived-mode-p 'mcg-dashboard-mode))
+      (with-current-buffer (sort-tab-get-buffer)
+        (let ((inhibit-read-only t))
+          (erase-buffer)
+          (setq sort-tab-last-active-buffer (current-buffer))))
+    (sort-tab-render-tabs visible-buffer-infos current-buffer)))
+
+(with-eval-after-load 'sort-tab
+  (when (eq sort-tab-render-function 'sort-tab-render-tabs)
+    (setq sort-tab-render-function #'mcg-dashboard--sort-tab-render)))
+
 (defun mcg--setup-dashboard ()
   "Install the dashboard as the start page."
   (setq initial-buffer-choice #'mcg-dashboard-open)
