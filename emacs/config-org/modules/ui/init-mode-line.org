@@ -22,10 +22,11 @@ mule-info 在中文 Windows 上永远是同几个字符，`(3,0)` 用括号包�
 `mode-line-remote'、`mode-line-window-dedicated'、
 `mode-line-frame-identification'、`mode-line-modes'。
 
-右对齐交给 `mode-line-end-spaces' 和 `mode-line-format-right-align'
-（Emacs 31 起的官方机制）。不要自己用 `(space :align-to (- right N))'
-算宽度：实测那样会让 redisplay 在窗口宽度尚未确定时停住，整个 frame
-变成「未响应」。
+右对齐交给 Emacs 31+ 的 `mode-line-format-right-align' 构造：在格式列表里
+放入这个符号本身，它会把后面的段推到窗口右端。不要把它 setq 成布尔开关
+（Emacs 32 里它的默认值就是一个 mode-line 构造），也不要自己用
+`(space :align-to (- right N))' 算宽度：实测那样会让 redisplay 在窗口宽度
+尚未确定时停住，整个 frame 变成「未响应」。
 
 ** File Header
 
@@ -169,18 +170,18 @@ constant reminder of a non-event."
     (:eval (mcg--mode-line-flymake))
     "  "
     mode-line-misc-info
-    ;; `mode-line-end-spaces' 之前是左对齐区；之后的内容由 Emacs 右对齐
-    ;; （`mode-line-format-right-align'）。不要用 `(space :align-to ...)'
-    ;; 自己算宽度：那样会让 redisplay 在窗口宽度尚不确定时卡住不动。
-    mode-line-end-spaces
+    ;; 右对齐必须是格式列表里的符号 `mode-line-format-right-align' 本身：
+    ;; Emacs 32 里它是一个"构造"变量（默认值是
+    ;; `(:eval (mode--line-format-right-align))'），不是开关；把它 setq 成
+    ;; t 反而会毁掉这个构造。也不要自己用 `(space :align-to ...)' 算宽度：
+    ;; 那样会让 redisplay 在窗口宽度尚未确定时卡住不动。
+    mode-line-format-right-align
     (:eval (mcg--mode-line-right-text))
     " ")
   "MCG mode line: status dot, identity, project and VCS, right-aligned tail.
 
 `mode-line-misc-info' is kept so that `global-mode-string' still works:
 optional display items such as `which-func' and `org-clock' ride on it.")
-
-(setq mode-line-format-right-align t)
 #+end_src
 
 ** Initialize
