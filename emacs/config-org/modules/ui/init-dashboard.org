@@ -1,0 +1,507 @@
+#+TITLE: Dashboard Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-dashboard.el :lexical t
+
+* Dashboard Module
+
+零依赖的启动页。
+
+启动 Emacs 后第一屏现在是 `*scratch*`：一个空 buffer 加一条提示行，既没有
+入口也没有状态。本模块用 `initial-buffer-choice' 接管首屏，把常用入口排成
+一页只读文本。
+
+排版的三条纪律，也是它看上去「现代」的全部来源：
+
+- 版心只占 60 列，居中于 142 列窗口。留白是设计的一部分，不是没填满；
+- 只用一种强调色（`#b48ead'），且只出现在分区标题、选中态、键位字母三处；
+- 分区靠垂直节奏分隔（标题后空一行、分区之间空两行），不画框线、不加分隔符。
+
+三个关键取舍：
+
+- 右对齐一律用空格填充加 `string-width' 计算，**不用**
+  `(space :align-to ...)'。后者在 mode line 里实测会让 redisplay 停住，
+  整个 frame 变成「未响应」，代价太大；
+- 图标宽度按 `(string-width icon)' 自适应。`nerd-icons-font-family' 没指向
+  真 Nerd Font 时图标会 fallback 到系统字体，宽度不再是 1 列，硬编码一个
+  空格会让整列错位；
+- logotype 每行加 `line-spacing 0' 文本属性。全局 `mcg-line-spacing' 是 3，
+  不覆盖的话下划线与下一行竖线之间的缝会被拉大，banner 看起来是散的。
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-dashboard.el --- MCG start page -*- lexical-binding: t; -*-
+
+;;; Commentary:
+;; A zero-dependency start page rendered into a plain special-mode buffer.
+;; Layout geometry, colours and the ASCII logotype live in this file only;
+;; nothing else in the config depends on it.
+
+;;; Code:
+
+(require 'core-lib)
+(require 'core-modules)
+(require 'seq)
+(require 'subr-x)
+;; `special-mode' 由 simple.el 定义，没有独立的 feature，不能 require。
+
+;; 这些符号由 Emacs 自带库或 nerd-icons 定义，加载顺序不保证；声明成
+;; special 变量，免得字节编译按 free variable 报警。
+(defvar recentf-list)
+(defvar project-known-project-roots)
+(defvar nerd-icons-font-family)
+;; startup.el 定义，但 `-Q --batch' 不加载它，变量会是 void。给 nil
+;; 默认值，读取处再用 `bound-and-true-p' 兜底。
+(defvar emacs-init-time nil)
+
+(declare-function nerd-icons-icon-for-file "nerd-icons" (filename &rest args))
+(declare-function nerd-icons-icon-for-dir "nerd-icons" (dirname &rest args))
+(declare-function consult-ripgrep "consult" (&optional dir))
+(declare-function recentf-open-files "recentf" (&optional file-list))
+(declare-function project-switch-project "project" (dir))
+#+end_src
+
+** Variables
+
+#+begin_src emacs-lisp
+(defgroup mcg-dashboard nil
+  "MCG start page."
+  :group 'mcg
+  :prefix "mcg-dashboard-")
+
+(defcustom mcg-dashboard-width 60
+  "Width of the content column, in characters.
+
+The frame is 142 columns wide, so 60 leaves 41 columns of margin on each
+side and keeps the block centred."
+  :type 'integer
+  :group 'mcg-dashboard)
+
+(defcustom mcg-dashboard-recent-count 6
+  "How many recent files to list."
+  :type 'integer
+  :group 'mcg-dashboard)
+
+(defcustom mcg-dashboard-project-count 4
+  "How many known projects to list."
+  :type 'integer
+  :group 'mcg-dashboard)
+
+(defcustom mcg-dashboard-label-width 40
+  "Maximum display width of an entry label before it is truncated."
+  :type 'integer
+  :group 'mcg-dashboard)
+
+(defcustom mcg-dashboard-footer-row 39
+  "Row the key hints are pinned to, counted from the top of the buffer."
+  :type 'integer
+  :group 'mcg-dashboard)
+
+(defconst mcg-dashboard--logotype
+  '(" __  __    ____    ____   _____ "
+    "|  \\/  |  / ___|  / ___| | ____|"
+    "| |\\/| | | |      | |  _ |  _|  "
+    "| |  | | | |___   | |_| || |___ "
+    "|_|  |_|  \\____|  \\____| |_____|")
+  "Five-line block logotype, 31 columns wide.
+
+Kept as literal strings so `mcg-dashboard-revert' can insert them directly;
+the trailing space on each line preserves the column alignment.")
+#+end_src
+
+** Faces
+
+全部用 `defface' 而非 `set-face-attribute'：后者设下的值会被 `load-theme'
+冲掉，而 `defface' 定义的名字带 `mcg-dashboard-' 前缀，不跟 ef-themes 的
+face 重名，主题切换时不会被覆盖。
+
+#+begin_src emacs-lisp
+(defface mcg-dashboard-logotype
+  '((t :foreground "#cdbfd2"))
+  "Face for the ASCII logotype.")
+
+(defface mcg-dashboard-title
+  '((t :foreground "#f7efe7" :weight bold :height 1.5))
+  "Face for the Emacs version line.")
+
+(defface mcg-dashboard-subtitle
+  '((t :foreground "#7d7284"))
+  "Face for the startup summary line.")
+
+(defface mcg-dashboard-section
+  '((t :foreground "#b48ead" :weight bold))
+  "Face for section headings.")
+
+(defface mcg-dashboard-entry
+  '((t :foreground "#efd5c5"))
+  "Face for entry names.")
+
+(defface mcg-dashboard-age
+  '((t :foreground "#6b6076"))
+  "Face for the right-aligned age column.")
+
+(defface mcg-dashboard-icon
+  '((t :foreground "#8a7e94"))
+  "Face for entry icons.")
+
+(defface mcg-dashboard-hint-key
+  '((t :foreground "#b48ead" :weight bold))
+  "Face for the key letter in the footer.")
+
+(defface mcg-dashboard-hint-label
+  '((t :foreground "#7d7284"))
+  "Face for the label in the footer.")
+
+(defface mcg-dashboard-hl
+  '((t :inherit hl-line :extend t))
+  "Face for the selected row.
+
+Extends to the full window width so the highlight reads as a row rather
+than a ragged patch behind the text.")
+#+end_src
+
+** Data
+
+#+begin_src emacs-lisp
+(defun mcg-dashboard--init-time ()
+  "Return startup time as a short string like \"0.42s\", or nil.
+
+`emacs-init-time' exists twice: a numeric variable, and a function that
+returns a formatted string. The function is absent under `-Q --batch', so
+fall back to the number rather than to wall-clock time."
+  (let ((raw (cond ((fboundp 'emacs-init-time)
+                    (ignore-errors (emacs-init-time)))
+                   ((numberp (bound-and-true-p emacs-init-time))
+                    (format "%.2f" (bound-and-true-p emacs-init-time))))))
+    (when (and (stringp raw)
+               (string-match "\\([0-9]+\\(?:\\.[0-9]+\\)?\\)" raw))
+      (concat (match-string 1 raw) "s"))))
+
+(defun mcg-dashboard--age (path)
+  "Return a short age string for PATH, or nil when unavailable.
+
+Formats as 12m / 3h / 5d / 2w. Future timestamps clamp to the smallest
+unit instead of producing negative numbers."
+  (let ((attrs (ignore-errors (file-attributes path))))
+    (when attrs
+      (let* ((mtime (float-time (file-attribute-modification-time attrs)))
+             (delta (max 0 (- (float-time) mtime))))
+        (cond ((< delta 3600)   (format "%dm" (max 1 (/ delta 60))))
+              ((< delta 86400)  (format "%dh" (/ delta 3600)))
+              ((< delta 604800) (format "%dd" (/ delta 86400)))
+              (t                (format "%dw" (/ delta 604800))))))))
+
+(defun mcg-dashboard--raw-icon (path)
+  "Return the nerd-icons glyph for PATH, or an empty string.
+
+Directories take the folder glyph; anything else takes the file glyph.
+Every failure mode collapses to an empty string so a missing font or a
+half-loaded nerd-icons never breaks the page."
+  (if (not (fboundp 'nerd-icons-icon-for-file))
+      ""
+    (condition-case nil
+        (if (file-directory-p path)
+            (if (fboundp 'nerd-icons-icon-for-dir)
+                (nerd-icons-icon-for-dir path)
+              (nerd-icons-icon-for-file path))
+          (nerd-icons-icon-for-file path))
+      (error ""))))
+
+(defun mcg-dashboard--icon (path)
+  "Return PATH's icon padded so it always occupies exactly two columns."
+  (let* ((icon (mcg-dashboard--raw-icon path))
+         (width (string-width icon)))
+    (concat (propertize icon 'face 'mcg-dashboard-icon)
+            (make-string (max 1 (- 2 width)) ?\s))))
+
+(defun mcg-dashboard--label (path)
+  "Return a display-ready label for PATH, abbreviated and truncated."
+  (truncate-string-to-width (abbreviate-file-name path)
+                            mcg-dashboard-label-width nil nil "\u2026"))
+
+(defun mcg-dashboard--recent ()
+  "Return up to `mcg-dashboard-recent-count' usable recent files.
+
+Temporary paths are dropped on purpose. `--init-directory' test runs,
+byte-compile scratch buffers and the ERT suite all push files under the
+OS temp directory onto `recentf-list', where half a screen of `mcg-w...'
+entries buries whatever actually matters."
+  (let ((temp (and (stringp temporary-file-directory)
+                   (downcase (file-name-as-directory
+                              (expand-file-name temporary-file-directory))))))
+    (seq-take
+     (seq-filter
+      (lambda (file)
+        (and (stringp file)
+             (file-regular-p file)
+             (not (and temp
+                       (string-prefix-p temp
+                                        (downcase (expand-file-name file)))))))
+      (copy-sequence (bound-and-true-p recentf-list)))
+     mcg-dashboard-recent-count)))
+
+(defun mcg-dashboard--projects ()
+  "Return up to `mcg-dashboard-project-count' known project roots."
+  (when (fboundp 'project-known-project-roots)
+    (seq-take (copy-sequence (ignore-errors (project-known-project-roots)))
+              mcg-dashboard-project-count)))
+
+(defun mcg-dashboard--ensure-data-sources ()
+  "Make sure recentf and project data are loaded before rendering.
+
+Both are configured to load late in this config, but the start page needs
+them on the very first frame. Loading them here costs one file read each
+and keeps the first render from showing empty sections."
+  (when (and (require 'recentf nil t)
+             (not (bound-and-true-p recentf-mode)))
+    (recentf-mode 1))
+  (require 'project nil t))
+#+end_src
+
+** Rendering
+
+#+begin_src emacs-lisp
+(defvar mcg-dashboard--first-entry nil
+  "Position of the first button in the current render.")
+
+(defvar-local mcg-dashboard--indent 0
+  "Left padding, in columns, that centres the content column in the window.
+
+Computed on each render from `window-width' rather than pinned with
+`left-margin-width': a margin shifts the fringe and makes the highlight
+start at an odd place, while leading spaces keep the text and the
+`hl-line' bar sharing the same origin.")
+
+(defun mcg-dashboard--lead ()
+  "Return the left padding that centres the content column."
+  (make-string mcg-dashboard--indent ?\s))
+
+(defun mcg-dashboard--recentre (frame)
+  "Re-render dashboard windows in FRAME when the content column drifts.
+
+The re-render runs inside `with-selected-window' on purpose: `revert'
+recomputes the indent from the bare `window-width', so without it the
+outer pass and the inner pass would disagree about the column centre and
+leave rows rendered against two different indents."
+  (dolist (win (window-list frame 'no-minibuffer))
+    (with-current-buffer (window-buffer win)
+      (when (and (derived-mode-p 'mcg-dashboard-mode)
+                 (> (abs (- (window-body-width win)
+                            (+ mcg-dashboard-width (* 2 mcg-dashboard--indent))))
+                    2))
+        (with-selected-window win
+          (mcg-dashboard-revert))))))
+
+(add-hook 'window-size-change-functions #'mcg-dashboard--recentre)
+
+(defun mcg-dashboard--pad (used)
+  "Return spaces filling the column from USED to the right edge."
+  (make-string (max 1 (- mcg-dashboard-width used)) ?\s))
+
+(defun mcg-dashboard--heading (title)
+  "Insert TITLE as a tracked, accent-coloured section heading.
+
+The letter spacing is what separates a heading from an entry without
+drawing a rule: RECENT reads as a label, not as another row."
+  (insert (mcg-dashboard--lead)
+          (propertize
+           (mapconcat #'char-to-string (string-to-list title) " ")
+           'face 'mcg-dashboard-section))
+  (insert "\n"))
+
+(defun mcg-dashboard--entry (label path)
+  "Insert one row for PATH: indent, icon, LABEL button, right-aligned age."
+  (let* ((icon (mcg-dashboard--icon path))
+         (age (mcg-dashboard--age path))
+         (used (+ 2 (string-width icon) (string-width label)
+                  (if age (string-width age) 0)))
+         (fill (if age (mcg-dashboard--pad used) "")))
+    (insert (mcg-dashboard--lead) "  " icon)
+    (unless mcg-dashboard--first-entry
+      (setq mcg-dashboard--first-entry (point)))
+    (insert-text-button label
+                        'follow-link t
+                        'face 'mcg-dashboard-entry
+                        'action (lambda (_) (find-file path)))
+    (when age
+      (insert fill (propertize age 'face 'mcg-dashboard-age)))
+    (insert "\n")))
+
+(defun mcg-dashboard--centre-pad (text)
+  "Return the leading whitespace that centres TEXT in the column."
+  (make-string (+ mcg-dashboard--indent
+                  (max 0 (/ (- mcg-dashboard-width (string-width text)) 2)))
+               ?\s))
+
+(defun mcg-dashboard--centre (text)
+  "Return TEXT preceded by the padding that centres it visually.
+
+The padding is deliberately left un-propertised. A face carrying
+`:height 1.5' scales every character it covers, spaces included, so
+putting it on the padded string widened 64 spaces by half and shoved the
+title a few hundred pixels right of the column centre."
+  (concat (mcg-dashboard--centre-pad text) text))
+
+(defun mcg-dashboard--insert-identity ()
+  "Insert the logotype and the centred identity lines.
+
+Centring is what makes the top read as a title block rather than as the
+first paragraph of a buffer: the logotype and the version line share one
+axis, while the lists below stay left-aligned."
+  (dolist (line mcg-dashboard--logotype)
+    (insert (mcg-dashboard--centre-pad line)
+            (propertize line 'face 'mcg-dashboard-logotype 'line-spacing 0)
+            "\n"))
+  (insert "\n")
+  (insert (mcg-dashboard--centre
+           (propertize (format "Emacs %s" emacs-version)
+                       'face 'mcg-dashboard-title))
+          "\n")
+  (insert (mcg-dashboard--centre
+           (propertize
+            (string-join
+             (delq nil
+                   (list (let ((time (mcg-dashboard--init-time)))
+                           (when time (concat time " startup")))
+                         "dotfiles"
+                         (format "%s" (or (car custom-enabled-themes)
+                                          "default"))))
+             "  \u00b7  ")
+            'face 'mcg-dashboard-subtitle))
+          "\n\n"))
+
+(defun mcg-dashboard--insert-footer ()
+  "Pin the key hints to `mcg-dashboard-footer-row' and write them."
+  (let ((gap (- mcg-dashboard-footer-row
+                 (line-number-at-pos (point-max)))))
+    (when (> gap 0)
+      (insert (make-string gap ?\n))))
+  (insert (mcg-dashboard--lead))
+  (dolist (pair '(("r" . "recent") ("p" . "project") ("s" . "search")
+                  ("g" . "refresh") ("q" . "quit")))
+    (insert (propertize (car pair) 'face 'mcg-dashboard-hint-key)
+            (propertize (concat " " (cdr pair) "    ")
+                        'face 'mcg-dashboard-hint-label))))
+
+(defun mcg-dashboard-revert (&rest _)
+  "Rebuild the dashboard buffer from scratch."
+  (let ((inhibit-read-only t))
+    (setq mcg-dashboard--first-entry nil)
+    (setq mcg-dashboard--indent
+          (max 0 (/ (- (truncate (window-body-width)) mcg-dashboard-width) 2)))
+    (erase-buffer)
+
+    (mcg-dashboard--insert-identity)
+
+    (let ((files (mcg-dashboard--recent)))
+      (when files
+        (mcg-dashboard--heading "RECENT")
+        (insert "\n")
+        (dolist (path files)
+          (mcg-dashboard--entry (mcg-dashboard--label path) path))
+        (insert "\n")))
+
+    (let ((roots (mcg-dashboard--projects)))
+      (when roots
+        (mcg-dashboard--heading "PROJECTS")
+        (insert "\n")
+        (dolist (root roots)
+          (mcg-dashboard--entry
+           (file-name-nondirectory (directory-file-name root))
+           root))
+        (insert "\n")))
+
+    (mcg-dashboard--heading "NOW")
+    (insert "\n")
+    (insert (mcg-dashboard--lead)
+            (propertize (let ((system-time-locale "C"))
+                          (format-time-string "%a %d %b   %H:%M"))
+                        'face 'mcg-dashboard-entry))
+    (insert "\n")
+
+    (mcg-dashboard--insert-footer)
+    ;; 光标停在第一个条目上，而不是 point-min：否则 `hl-line' 会高亮
+    ;; 遮住 logotype 的第一行。没有任何条目时干脆关掉高亮。
+    (goto-char (or mcg-dashboard--first-entry (point-min)))
+    (hl-line-mode (if mcg-dashboard--first-entry 1 -1))))
+#+end_src
+
+** Commands
+
+#+begin_src emacs-lisp
+(defun mcg-dashboard-search ()
+  "Search the current project, preferring `consult-ripgrep' when available."
+  (interactive)
+  (if (fboundp 'consult-ripgrep)
+      (consult-ripgrep)
+    (call-interactively #'project-find-file)))
+
+(defun mcg-dashboard-open (&rest _)
+  "Create or refresh the dashboard buffer and return it.
+
+Returns the buffer rather than switching to it because this is what
+`initial-buffer-choice' expects from a function value."
+  (mcg-dashboard--ensure-data-sources)
+  (let ((buffer (get-buffer-create "*dashboard*")))
+    (with-current-buffer buffer
+      (unless (derived-mode-p 'mcg-dashboard-mode)
+        (mcg-dashboard-mode))
+      (mcg-dashboard-revert))
+    buffer))
+#+end_src
+
+** Mode
+
+#+begin_src emacs-lisp
+(defvar mcg-dashboard-mode-map
+  (let ((map (make-sparse-keymap)))
+    (set-keymap-parent map special-mode-map)
+    (define-key map (kbd "r") #'recentf-open-files)
+    (define-key map (kbd "p") #'project-switch-project)
+    (define-key map (kbd "s") #'mcg-dashboard-search)
+    (define-key map (kbd "g") #'mcg-dashboard-revert)
+    (define-key map (kbd "q") #'quit-window)
+    map)
+  "Keymap for `mcg-dashboard-mode'.")
+
+(defun mcg-dashboard--mode-line ()
+  "Return a mode line string with the clock pushed to the right.
+
+Width comes from `window-width' rather than `(space :align-to ...)'.
+The latter stalls redisplay while the window width is still unsettled,
+which is exactly the situation at startup, and takes the whole frame
+down with it."
+  (let* ((clock (format-time-string "%H:%M"))
+         (pad (max 1 (- (window-width) (string-width clock) 2))))
+    (concat (make-string pad ?\s) clock "  ")))
+
+(define-derived-mode mcg-dashboard-mode special-mode "Dashboard"
+  "Major mode for the MCG start page."
+  :group 'mcg-dashboard
+  (setq-local truncate-lines t)
+  (setq-local display-line-numbers nil)
+  (setq-local cursor-type nil)
+  (setq-local revert-buffer-function #'mcg-dashboard-revert)
+  (setq-local hl-line-face 'mcg-dashboard-hl)
+  (setq-local mode-line-format '("%e" (:eval (mcg-dashboard--mode-line))))
+  (hl-line-mode 1))
+#+end_src
+
+** Initialize
+
+#+begin_src emacs-lisp
+(defun mcg--setup-dashboard ()
+  "Install the dashboard as the start page."
+  (setq initial-buffer-choice #'mcg-dashboard-open)
+  (setq inhibit-startup-screen t)
+  (mcg-log "Dashboard configured"))
+
+(mcg--setup-dashboard)
+#+end_src
+
+** Provide
+
+#+begin_src emacs-lisp
+(provide 'init-dashboard)
+;;; init-dashboard.el ends here
+#+end_src

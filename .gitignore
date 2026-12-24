@@ -67,3 +67,4 @@ dist-ssr
 .lsp/
 .clj-kondo/
 .kiro
+emacs/tramp

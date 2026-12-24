@@ -120,6 +120,7 @@
    ef-themes
    mode-line
    nerd-icons
+   dashboard
    pulsar
    (holo-layer :load idle)
 
