@@ -124,12 +124,12 @@ YASnippet 快捷键配置。
   "Setup YASnippet keybindings."
   (when (featurep 'yasnippet)
     ;; Snippet expansion and navigation
-    (define-key yas-minor-mode-map (kbd "<tab>") nil)
-    (define-key yas-minor-mode-map (kbd "TAB") nil)
-    (define-key yas-minor-mode-map (kbd "C-c y n") #'yas-new-snippet)
-    (define-key yas-minor-mode-map (kbd "C-c y v") #'yas-visit-snippet-file)
-    (define-key yas-minor-mode-map (kbd "C-c y i") #'yas-insert-snippet)
-    (define-key yas-minor-mode-map (kbd "C-c y e") #'yas-expand)
+    (keymap-set yas-minor-mode-map "<tab>" nil)
+    (keymap-set yas-minor-mode-map "TAB" nil)
+    (mcg-bind-key "C-c y n" #'yas-new-snippet "completion/yasnippet" yas-minor-mode-map)
+    (mcg-bind-key "C-c y v" #'yas-visit-snippet-file "completion/yasnippet" yas-minor-mode-map)
+    (mcg-bind-key "C-c y i" #'yas-insert-snippet "completion/yasnippet" yas-minor-mode-map)
+    (mcg-bind-key "C-c y e" #'yas-expand "completion/yasnippet" yas-minor-mode-map)
     (mcg-log "YASnippet keybindings configured")))
 #+end_src
 

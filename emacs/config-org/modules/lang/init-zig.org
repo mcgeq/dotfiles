@@ -333,20 +333,20 @@ running zig fmt at that point corrupts the buffer.  Format explicitly with
 (defvar mcg-zig-mode-map
   (let ((map (make-sparse-keymap)))
     ;; Build
-    (define-key map (kbd "C-c C-c b") #'mcg/zig-build)
-    (define-key map (kbd "C-c C-c r") #'mcg/zig-build-run)
-    (define-key map (kbd "C-c C-c t") #'mcg/zig-build-test)
-    (define-key map (kbd "C-c C-c s") #'mcg/zig-build-step)
-    (define-key map (kbd "C-c C-c R") #'mcg/zig-build-release)
-    (define-key map (kbd "C-c C-c F") #'mcg/zig-build-release-fast)
+    (mcg-bind-key "C-c C-c b" #'mcg/zig-build "lang/zig" map)
+    (mcg-bind-key "C-c C-c r" #'mcg/zig-build-run "lang/zig" map)
+    (mcg-bind-key "C-c C-c t" #'mcg/zig-build-test "lang/zig" map)
+    (mcg-bind-key "C-c C-c s" #'mcg/zig-build-step "lang/zig" map)
+    (mcg-bind-key "C-c C-c R" #'mcg/zig-build-release "lang/zig" map)
+    (mcg-bind-key "C-c C-c F" #'mcg/zig-build-release-fast "lang/zig" map)
     ;; Formatting
-    (define-key map (kbd "C-c C-f") #'mcg-format-buffer)
+    (mcg-bind-key "C-c C-f" #'mcg-format-buffer "lang/zig" map)
     ;; Run/Test single file
-    (define-key map (kbd "C-c C-r") #'mcg/zig-run)
-    (define-key map (kbd "C-c C-t") #'mcg/zig-test)
+    (mcg-bind-key "C-c C-r" #'mcg/zig-run "lang/zig" map)
+    (mcg-bind-key "C-c C-t" #'mcg/zig-test "lang/zig" map)
     ;; Documentation
-    (define-key map (kbd "C-c C-d d") #'mcg/zig-doc)
-    (define-key map (kbd "C-c C-d s") #'mcg/zig-std-doc)
+    (mcg-bind-key "C-c C-d d" #'mcg/zig-doc "lang/zig" map)
+    (mcg-bind-key "C-c C-d s" #'mcg/zig-std-doc "lang/zig" map)
     map)
   "Keymap for Zig-specific commands.")
 

@@ -326,7 +326,18 @@ if the extension is not found."
   (let ((path (mcg-extension-path name)))
     (if path
         (progn
-          (add-to-list 'load-path path)
+          (let ((elc-dir (mcg--extension-elc-dir-for path))
+                (dir (file-name-as-directory path)))
+            ;; `add-to-list' ignores entries that are already present, so a
+            ;; different spelling (no trailing slash) used to prepend the
+            ;; source directory and shadow the cached .elc.  Drop both entries
+            ;; first, then prepend the source dir followed by the cache dir so
+            ;; the cache always wins.
+            (setq load-path (delete dir load-path))
+            (mcg--add-to-load-path-front dir)
+            (when (and elc-dir (file-directory-p elc-dir))
+              (setq load-path (delete elc-dir load-path))
+              (mcg--add-to-load-path-front elc-dir)))
           (require (intern (if (symbolp name) (symbol-name name) name))
                    nil noerror))
       (if noerror

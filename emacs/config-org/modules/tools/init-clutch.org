@@ -151,7 +151,7 @@ Clutch 数据库客户端核心配置。
     '(when mcg-tools-clutch-connections
        (setq clutch-connection-alist mcg-tools-clutch-connections)))
 
-  ;; Keybindings (C-c ; prefix for database operations)
+  ;; Keybindings (C-c q prefix for database operations)
   (require 'core-bindings)
   (mcg-bind-module-commands :tools 'clutch)
 

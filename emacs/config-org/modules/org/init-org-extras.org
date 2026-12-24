@@ -36,9 +36,9 @@ Org Extras - cal-china-x and keybindings.
 (defun mcg--setup-org-extras-keybindings ()
   "Setup Org extensions keybindings."
   (with-eval-after-load 'org
-    (define-key org-mode-map (kbd "C-c n e") 'org-edit-src-code)
-    (define-key org-mode-map (kbd "C-c n h") 'org-insert-heading)
-    (define-key org-mode-map (kbd "C-c n s") 'org-insert-subheading))
+    (mcg-bind-key "C-c n e" 'org-edit-src-code "org/extras" org-mode-map)
+    (mcg-bind-key "C-c n h" 'org-insert-heading "org/extras" org-mode-map)
+    (mcg-bind-key "C-c n s" 'org-insert-subheading "org/extras" org-mode-map))
   (mcg-log "Org extras keybindings configured"))
 #+end_src
 

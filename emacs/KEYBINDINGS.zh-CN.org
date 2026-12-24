@@ -3,6 +3,9 @@
 
 英文版：[[file:KEYBINDINGS.org][KEYBINDINGS.org]]
 
+本文件由 =make keybindings= 根据快捷键注册表自动生成，请勿手工编辑；
+修改 =mcg-bind-key= 调用后重新生成即可。
+
 * 范围
 - 全局快捷键通过统一的快捷键注册表集中注册。
 - 模式局部快捷键只在对应的 major mode 或 minor mode 启用时生效。
@@ -12,305 +15,349 @@
 * 全局快捷键
 
 ** 基础编辑
-| 快捷键 | 命令 | 说明 |
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-k | kill-line | 从光标删除到行尾（vanilla 行为） |
-| M-k | kill-whole-line | 一次删除整行（含换行），终端可用 |
-| C-M-k | kill-sexp | 删除一个 sexp（编程与 Org buffer） |
-| C-\ | toggle-input-method | 切换 pyim 中文输入（默认全拼；内置绑定） |
+| <end> | mwim-end-of-line-or-code | editor/mwim |
+| <home> | mwim-beginning-of-line-or-code | editor/mwim |
+| <remap> <comment-dwim> | mcg/comment-or-uncomment | editor/defaults |
+| C-a | mwim-beginning | editor/mwim |
+| C-e | mwim-end | editor/mwim |
+| M-k | kill-whole-line | editor/defaults |
 
-** Consult / Minibuffer
-| 快捷键 | 命令 | 说明 |
+** Consult / 补全
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-x b | consult-buffer | 切换 buffer |
-| C-x 4 b | consult-buffer-other-window | 在其他窗口打开 buffer |
-| C-x 5 b | consult-buffer-other-frame | 在其他 frame 打开 buffer |
-| C-x r b | consult-bookmark | 选择书签 |
-| C-x p b | consult-project-buffer | 选择项目 buffer |
-| C-s | consult-line | 当前 buffer 内搜索 |
-| C-c s | mcg-search-map | 搜索前缀 |
-| C-c s l | consult-line | 搜索当前行/当前 buffer |
-| C-c s r | consult-ripgrep | 项目内 ripgrep 搜索 |
-| C-c s i | consult-imenu | 跳转 imenu 条目 |
-| C-c s o | consult-outline | 跳转 outline |
-| C-c s b | blink-search | 延迟加载入口 |
-| C-c s d | mcg/blink-search-grep-current-dir | 当前目录搜索 |
-| C-c s p | mcg/blink-search-project-root | 项目根目录搜索 |
-| C-c s g | color-rg-search-input | color-rg 输入搜索 |
-| C-c s G | mcg/color-rg-search-project | color-rg 项目搜索 |
-| C-c s s | color-rg-search-symbol | 搜索当前符号 |
-| C-c s S | mcg/color-rg-search-symbol-in-project | 项目内搜索当前符号 |
-| C-c s . | color-rg-search-symbol-in-current-file | 当前文件内搜索当前符号 |
-| C-c s , | color-rg-search-input-in-current-file | 当前文件内输入搜索 |
-| C-c s t | mcg/color-rg-search-project-with-type | 按文件类型搜索 |
-| C-c s O | mcg/color-rg-search-in-org-directory | Org 目录搜索 |
-| C-c s c | mcg/color-rg-search-in-config | Emacs 配置搜索 |
-| C-c s T | mcg/hl-todo-search-project | 项目 TODO 搜索 |
-| C-c x | mcg-consult-command-map | 命令前缀 |
-| C-c x c | consult-complex-command | 复杂命令历史 |
-| C-c x x | consult-mode-command | 当前模式命令 |
-| C-x M-: | consult-complex-command | 复杂命令历史 |
-| M-g g | consult-goto-line | 跳转到行 |
-| M-g M-g | consult-goto-line | 跳转到行 |
-| M-g o | consult-outline | 跳转 outline |
-| M-g i | consult-imenu | 跳转 imenu |
-| M-g I | consult-imenu-multi | 多 buffer imenu |
-| M-g m | consult-mark | 跳转 mark |
-| M-g k | consult-global-mark | 跳转全局 mark |
-| M-s f | consult-find | 查找文件 |
-| M-s g | consult-grep | grep 搜索 |
-| M-s G | consult-git-grep | Git grep 搜索 |
-| M-s r | consult-ripgrep | ripgrep 搜索 |
-| M-s l | consult-line | 当前 buffer 内搜索 |
-| M-s L | consult-line-multi | 多 buffer 行搜索 |
-| M-s k | consult-keep-lines | 只保留匹配行 |
-| M-s u | consult-focus-lines | 聚焦匹配行 |
-| M-y | consult-yank-pop | 粘贴历史 |
-| M-# | consult-register-load | 读取 register |
-| M-' | consult-register-store | 保存到 register |
-| C-M-# | consult-register | register 操作 |
-| C-c ; r | consult-register | register 操作 |
-| C-. | embark-act | Embark 操作 |
-| C-; | embark-dwim | Embark 智能操作 |
-| M-A | marginalia-cycle | 切换 Marginalia 注解样式 |
+| <remap> <describe-bindings> | embark-bindings | completion/embark |
+| C-. | embark-act | completion/embark |
+| C-; | embark-dwim | completion/embark |
+| C-M-# | consult-register | completion/consult |
+| C-c b | mcg-consult-buffer-map | completion/consult |
+| C-c s | mcg-search-map | completion/consult |
+| C-c s i | consult-imenu | completion/consult |
+| C-c s l | consult-line | completion/consult |
+| C-c s o | consult-outline | completion/consult |
+| C-c s r | consult-ripgrep | completion/consult |
+| C-c x | consult-mode-command | completion/consult |
+| C-s | consult-line | completion/consult |
+| C-x 4 b | consult-buffer-other-window | completion/consult |
+| C-x 5 b | consult-buffer-other-frame | completion/consult |
+| C-x M-: | consult-complex-command | completion/consult |
+| C-x b | consult-buffer | completion/consult |
+| C-x p b | consult-project-buffer | completion/consult |
+| C-x r b | consult-bookmark | completion/consult |
+| M-# | consult-register-load | completion/consult |
+| M-' | consult-register-store | completion/consult |
+| M-A | marginalia-cycle | completion/marginalia |
+| M-g I | consult-imenu-multi | completion/consult |
+| M-g M-g | consult-goto-line | completion/consult |
+| M-g g | consult-goto-line | completion/consult |
+| M-g i | consult-imenu | completion/consult |
+| M-g k | consult-global-mark | completion/consult |
+| M-g m | consult-mark | completion/consult |
+| M-g o | consult-outline | completion/consult |
+| M-s G | consult-git-grep | completion/consult |
+| M-s L | consult-line-multi | completion/consult |
+| M-s f | consult-find | completion/consult |
+| M-s g | consult-grep | completion/consult |
+| M-s k | consult-keep-lines | completion/consult |
+| M-s l | consult-line | completion/consult |
+| M-s r | consult-ripgrep | completion/consult |
+| M-s u | consult-focus-lines | completion/consult |
+| M-y | consult-yank-pop | completion/consult |
 
-** Buffers / Files
-| 快捷键 | 命令 | 说明 |
+** Buffer 与文件
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-c b | mcg-consult-buffer-map | Buffer 前缀 |
-| C-c b b | consult-buffer | 切换 buffer |
-| C-c b m | consult-bookmark | 选择书签 |
-| C-c b r | consult-recent-file | 最近文件 |
-| C-c b i | ibuffer | Buffer 列表 |
-| C-c b p | mcg/ibuffer-project | 当前项目 buffer 列表 |
-| C-c f f | consult-find | 查找文件 |
-| C-c f r | consult-recent-file | 最近文件 |
-| C-x C-b | ibuffer | Buffer 列表 |
+| C-c b i | ibuffer | editor/ibuffer |
+| C-c b p | mcg/ibuffer-project | editor/ibuffer |
+| C-c d | dirvish | editor/dirvish |
+| C-c e | dirvish-side | editor/dirvish |
+| C-c p | mcg-project-map | tools/project |
+| C-c p . | mcg/project-root | tools/project |
+| C-c p b | mcg/project-switch-buffer | tools/project |
+| C-c p c | mcg/project-build | tools/project |
+| C-c p d | mcg/project-dired | tools/project |
+| C-c p e | mcg/project-eshell | tools/project |
+| C-c p f | mcg/project-find-file | tools/project |
+| C-c p k | mcg/project-kill-buffers | tools/project |
+| C-c p p | mcg/project-switch | tools/project |
+| C-c p r | mcg/project-replace | tools/project |
+| C-c p s | mcg/project-search | tools/project |
+| C-c p t | mcg/project-test | tools/project |
+| C-x C-b | ibuffer | editor/ibuffer |
 
-** Project / Build / Git
-| 快捷键 | 命令 | 说明 |
+** 构建与 Git
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-c p | mcg-project-map | 项目前缀 |
-| C-c p p | mcg/project-switch | 切换项目 |
-| C-c p f | mcg/project-find-file | 查找项目文件 |
-| C-c p b | mcg/project-switch-buffer | 切换项目 buffer |
-| C-c p d | mcg/project-dired | 打开项目 Dired |
-| C-c p e | mcg/project-eshell | 打开项目 Eshell |
-| C-c p s | mcg/project-search | 项目搜索 |
-| C-c p r | mcg/project-replace | 项目替换 |
-| C-c p c | mcg/project-build | 构建项目 |
-| C-c p t | mcg/project-test | 运行项目测试 |
-| C-c p k | mcg/project-kill-buffers | 关闭项目 buffer |
-| C-c p . | mcg/project-root | 打开/定位项目根目录 |
-| C-c c | mcg-compile-map | 编译前缀 |
-| C-c c c | mcg-compile | 编译 |
-| C-c c r | mcg-recompile | 重新编译 |
-| C-c c b | mcg-compile-build | 构建 |
-| C-c c t | mcg-compile-test | 测试 |
-| C-c c R | mcg-compile-run | 运行 |
-| M-g e | mcg-compile-errors | 跳转下一个编译错误 |
-| C-x g | magit-status | Magit 状态 |
-| C-x M-g | magit-dispatch | Magit 命令菜单 |
-| C-c g s | magit-status | Git 状态 |
-| C-c g l | magit-log | Git 日志 |
-| C-c g d | magit-dispatch | Magit 命令菜单 |
-| C-c g f | magit-file-dispatch | 当前文件 Git 操作 |
-| C-c g p | magit-push | 推送 |
-| C-c g P | magit-pull | 拉取 |
-| C-c g b b | magit-branch-create | 创建分支 |
-| C-c g b r | magit-branch-rename | 重命名分支 |
-| C-c g b d | magit-branch-delete | 删除分支 |
-| C-c g m a | magit-submodule-add | 添加 submodule |
-| C-c g m r | magit-submodule-remove | 移除 submodule |
-| C-c g m u | magit-submodule-update | 更新 submodule |
-| C-c g ? | mcg/magit-menu | Magit 菜单 |
+| C-c c | mcg-compile-map | tools/compile |
+| C-c c R | mcg-compile-run | tools/compile |
+| C-c c b | mcg-compile-build | tools/compile |
+| C-c c c | mcg-compile | tools/compile |
+| C-c c r | mcg-recompile | tools/compile |
+| C-c c t | mcg-compile-test | tools/compile |
+| C-c g ? | mcg/magit-menu | tools/magit |
+| C-c g P | magit-pull | tools/magit |
+| C-c g b b | magit-branch-create | tools/magit |
+| C-c g b d | magit-branch-delete | tools/magit |
+| C-c g b r | magit-branch-rename | tools/magit |
+| C-c g f | magit-file-dispatch | tools/magit |
+| C-c g l | magit-log | tools/magit |
+| C-c g m a | magit-submodule-add | tools/magit |
+| C-c g m r | magit-submodule-remove | tools/magit |
+| C-c g m u | magit-submodule-update | tools/magit |
+| C-c g p | magit-push | tools/magit |
+| C-x M-g | magit-dispatch | tools/magit |
+| C-x M-j | majutsu | tools/majutsu |
+| C-x g | magit-status | tools/magit |
+| M-g e | mcg-compile-errors | tools/compile |
 
-** Diagnostics / Help / Appearance
-| 快捷键 | 命令 | 说明 |
+** 搜索
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-c ! | mcg-diagnostics-map | 诊断前缀 |
-| C-c ! ! | mcg-diagnostics-list | 列出诊断 |
-| C-c ! b | flymake-show-buffer-diagnostics | 当前 buffer 诊断 |
-| C-c ! p | mcg-diagnostics-project | 项目诊断 |
-| C-c ! n | mcg-diagnostics-next | 下一个诊断 |
-| C-c ! N | mcg-diagnostics-previous | 上一个诊断 |
-| C-c ! s | flymake-start | 启动 flymake |
-| C-c ! m | mcg-diagnostics-toggle-flymake | 开关 flymake |
-| M-g f | mcg-diagnostics-list | 诊断列表 |
-| C-c h | mcg-help-map | 帮助前缀 |
-| C-c h f | mcg-help-describe-function | 查看函数说明 |
-| C-c h v | mcg-help-describe-variable | 查看变量说明 |
-| C-c h x | mcg-help-describe-command | 查看命令说明 |
-| C-c h k | mcg-help-describe-key | 查看快捷键说明 |
-| C-c h K | describe-keymap | 查看 keymap |
-| C-c h . | mcg-help-describe-at-point | 查看光标处对象 |
-| C-c h o | mcg-help-describe-symbol | 查看 symbol |
-| C-c h b | describe-bindings | 查看所有快捷键 |
-| C-c h m | describe-mode | 查看当前模式 |
-| C-c h w | where-is | 查找命令绑定在哪些键 |
-| C-c h c | describe-char | 查看字符信息 |
-| C-c h l | view-lossage | 查看最近按键记录 |
-| C-c h F | helpful-function | Helpful 函数帮助 |
-| C-h f | mcg-help-describe-function | 查看函数说明 |
-| C-h v | mcg-help-describe-variable | 查看变量说明 |
-| C-h k | mcg-help-describe-key | 查看快捷键说明 |
-| C-h K | describe-keymap | 查看 keymap |
-| C-h . | mcg-help-describe-at-point | 查看光标处对象 |
-| C-h o | mcg-help-describe-symbol | 查看 symbol |
-| C-c T | mcg-ui-switch-theme | 切换主题 |
+| C-c s , | color-rg-search-input-in-current-file | tools/color-rg |
+| C-c s . | color-rg-search-symbol-in-current-file | tools/color-rg |
+| C-c s G | mcg/color-rg-search-project | tools/color-rg |
+| C-c s O | mcg/color-rg-search-in-org-directory | tools/color-rg |
+| C-c s S | mcg/color-rg-search-symbol-in-project | tools/color-rg |
+| C-c s T | mcg/hl-todo-search-project | editor/hl-todo |
+| C-c s b | blink-search | tools/blink-search |
+| C-c s c | mcg/color-rg-search-in-config | tools/color-rg |
+| C-c s d | mcg/blink-search-grep-current-dir | tools/blink-search |
+| C-c s g | color-rg-search-input | tools/color-rg |
+| C-c s p | mcg/blink-search-project-root | tools/blink-search |
+| C-c s s | color-rg-search-symbol | tools/color-rg |
+| C-c s t | mcg/color-rg-search-project-with-type | tools/color-rg |
 
-** Tabs / Undo
-| 快捷键 | 命令 | 说明 |
+** 诊断 / 帮助 / 外观
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-c t n | sort-tab-select-next-tab | 下一个标签 |
-| C-c t p | sort-tab-select-prev-tab | 上一个标签 |
-| C-c t k | sort-tab-close-current-tab | 关闭当前标签 |
-| C-c t o | sort-tab-close-other-tabs | 关闭其他标签 |
-| C-c t f | sort-tab-select-first-tab | 第一个标签 |
-| C-c t l | sort-tab-select-last-tab | 最后一个标签 |
-| M-8 | sort-tab-select-next-tab | 下一个标签 |
-| M-7 | sort-tab-select-prev-tab | 上一个标签 |
-| C-c d | dirvish | 打开 Dirvish |
-| C-x u | vundo | 可视化撤销树 |
-| C-c u | vundo | 可视化撤销树 |
-| C-/ | vundo | 撤销 |
-| C-? | undo-redo | 重做 |
-| C-x M-j | majutsu | Majutsu |
+| <remap> <describe-command> | mcg-help-describe-command | enhance/help |
+| <remap> <describe-function> | mcg-help-describe-function | enhance/help |
+| <remap> <describe-key> | mcg-help-describe-key | enhance/help |
+| <remap> <describe-symbol> | mcg-help-describe-symbol | enhance/help |
+| <remap> <describe-variable> | mcg-help-describe-variable | enhance/help |
+| C-c T | mcg-ui-switch-theme | ui/theme |
+| C-c h | mcg-help-map | enhance/help |
+| C-c h . | mcg-help-describe-at-point | enhance/help |
+| C-c k | mcg-keybindings | enhance/etaf-keys |
+| C-c l | mcg-diagnostics-map | tools/diagnostics |
+| C-c l N | mcg-diagnostics-previous | tools/diagnostics |
+| C-c l b | mcg-diagnostics-show-buffer | tools/diagnostics |
+| C-c l l | mcg-diagnostics-list | tools/diagnostics |
+| C-c l m | mcg-diagnostics-toggle-flymake | tools/diagnostics |
+| C-c l n | mcg-diagnostics-next | tools/diagnostics |
+| C-c l p | mcg-diagnostics-project | tools/diagnostics |
+| C-c l s | mcg-diagnostics-start | tools/diagnostics |
+| C-c r F | mcg-format-toggle-on-save | editor/format |
+| C-c r f | mcg-format-buffer | editor/format |
+| C-h K | describe-keymap | enhance/help |
+| C-h f | mcg-help-describe-function | enhance/help |
+| C-h k | mcg-help-describe-key | enhance/help |
+| C-h o | mcg-help-describe-symbol | enhance/help |
+| C-h v | mcg-help-describe-variable | enhance/help |
+| M-g f | mcg-diagnostics-list | tools/diagnostics |
+
+** 标签页与撤销
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-/ | vundo | editor/vundo |
+| C-? | undo-redo | editor/vundo |
+| C-c t f | sort-tab-select-first-tab | tools/sort-tab |
+| C-c t k | sort-tab-close-current-tab | tools/sort-tab |
+| C-c t l | sort-tab-select-last-tab | tools/sort-tab |
+| C-c t n | sort-tab-select-next-tab | tools/sort-tab |
+| C-c t o | sort-tab-close-other-tabs | tools/sort-tab |
+| C-c t p | sort-tab-select-prev-tab | tools/sort-tab |
+| C-c u | vundo | editor/vundo |
+| C-x u | vundo | editor/vundo |
+| M-7 | sort-tab-select-prev-tab | tools/sort-tab |
+| M-8 | sort-tab-select-next-tab | tools/sort-tab |
 
 ** Clutch
-| 快捷键 | 命令 | 说明 |
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-c ; c | clutch-query-console | SQL 控制台 |
-| C-c ; j | clutch-jump | 跳转 |
-| C-c ; t | clutch-list-tables | 数据表列表 |
-| C-c ; s | clutch-show-schema | 查看 schema |
-| C-c ; R | clutch-recent | 最近记录 |
-| C-c ; ? | clutch-dispatch | Clutch 菜单 |
+| C-c q ? | clutch-dispatch | tools/clutch |
+| C-c q R | clutch-recent | tools/clutch |
+| C-c q c | clutch-query-console | tools/clutch |
+| C-c q j | clutch-jump | tools/clutch |
+| C-c q s | clutch-show-schema | tools/clutch |
+| C-c q t | clutch-list-tables | tools/clutch |
+
+** 输入
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-\ | mcg/toggle-pyim | tools/pyim |
+
+** Org
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-c n a | org-agenda | org/capture |
+| C-c n c | org-capture | org/capture |
+| C-c n l | org-store-link | org/capture |
+| C-c n t | org-todo-list | org/capture |
 
 * 模式局部快捷键
 
-** Org
-| 快捷键 | 命令 | 说明 |
-|--------+------+------|
-| C-c n c | org-capture | 捕获笔记 |
-| C-c n a | org-agenda | 打开 agenda |
-| C-c n l | org-store-link | 保存链接 |
-| C-c n t | org-todo-list | TODO 列表 |
-| C-c n e | org-edit-src-code | 编辑源码块 |
-| C-c n h | org-insert-heading | 插入标题 |
-| C-c n s | org-insert-subheading | 插入子标题 |
-| C-c n v | mcg/org-insert-clipboard-image | 插入剪贴板图片 |
-| C-c C-v C-b | mcg/org-babel-execute-buffer | 执行当前 buffer 的 Babel 代码 |
-| C-c C-v C-r | mcg/org-babel-remove-all-results | 删除所有执行结果 |
-| C-c C-v i | mcg/org-insert-src-block | 插入源码块 |
-
-** LSP Bridge
-| 快捷键 | 命令 | 说明 |
-|--------+------+------|
-| M-. | lsp-bridge-find-def | 跳转到定义 |
-| M-, | lsp-bridge-find-def-return | 从定义处返回 |
-| M-? | lsp-bridge-find-references | 查找引用 |
-| C-h . | lsp-bridge-lookup-documentation | 查看文档 |
-| C-h , | lsp-bridge-show-signature | 查看函数签名 |
-| C-c r r | lsp-bridge-rename | 重命名 symbol |
-| C-c r a | lsp-bridge-code-action | 执行 code action |
-| C-c r f | mcg-format-buffer | 格式化当前 buffer |
-| C-c r s | lsp-bridge-workspace-list-symbols | 列出 workspace symbols |
-| M-g n | lsp-bridge-diagnostic-jump-next | 下一个诊断 |
-| M-g p | lsp-bridge-diagnostic-jump-prev | 上一个诊断 |
-| M-g l | lsp-bridge-diagnostic-list | 诊断列表 |
-
-** Python
-| 快捷键 | 命令 | 说明 |
-|--------+------+------|
-| C-c C-c t | mcg/python-pytest-project | 运行项目 pytest |
-| C-c C-c f | mcg/python-pytest-file | 运行当前文件 pytest |
-| C-c C-c . | mcg/python-pytest-test-at-point | 运行光标处测试 |
-| C-c C-c c | mcg/python-ruff-check | Ruff 检查 |
-| C-c C-c x | mcg/python-ruff-fix | Ruff 自动修复 |
-| C-c C-c F | mcg/python-ruff-format | Ruff 格式化 |
-| C-c C-z | mcg/python-repl | 打开 Python REPL |
-
 ** C/C++
-支持 =c-mode=/=c++-mode= 与 tree-sitter 的 =c-ts-mode=/=c++-ts-mode=（有对应 grammar 时自动选用），按键在四种模式下均生效。
-| 快捷键 | 命令 | 说明 |
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-c C-c b | mcg/cpp-build | 编译当前文件或项目 |
-| C-c C-c r | mcg/cpp-run | 编译并运行 |
-| C-c C-c t | mcg/cpp-test | 运行项目测试 |
-| C-c C-c c | mcg/cpp-clean | 清理项目 |
-| C-c C-r | mcg/cpp-run | 编译并运行当前文件 |
-| C-c C-f | mcg-format-buffer | 格式化当前 buffer |
+| C-c C-c b | mcg/cpp-build | lang/cpp |
+| C-c C-c c | mcg/cpp-clean | lang/cpp |
+| C-c C-c r | mcg/cpp-run | lang/cpp |
+| C-c C-c t | mcg/cpp-test | lang/cpp |
+| C-c C-f | mcg-format-buffer | lang/cpp |
+| C-c C-r | mcg/cpp-run | lang/cpp |
 
-** Zig
-| 快捷键 | 命令 | 说明 |
+** Consult Buffer
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-c C-c b | mcg/zig-build | 执行 zig build |
-| C-c C-c r | mcg/zig-build-run | 执行 zig build run |
-| C-c C-c t | mcg/zig-build-test | 执行 zig build test |
-| C-c C-c s | mcg/zig-build-step | 执行指定 build step |
-| C-c C-c R | mcg/zig-build-release | ReleaseSafe 构建 |
-| C-c C-c F | mcg/zig-build-release-fast | ReleaseFast 构建 |
-| C-c C-f | mcg-format-buffer | 格式化当前 buffer |
-| C-c C-r | mcg/zig-run | 运行当前 Zig 文件 |
-| C-c C-t | mcg/zig-test | 测试当前 Zig 文件 |
-| C-c C-d d | mcg/zig-doc | 打开 Zig 文档 |
-| C-c C-d s | mcg/zig-std-doc | 打开 Zig 标准库文档 |
+| m | consult-bookmark | completion/consult |
+| r | consult-recent-file | completion/consult |
 
-Zig LSP 默认通过 lsp-bridge 使用 zig-analyzer，可在 private 配置中通过
-=mcg-zig-lsp-server= 切回 =zls=。标准 LSP 按键（M-.、M-?、C-c r r）同样适用。
-
-** Web
-| 快捷键 | 命令 | 说明 |
+** Dashboard
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-c C-r | mcg/web-rename-tag | 重命名标签 |
-| C-c C-/ | mcg/web-close-tag | 闭合标签 |
-| C-c C-w | mcg/web-wrap-tag | 包裹标签 |
-| C-c C-k | mcg/web-kill-tag | 删除标签 |
-| C-c C-s | mcg/web-select-tag | 选择标签 |
-| C-c C-f | mcg/web-fold-tag | 折叠标签 |
-| C-j | emmet-expand-line | 展开 Emmet |
+| <return> | mcg-dashboard-open-entry | ui/dashboard |
+| RET | mcg-dashboard-open-entry | ui/dashboard |
+| g | mcg-dashboard-revert | ui/dashboard |
+| p | project-switch-project | ui/dashboard |
+| q | quit-window | ui/dashboard |
+| r | recentf-open-files | ui/dashboard |
+| s | mcg-dashboard-search | ui/dashboard |
 
-** Markdown
-| 快捷键 | 命令 | 说明 |
+** Dired
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| C-c C-p | mcg/markdown-preview | 预览 Markdown |
-| C-c C-e | mcg/markdown-export | 导出 Markdown |
-
-** YASnippet
-| 快捷键 | 命令 | 说明 |
-|--------+------+------|
-| C-c y n | yas-new-snippet | 新建 snippet |
-| C-c y v | yas-visit-snippet-file | 打开 snippet 文件 |
-| C-c y i | yas-insert-snippet | 插入 snippet |
-| C-c y e | yas-expand | 展开 snippet |
+| M-o | dired-omit-mode | editor/dirvish |
 
 ** Dirvish
-| 快捷键 | 命令 | 说明 |
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| ; | dired-up-directory | 返回上级目录 |
-| ? | dirvish-dispatch | Dirvish 菜单 |
-| a | dirvish-setup-menu | 设置菜单 |
-| f | dirvish-file-info-menu | 文件信息菜单 |
-| o | dirvish-quick-access | 快速访问 |
-| s | dirvish-quicksort | 快速排序 |
-| r | dirvish-history-jump | 跳转历史位置 |
-| l | dirvish-ls-switches-menu | ls 参数菜单 |
-| v | dirvish-vc-menu | 版本控制菜单 |
-| * | dirvish-mark-menu | 标记菜单 |
-| y | dirvish-yank-menu | 复制/粘贴菜单 |
-| N | dirvish-narrow | 缩小候选范围 |
-| ^ | dirvish-history-last | 回到上一个历史位置 |
-| TAB | dirvish-subtree-toggle | 展开/收起子树 |
-| M-f | dirvish-history-go-forward | 历史前进 |
-| M-b | dirvish-history-go-backward | 历史后退 |
-| M-e | dirvish-emerge-menu | Emerge 菜单 |
-| <mouse-1> | dirvish-subtree-toggle-or-open | 鼠标展开子树或打开文件 |
-| <mouse-2> | dired-mouse-find-file-other-window | 在其他窗口打开 |
-| <mouse-3> | dired-mouse-find-file | 鼠标打开文件 |
+| * | dirvish-mark-menu | editor/dirvish |
+| ; | dired-up-directory | editor/dirvish |
+| <mouse-1> | dirvish-subtree-toggle-or-open | editor/dirvish |
+| <mouse-2> | dired-mouse-find-file-other-window | editor/dirvish |
+| <mouse-3> | dired-mouse-find-file | editor/dirvish |
+| ? | dirvish-dispatch | editor/dirvish |
+| M-b | dirvish-history-go-backward | editor/dirvish |
+| M-e | dirvish-emerge-menu | editor/dirvish |
+| M-f | dirvish-history-go-forward | editor/dirvish |
+| N | dirvish-narrow | editor/dirvish |
+| TAB | dirvish-subtree-toggle | editor/dirvish |
+| ^ | dirvish-history-last | editor/dirvish |
+| a | dirvish-setup-menu | editor/dirvish |
+| f | dirvish-file-info-menu | editor/dirvish |
+| l | dirvish-ls-switches-menu | editor/dirvish |
+| o | dirvish-quick-access | editor/dirvish |
+| r | dirvish-history-jump | editor/dirvish |
+| s | dirvish-quicksort | editor/dirvish |
+| v | dirvish-vc-menu | editor/dirvish |
+| y | dirvish-yank-menu | editor/dirvish |
+
+** LSP Bridge
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-c r a | lsp-bridge-code-action | tools/lsp-bridge |
+| C-c r f | mcg-format-buffer | tools/lsp-bridge |
+| C-c r r | lsp-bridge-rename | tools/lsp-bridge |
+| C-c r s | lsp-bridge-workspace-list-symbols | tools/lsp-bridge |
+| C-h , | lsp-bridge-show-signature | tools/lsp-bridge |
+| C-h . | lsp-bridge-lookup-documentation | tools/lsp-bridge |
+| M-, | lsp-bridge-find-def-return | tools/lsp-bridge |
+| M-. | lsp-bridge-find-def | tools/lsp-bridge |
+| M-? | lsp-bridge-find-references | tools/lsp-bridge |
+| M-g l | lsp-bridge-diagnostic-list | tools/lsp-bridge |
+| M-g n | lsp-bridge-diagnostic-jump-next | tools/lsp-bridge |
+| M-g p | lsp-bridge-diagnostic-jump-prev | tools/lsp-bridge |
+
+** Markdown
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-c C-e | mcg/markdown-export | writing/markdown |
+| C-c C-p | mcg/markdown-preview | writing/markdown |
+
+** Minibuffer
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-r | consult-history | completion/consult |
+| M-A | marginalia-cycle | completion/marginalia |
+
+** Org
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-c C-v C-b | mcg/org-babel-execute-buffer | org/babel |
+| C-c C-v C-r | mcg/org-babel-remove-all-results | org/babel |
+| C-c C-v i | mcg/org-insert-src-block | org/babel |
+| C-c n e | org-edit-src-code | org/extras |
+| C-c n h | org-insert-heading | org/extras |
+| C-c n s | org-insert-subheading | org/extras |
+| C-c n v | mcg/org-insert-clipboard-image | org/download |
+
+** Python
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-c C-c . | mcg/python-pytest-test-at-point | lang/python |
+| C-c C-c F | mcg/python-ruff-format | lang/python |
+| C-c C-c c | mcg/python-ruff-check | lang/python |
+| C-c C-c f | mcg/python-pytest-file | lang/python |
+| C-c C-c t | mcg/python-pytest-project | lang/python |
+| C-c C-c x | mcg/python-ruff-fix | lang/python |
+| C-c C-z | mcg/python-repl | lang/python |
+
+** Smart Kill
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| <remap> <kill-line> | mcg/kill-dwim | editor/defaults |
+| <remap> <kill-visual-line> | mcg/kill-dwim | editor/defaults |
+| C-k | mcg/kill-dwim | editor/defaults |
+
+** Vertico
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| <escape> | vertico-exit | completion/vertico |
+| <tab> | vertico-insert | completion/vertico |
+| C-M-n | vertico-next-group | completion/vertico |
+| C-M-p | vertico-previous-group | completion/vertico |
+| M-< | vertico-first | completion/vertico |
+| M-> | vertico-last | completion/vertico |
+| RET | vertico-exit | completion/vertico |
 
 ** Vundo
-| 快捷键 | 命令 | 说明 |
+| 快捷键 | 命令 | 来源 |
 |--------+------+------|
-| . | hydra-vundo/body | 打开 Vundo Hydra |
-| ? | hydra-vundo/body | 打开 Vundo Hydra |
+| . | hydra-vundo/body | editor/vundo |
+| ? | hydra-vundo/body | editor/vundo |
+
+** Web
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-c C-/ | mcg/web-close-tag | lang/web |
+| C-c C-f | mcg/web-fold-tag | lang/web |
+| C-c C-k | mcg/web-kill-tag | lang/web |
+| C-c C-r | mcg/web-rename-tag | lang/web |
+| C-c C-s | mcg/web-select-tag | lang/web |
+| C-c C-w | mcg/web-wrap-tag | lang/web |
+| C-j | emmet-expand-line | lang/web |
+
+** YASnippet
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-c y e | yas-expand | completion/yasnippet |
+| C-c y i | yas-insert-snippet | completion/yasnippet |
+| C-c y n | yas-new-snippet | completion/yasnippet |
+| C-c y v | yas-visit-snippet-file | completion/yasnippet |
+
+** Zig
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-c C-c F | mcg/zig-build-release-fast | lang/zig |
+| C-c C-c R | mcg/zig-build-release | lang/zig |
+| C-c C-c b | mcg/zig-build | lang/zig |
+| C-c C-c r | mcg/zig-build-run | lang/zig |
+| C-c C-c s | mcg/zig-build-step | lang/zig |
+| C-c C-c t | mcg/zig-build-test | lang/zig |
+| C-c C-d d | mcg/zig-doc | lang/zig |
+| C-c C-d s | mcg/zig-std-doc | lang/zig |
+| C-c C-f | mcg-format-buffer | lang/zig |
+| C-c C-r | mcg/zig-run | lang/zig |
+| C-c C-t | mcg/zig-test | lang/zig |

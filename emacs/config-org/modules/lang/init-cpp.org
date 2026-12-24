@@ -519,12 +519,12 @@ is nil or the directory cannot be read."
 
 (defvar mcg-cpp-mode-map
   (let ((map (make-sparse-keymap)))
-    (define-key map (kbd "C-c C-c b") #'mcg/cpp-build)
-    (define-key map (kbd "C-c C-c r") #'mcg/cpp-run)
-    (define-key map (kbd "C-c C-c t") #'mcg/cpp-test)
-    (define-key map (kbd "C-c C-c c") #'mcg/cpp-clean)
-    (define-key map (kbd "C-c C-r") #'mcg/cpp-run)
-    (define-key map (kbd "C-c C-f") #'mcg-format-buffer)
+    (mcg-bind-key "C-c C-c b" #'mcg/cpp-build "lang/cpp" map)
+    (mcg-bind-key "C-c C-c r" #'mcg/cpp-run "lang/cpp" map)
+    (mcg-bind-key "C-c C-c t" #'mcg/cpp-test "lang/cpp" map)
+    (mcg-bind-key "C-c C-c c" #'mcg/cpp-clean "lang/cpp" map)
+    (mcg-bind-key "C-c C-r" #'mcg/cpp-run "lang/cpp" map)
+    (mcg-bind-key "C-c C-f" #'mcg-format-buffer "lang/cpp" map)
     map)
   "Keymap for C/C++ specific commands.")
 

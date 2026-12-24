@@ -75,7 +75,7 @@
   (let ((global-map (make-sparse-keymap))
         (mcg-keybinding-registry nil)
         (mcg-keybinding-conflicts nil))
-    (define-key global-map (kbd "C-c s b") 'ignore)
+    (keymap-set global-map "C-c s b" 'ignore)
     (mcg-ensure-prefix-map "C-c s" 'mcg-test-search-map "test")
     (should (eq (lookup-key global-map (kbd "C-c s b")) 'ignore))
     (mcg-ensure-prefix-map "C-c s" 'mcg-test-search-map "test")
@@ -152,7 +152,7 @@
         (mcg-bind-module-commands (nth 0 entry) (nth 1 entry) t)))
     ;; Consult takes ownership of the shared prefix after lazy entries exist.
     (mcg-ensure-prefix-map "C-c s" 'mcg-search-map "completion/consult")
-    (define-key global-map (kbd "C-c s l") 'consult-line)
+    (keymap-set global-map "C-c s l" 'consult-line)
     (dotimes (_ 2)
       (dolist (entry mcg-module-command-bindings)
         (mcg-bind-module-commands (nth 0 entry) (nth 1 entry))))

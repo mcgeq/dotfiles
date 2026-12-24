@@ -92,6 +92,10 @@ Located at .cache/ under mcg-emacs-dir.")
   "Directory for native-comp ELN cache files.
 Located at .cache/eln-cache/ under mcg-emacs-dir.")
 
+(defvar mcg-ext-elc-dir nil
+  "Directory for byte-compiled extension cache files.
+Mirrors site-lisp/extensions/ under .cache/ext-elc/.")
+
 (defvar mcg-data-dir nil
   "Directory for data files.
 Located at .data/ under mcg-emacs-dir.")
@@ -302,6 +306,7 @@ If not provided, it defaults to the parent of site-lisp/config/core/."
     (setq mcg-private-dir (expand-file-name "private/" mcg-config-dir))
     (setq mcg-cache-dir (expand-file-name ".cache/" base))
     (setq mcg-eln-cache-dir (expand-file-name "eln-cache/" mcg-cache-dir))
+    (setq mcg-ext-elc-dir (expand-file-name "ext-elc/" mcg-cache-dir))
     (setq mcg-data-dir (expand-file-name ".data/" base))
     
     ;; Create cache and data directories if they don't exist
@@ -362,6 +367,17 @@ If not provided, it defaults to the parent of site-lisp/config/core/."
   (require 'core-extensions)
   (mcg--find-el-files-in-dir dir))
 
+(defun mcg--extension-elc-dir-for (dir)
+  "Return the cached .elc directory mirroring extension DIR, or nil.
+DIR is mapped relative to `mcg-extensions-dir' under `mcg-ext-elc-dir',
+so the cache layout mirrors the submodule tree without writing into it."
+  (when (and mcg-ext-elc-dir mcg-extensions-dir dir)
+    (let* ((root (file-name-as-directory (expand-file-name mcg-extensions-dir)))
+           (full (file-name-as-directory (expand-file-name dir))))
+      (when (and (not (equal full root))
+                 (string-prefix-p root full))
+        (expand-file-name (substring full (length root)) mcg-ext-elc-dir)))))
+
 (defun mcg-setup-load-path ()
   "Set up `load-path' for MCG configuration.
 Adds core, modules, and extensions directories to load-path."
@@ -393,7 +409,12 @@ Adds core, modules, and extensions directories to load-path."
   (let ((mcg-extensions-dir dir))
     (mcg-cache-ensure-loaded)
     (dolist (entry (mcg-list-extensions))
-      (mcg--add-to-load-path-front (cdr entry)))))
+      (let* ((path (cdr entry))
+             (elc-dir (mcg--extension-elc-dir-for path)))
+        (mcg--add-to-load-path-front path)
+        ;; Cached .elc must shadow the submodule sources when it exists.
+        (when (and elc-dir (file-directory-p elc-dir))
+          (mcg--add-to-load-path-front elc-dir))))))
 #+end_src
 
 ** GC Optimization

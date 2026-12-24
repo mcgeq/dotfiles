@@ -38,10 +38,8 @@ Keys expressed as symbols resolve private options at binding time.
     (:tools magit "tools/magit"
      ("C-x g" . magit-status)
      ("C-x M-g" . magit-dispatch)
-     ("C-c g s" . magit-status)
-     ("C-c g l" . magit-log)
-     ("C-c g d" . magit-dispatch)
-     ("C-c g f" . magit-file-dispatch)
+          ("C-c g l" . magit-log)
+          ("C-c g f" . magit-file-dispatch)
      ("C-c g p" . magit-push)
      ("C-c g P" . magit-pull)
      ("C-c g b b" . magit-branch-create)
@@ -54,14 +52,21 @@ Keys expressed as symbols resolve private options at binding time.
     (:editor dirvish "editor/dirvish"
      ("C-c d" . dirvish)
      ("C-c e" . dirvish-side))
+    (:editor hl-todo "editor/hl-todo"
+     ("C-c s T" . mcg/hl-todo-search-project))
+    (:completion embark "completion/embark"
+     ("C-." . embark-act)
+     ("C-;" . embark-dwim))
     (:tools clutch "tools/clutch"
-     ("C-c ; c" . clutch-query-console)
-     ("C-c ; j" . clutch-jump)
-     ("C-c ; t" . clutch-list-tables)
-     ("C-c ; s" . clutch-show-schema)
-     ("C-c ; R" . clutch-recent)
-     ("C-c ; ?" . clutch-dispatch))
+     ("C-c q c" . clutch-query-console)
+     ("C-c q j" . clutch-jump)
+     ("C-c q t" . clutch-list-tables)
+     ("C-c q s" . clutch-show-schema)
+     ("C-c q R" . clutch-recent)
+     ("C-c q ?" . clutch-dispatch))
     (:tools majutsu "tools/majutsu" (mcg-tools-majutsu-prefix . majutsu))
+    (:tools pyim "tools/pyim"
+     ("C-\\" . mcg/toggle-pyim))
     (:org org "org/capture"
      ("C-c n c" . org-capture)
      ("C-c n a" . org-agenda)

@@ -78,7 +78,7 @@
         (mcg-bind-key "C-x 5 b" #'consult-buffer-other-frame "completion/consult")
         (mcg-bind-key "C-x r b" #'consult-bookmark "completion/consult")
         (mcg-bind-key "C-x p b" #'consult-project-buffer "completion/consult")
-        (define-key minibuffer-local-map (kbd "C-r") #'consult-history)
+        (mcg-bind-key "C-r" #'consult-history "completion/consult" minibuffer-local-map)
 
         ;; 搜索与导航 (C-c s prefix - search)
         (mcg-ensure-prefix-map "C-c s" 'mcg-search-map "completion/consult")
@@ -110,27 +110,21 @@
         ;; 缓冲区与文件 (C-c b / C-c f prefix)
         ;; C-c b is a prefix key for buffer operations
         (mcg-ensure-prefix-map "C-c b" 'mcg-consult-buffer-map "completion/consult")
-        (define-key mcg-consult-buffer-map "b" #'consult-buffer)
-        (define-key mcg-consult-buffer-map "m" #'consult-bookmark)
-        (define-key mcg-consult-buffer-map "r" #'consult-recent-file)
+        (mcg-bind-key "m" #'consult-bookmark "completion/consult" mcg-consult-buffer-map)
+        (mcg-bind-key "r" #'consult-recent-file "completion/consult" mcg-consult-buffer-map)
         
-        ;; C-c f for file operations
-        (mcg-bind-key "C-c f f" #'consult-find "completion/consult")
-        (mcg-bind-key "C-c f r" #'consult-recent-file "completion/consult")
 
         ;; 粘贴与历史
         (mcg-bind-key "M-y" #'consult-yank-pop "completion/consult")
 
         ;; 命令与寄存器
-        ;; C-c x is a prefix; binding it directly to a command makes C-c x c unreachable.
-        (mcg-ensure-prefix-map "C-c x" 'mcg-consult-command-map "completion/consult")
+        ;; Command history, registers.  `C-c x' is a single command key (the old
+        ;; C-c x prefix only duplicated C-x M-: and consult-mode-command).
         (mcg-bind-key "C-x M-:" #'consult-complex-command "completion/consult")
-        (mcg-bind-key "C-c x c" #'consult-complex-command "completion/consult")
-        (mcg-bind-key "C-c x x" #'consult-mode-command "completion/consult")
+        (mcg-bind-key "C-c x" #'consult-mode-command "completion/consult")
         (mcg-bind-key "M-#" #'consult-register-load "completion/consult")
         (mcg-bind-key "M-'" #'consult-register-store "completion/consult")
         (mcg-bind-key "C-M-#" #'consult-register "completion/consult")
-        (mcg-bind-key "C-c ; r" #'consult-register "completion/consult")
 
         (mcg-log "consult configured")))
 #+end_src

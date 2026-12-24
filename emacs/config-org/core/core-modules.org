@@ -88,7 +88,21 @@ PATTERN is a file pattern, MODE is the major mode.")
 Each entry is (CATEGORY . MODULE).")
 
 (defcustom mcg-idle-load-delay 2.0
-  "Delay in seconds before loading idle modules."
+  "Delay in seconds before the first idle load batch runs."
+  :type 'float
+  :group 'mcg)
+
+(defcustom mcg-idle-load-batch-budget 0.08
+  "Maximum seconds a single idle batch may spend loading modules.
+
+The first batch waits `mcg-idle-load-delay' so startup always wins the
+race.  Each later slice is bounded so a heavy idle module cannot freeze the
+UI for long.  A slice always attempts at least one module."
+  :type 'float
+  :group 'mcg)
+
+(defcustom mcg-idle-load-continue-delay 0.05
+  "Idle seconds to wait between two idle load slices."
   :type 'float
   :group 'mcg)
 
@@ -660,13 +674,38 @@ Skips if module is already loaded or already in the queue."
         (cl-pushnew mod-key mcg-idle-loaded-modules :test #'equal))))
   (mcg--schedule-idle-load))
 
+(defun mcg--idle-load-batch ()
+  "Load idle modules until the batch budget is spent, then reschedule.
+
+An earlier version fired one idle timer per module with a two-second delay,
+so a fifteen-module queue took half a minute of idle time to settle and
+features trickled in at unpredictable moments.  Loading a budgeted slice
+drains the queue shortly after the first idle period while still yielding
+between slices when a module is expensive."
+  (let ((deadline (+ (float-time) mcg-idle-load-batch-budget))
+        (attempted 0))
+    (while (and mcg-idle-load-modules
+                (or (zerop attempted) (< (float-time) deadline)))
+      (let* ((mod-key (pop mcg-idle-load-modules))
+             (category (car mod-key))
+             (module (cdr mod-key)))
+        (setq attempted (1+ attempted))
+        (when (mcg-load-module category module)
+          (cl-pushnew mod-key mcg-idle-loaded-modules :test #'equal))))
+    (when (timerp mcg-idle-load-timer)
+      (cancel-timer mcg-idle-load-timer))
+    (setq mcg-idle-load-timer
+          (when mcg-idle-load-modules
+            (run-with-idle-timer mcg-idle-load-continue-delay
+                                 nil #'mcg--idle-load-batch)))))
+
 (defun mcg--schedule-idle-load ()
   "Replace the pending idle timer, clearing it when no modules remain."
   (when (timerp mcg-idle-load-timer)
     (cancel-timer mcg-idle-load-timer))
   (setq mcg-idle-load-timer
         (when mcg-idle-load-modules
-          (run-with-idle-timer mcg-idle-load-delay nil #'mcg--idle-load-next))))
+          (run-with-idle-timer mcg-idle-load-delay nil #'mcg--idle-load-batch))))
 
 ;; Alias for backward compatibility
 (defalias 'mcg--idle-load-next-module 'mcg--idle-load-next)

@@ -214,13 +214,13 @@
 
 (defvar mcg-python-mode-map
   (let ((map (make-sparse-keymap)))
-    (define-key map (kbd "C-c C-c t") #'mcg/python-pytest-project)
-    (define-key map (kbd "C-c C-c f") #'mcg/python-pytest-file)
-    (define-key map (kbd "C-c C-c .") #'mcg/python-pytest-test-at-point)
-    (define-key map (kbd "C-c C-c c") #'mcg/python-ruff-check)
-    (define-key map (kbd "C-c C-c x") #'mcg/python-ruff-fix)
-    (define-key map (kbd "C-c C-c F") #'mcg/python-ruff-format)
-    (define-key map (kbd "C-c C-z") #'mcg/python-repl)
+    (mcg-bind-key "C-c C-c t" #'mcg/python-pytest-project "lang/python" map)
+    (mcg-bind-key "C-c C-c f" #'mcg/python-pytest-file "lang/python" map)
+    (mcg-bind-key "C-c C-c ." #'mcg/python-pytest-test-at-point "lang/python" map)
+    (mcg-bind-key "C-c C-c c" #'mcg/python-ruff-check "lang/python" map)
+    (mcg-bind-key "C-c C-c x" #'mcg/python-ruff-fix "lang/python" map)
+    (mcg-bind-key "C-c C-c F" #'mcg/python-ruff-format "lang/python" map)
+    (mcg-bind-key "C-c C-z" #'mcg/python-repl "lang/python" map)
     map)
   "Keymap for Python-specific commands.")
 

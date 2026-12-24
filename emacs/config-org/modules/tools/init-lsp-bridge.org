@@ -120,11 +120,14 @@ Can be overridden in private/config.el."
 
 #+begin_src emacs-lisp
   (defun mcg-lsp-setup-keybindings ()
-    "Setup unified LSP keybindings.
-  This function is called in lsp-bridge-mode-hook,
-  setting up keybindings defined in mcg-lsp-keymap for current buffer."
-    (dolist (binding mcg-lsp-keymap)
-      (local-set-key (kbd (car binding)) (cdr binding))))
+    "Setup unified LSP keybindings in `lsp-bridge-mode-map'.
+  This function is called in lsp-bridge-mode-hook; bindings live in the
+  minor mode map so they stay active exactly while `lsp-bridge-mode' is on
+  and are recorded by the keybinding registry."
+    (when (boundp 'lsp-bridge-mode-map)
+      (dolist (binding mcg-lsp-keymap)
+        (mcg-bind-key (car binding) (cdr binding) "tools/lsp-bridge"
+                      lsp-bridge-mode-map))))
 
   (defun mcg-lsp-format-and-save-after-format (_filename _edits)
     "格式化完成后自动保存 buffer，兼容 auto-save 插件。"

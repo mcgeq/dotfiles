@@ -129,8 +129,8 @@ Vundo Hydra 导航菜单配置。
       ("D" vundo--debug))
     
     ;; Bind hydra to vundo-mode
-    (define-key vundo-mode-map (kbd ".") 'hydra-vundo/body)
-    (define-key vundo-mode-map (kbd "?") 'hydra-vundo/body)
+    (mcg-bind-key "." 'hydra-vundo/body "editor/vundo" vundo-mode-map)
+    (mcg-bind-key "?" 'hydra-vundo/body "editor/vundo" vundo-mode-map)
     
     ;; Auto-show hydra when vundo opens
     (add-hook 'vundo-mode-hook #'hydra-vundo/body)

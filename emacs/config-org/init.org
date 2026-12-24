@@ -84,12 +84,13 @@
 (require 'core-doctor)
 #+end_src
 
-*** Load core-autoload (Optional)
+*** Load core-autoload
 
 #+begin_src emacs-lisp
-;; 5. core-autoload: autoload generation (optional)
+;; 5. core-autoload: load cached extension autoloads (build with `make autoloads')
 (when (locate-library "core-autoload")
-  (require 'core-autoload nil t))
+  (require 'core-autoload nil t)
+  (mcg-load-autoloads))
 #+end_src
 
 ** Module Declaration: Define Enabled Modules
@@ -121,13 +122,13 @@
    mode-line
    nerd-icons
    dashboard
-   pulsar
+   (pulsar :load idle)
    (holo-layer :load idle)
 
    ;; Editor modules
    :editor
    defaults
-   hl-todo
+   (hl-todo :load idle)
    ibuffer
    (vundo :load idle)
    mwim
@@ -145,7 +146,7 @@
    marginalia
    vertico
    orderless
-   embark
+   (embark :load idle)
    pinyinlib
    nerd-icons-completion
    (yasnippet :load idle)
@@ -157,7 +158,7 @@
    (compile :load idle)
    diagnostics
    posframe
-   pyim
+   (pyim :load idle)
    sort-tab
    auto-save
    (tramp :load idle)

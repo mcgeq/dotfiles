@@ -16,6 +16,14 @@
 ;;; Code:
 
 (require 'core-lib)
+
+(declare-function sort-tab-mode "sort-tab" (&optional arg))
+(declare-function sort-tab-select-next-tab "sort-tab" ())
+(declare-function sort-tab-select-prev-tab "sort-tab" ())
+(declare-function sort-tab-select-first-tab "sort-tab" ())
+(declare-function sort-tab-select-last-tab "sort-tab" ())
+(declare-function sort-tab-close-current-tab "sort-tab" ())
+(declare-function sort-tab-close-other-tabs "sort-tab" ())
 #+end_src
 
 ** Setup
@@ -45,6 +53,23 @@
       (mcg-bind-key "C-c t l" 'sort-tab-select-last-tab "tools/sort-tab")
       )
     (mcg-log "Sort tab keybindings configured"))
+#+END_SRC
+
+`repeat-mode' keeps the tab keys live after one press: `M-8 n n n' or
+`C-c t n n' keeps advancing without repeating the prefix.  `defvar-keymap'
+with `:repeat t' sets the `repeat-map' property on every command in the
+map, so the map works for both the `C-c t' and `M-7/M-8' entry points.
+
+#+BEGIN_SRC emacs-lisp
+(defvar-keymap mcg-sort-tab-repeat-map
+  :doc "Repeat map for sort-tab navigation and closing."
+  :repeat t
+  "n" #'sort-tab-select-next-tab
+  "p" #'sort-tab-select-prev-tab
+  "f" #'sort-tab-select-first-tab
+  "l" #'sort-tab-select-last-tab
+  "k" #'sort-tab-close-current-tab
+  "o" #'sort-tab-close-other-tabs)
 #+END_SRC
 
 ** Faces

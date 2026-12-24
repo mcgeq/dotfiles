@@ -29,7 +29,7 @@
 (ert-deftest mcg-round-three-registry-survives-keymap-mutation ()
   (mcg-test-round-three-keys
     (mcg-bind-key "C-c t" 'ignore "local" local-a)
-    (define-key local-a (kbd "C-c x") 'forward-char)
+    (keymap-set local-a "C-c x" 'forward-char)
     (should (equal (mcg-lookup-keybinding "C-c t" local-a) '(ignore . "local")))
     (should-not (mcg-lookup-keybinding "C-c t" local-b))))
 
@@ -59,7 +59,7 @@
 
 (ert-deftest mcg-round-three-failed-binding-does-not-register ()
   (mcg-test-round-three-keys
-    (define-key local-a (kbd "C-c t") 'ignore)
+    (keymap-set local-a "C-c t" 'ignore)
     (should-error (mcg-bind-key "C-c t x" 'forward-char "failed" local-a))
     (should-not (mcg-lookup-keybinding "C-c t x" local-a))
     (should-not (mcg-list-keybindings local-a))))
@@ -68,7 +68,7 @@
   (mcg-test-round-three-keys
     (mcg-bind-key "C-c t" 'ignore "before" local-a)
     (let ((mcg-keybinding-conflict-policy 'overwrite))
-      (cl-letf (((symbol-function 'define-key) (lambda (&rest _) (error "fixture failure"))))
+      (cl-letf (((symbol-function 'keymap-set) (lambda (&rest _) (error "fixture failure"))))
         (should-error (mcg-bind-key "C-c t" 'forward-char "after" local-a))))
     (should (equal (mcg-lookup-keybinding "C-c t" local-a) '(ignore . "before")))
     (should (eq (lookup-key local-a (kbd "C-c t")) 'ignore))))
@@ -76,7 +76,7 @@
 (ert-deftest mcg-round-three-failed-unbind-preserves-record ()
   (mcg-test-round-three-keys
     (mcg-bind-key "C-c t" 'ignore "local" local-a)
-    (cl-letf (((symbol-function 'define-key) (lambda (&rest _) (error "fixture failure"))))
+    (cl-letf (((symbol-function 'keymap-set) (lambda (&rest _) (error "fixture failure"))))
       (should-error (mcg-unbind-key "C-c t" local-a)))
     (should (equal (mcg-lookup-keybinding "C-c t" local-a) '(ignore . "local")))))
 

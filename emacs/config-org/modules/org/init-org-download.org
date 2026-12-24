@@ -143,7 +143,7 @@ Images are saved in a .assets directory named after the Org file."
 (defun mcg--setup-org-download-keybindings ()
   "Set up org-download keybindings."
   (with-eval-after-load 'org
-    (define-key org-mode-map (kbd "C-c n v") 'mcg/org-insert-clipboard-image)))
+    (mcg-bind-key "C-c n v" 'mcg/org-insert-clipboard-image "org/download" org-mode-map)))
 #+end_src
 
 ** Initialize

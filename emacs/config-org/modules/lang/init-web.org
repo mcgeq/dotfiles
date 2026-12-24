@@ -336,14 +336,14 @@
 (defvar mcg-web-mode-map
   (let ((map (make-sparse-keymap)))
     ;; Tag operations
-    (define-key map (kbd "C-c C-r") #'mcg/web-rename-tag)
-    (define-key map (kbd "C-c C-/") #'mcg/web-close-tag)
-    (define-key map (kbd "C-c C-w") #'mcg/web-wrap-tag)
-    (define-key map (kbd "C-c C-k") #'mcg/web-kill-tag)
-    (define-key map (kbd "C-c C-s") #'mcg/web-select-tag)
-    (define-key map (kbd "C-c C-f") #'mcg/web-fold-tag)
+    (mcg-bind-key "C-c C-r" #'mcg/web-rename-tag "lang/web" map)
+    (mcg-bind-key "C-c C-/" #'mcg/web-close-tag "lang/web" map)
+    (mcg-bind-key "C-c C-w" #'mcg/web-wrap-tag "lang/web" map)
+    (mcg-bind-key "C-c C-k" #'mcg/web-kill-tag "lang/web" map)
+    (mcg-bind-key "C-c C-s" #'mcg/web-select-tag "lang/web" map)
+    (mcg-bind-key "C-c C-f" #'mcg/web-fold-tag "lang/web" map)
     ;; Emmet
-    (define-key map (kbd "C-j") #'emmet-expand-line)
+    (mcg-bind-key "C-j" #'emmet-expand-line "lang/web" map)
     map)
   "Keymap for web-mode specific commands.")
 

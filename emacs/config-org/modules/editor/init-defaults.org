@@ -393,7 +393,7 @@ OV is the overlay object."
 
 (defun mcg-editor-setup-newcomment ()
   "Setup newcomment commenting functionality."
-  (global-set-key [remap comment-dwim] #'mcg/comment-or-uncomment)
+  (mcg-bind-key "<remap> <comment-dwim>" #'mcg/comment-or-uncomment "editor/defaults" global-map)
   (setq comment-auto-fill-only-comments t)
   (mcg-log "Configured newcomment"))
 #+end_src
@@ -593,9 +593,9 @@ In Org mode, keep default `C-k` behavior and use `C-M-k` for sexp kill."
 
 (defvar mcg-smart-kill-mode-map
   (let ((map (make-sparse-keymap)))
-    (define-key map (kbd "C-k") #'mcg/kill-dwim)
-    (define-key map [remap kill-line] #'mcg/kill-dwim)
-    (define-key map [remap kill-visual-line] #'mcg/kill-dwim)
+    (mcg-bind-key "C-k" #'mcg/kill-dwim "editor/defaults" map)
+    (mcg-bind-key "<remap> <kill-line>" #'mcg/kill-dwim "editor/defaults" map)
+    (mcg-bind-key "<remap> <kill-visual-line>" #'mcg/kill-dwim "editor/defaults" map)
     map)
   "Keymap for `mcg-smart-kill-mode'.")
 
@@ -619,13 +619,13 @@ structural sexp kill in programming and Org buffers.  The structural-first
 `mcg-smart-kill-mode' is defined but not enabled automatically; users who
 prefer it can turn it on from their private config."
   ;; M-k: kill the whole line (terminal-friendly alternative to C-S-backspace).
-  (global-set-key (kbd "M-k") #'kill-whole-line)
+  (mcg-bind-key "M-k" #'kill-whole-line "editor/defaults")
 
   ;; C-M-k: structural sexp kill in programming and Org buffers.
   (dolist (hook '(prog-mode-hook org-mode-hook))
     (add-hook hook
               (lambda ()
-                (local-set-key (kbd "C-M-k") #'kill-sexp))))
+                (keymap-local-set "C-M-k" #'kill-sexp))))
 
   (mcg-log "Configured kill keybindings"))
 #+end_src
@@ -691,6 +691,9 @@ prefer it can turn it on from their private config."
 ;;; ============================================================
 
 ;; Setup built-in features
+;; Repeatable transient maps (tab switching, diagnostics, other-window, ...)
+;; come from `repeat-map' properties; enabling the mode is all that is needed.
+(repeat-mode 1)
 (mcg-editor-setup-savehist)
 (mcg-editor-setup-backups)
 (mcg-editor-setup-saveplace)

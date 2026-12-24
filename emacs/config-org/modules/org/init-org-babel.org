@@ -259,9 +259,9 @@ BODY is the code content, PARAMS are the parameters."
 (defun mcg-org-babel-setup-keybindings ()
   "Setup Org Babel keybindings."
   (with-eval-after-load 'org
-    (define-key org-mode-map (kbd "C-c C-v C-b") #'mcg/org-babel-execute-buffer)
-    (define-key org-mode-map (kbd "C-c C-v C-r") #'mcg/org-babel-remove-all-results)
-    (define-key org-mode-map (kbd "C-c C-v i") #'mcg/org-insert-src-block))
+    (mcg-bind-key "C-c C-v C-b" #'mcg/org-babel-execute-buffer "org/babel" org-mode-map)
+    (mcg-bind-key "C-c C-v C-r" #'mcg/org-babel-remove-all-results "org/babel" org-mode-map)
+    (mcg-bind-key "C-c C-v i" #'mcg/org-insert-src-block "org/babel" org-mode-map))
   (mcg-log "Configured org-babel keybindings"))
 
 (defvar mcg-org-babel--configured-options nil

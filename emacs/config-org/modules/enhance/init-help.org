@@ -107,41 +107,47 @@ Discoverability and help commands.
   (setq which-key-idle-secondary-delay 0.05)
   (setq which-key-show-early-on-C-h t)
   (setq which-key-sort-order 'which-key-key-order-alpha)
-  (which-key-mode 1))
+  (which-key-mode 1)
+  ;; Without explicit labels which-key falls back to an opaque prefix name
+  ;; (or "prefix"), which is useless in a 94-leaf C-c namespace.
+  (which-key-add-key-based-replacements
+    "C-c b" "buffer"
+    "C-c c" "compile"
+    "C-c g" "git"
+    "C-c h" "help"
+    "C-c n" "org"
+    "C-c p" "project"
+    "C-c r" "format/refactor"
+    "C-c s" "search"
+    "C-c t" "tabs"
+    "C-c l" "lint/diagnostics"
+    "C-c q" "query/clutch"))
 
 (define-prefix-command 'mcg-help-map)
+;; Only unique entries live under C-c h; standard help commands already
+;; have C-h bindings and are intentionally not duplicated here.
 (mcg-bind-key "C-c h" 'mcg-help-map "enhance/help")
-(mcg-bind-key "C-c h f" #'mcg-help-describe-function "enhance/help")
-(mcg-bind-key "C-c h v" #'mcg-help-describe-variable "enhance/help")
-(mcg-bind-key "C-c h x" #'mcg-help-describe-command "enhance/help")
-(mcg-bind-key "C-c h k" #'mcg-help-describe-key "enhance/help")
-(mcg-bind-key "C-c h K" #'describe-keymap "enhance/help")
 (mcg-bind-key "C-c h ." #'mcg-help-describe-at-point "enhance/help")
-(mcg-bind-key "C-c h o" #'mcg-help-describe-symbol "enhance/help")
-(mcg-bind-key "C-c h b" #'describe-bindings "enhance/help")
-(mcg-bind-key "C-c h m" #'describe-mode "enhance/help")
-(mcg-bind-key "C-c h w" #'where-is "enhance/help")
-(mcg-bind-key "C-c h c" #'describe-char "enhance/help")
-(mcg-bind-key "C-c h l" #'view-lossage "enhance/help")
 
 (mcg-bind-key "C-h f" #'mcg-help-describe-function "enhance/help")
 (mcg-bind-key "C-h v" #'mcg-help-describe-variable "enhance/help")
 (mcg-bind-key "C-h k" #'mcg-help-describe-key "enhance/help")
 (mcg-bind-key "C-h K" #'describe-keymap "enhance/help")
-(mcg-bind-key "C-h ." #'mcg-help-describe-at-point "enhance/help")
 (mcg-bind-key "C-h o" #'mcg-help-describe-symbol "enhance/help")
+;; `C-h .' stays at its stock `display-local-help'; overriding it breaks
+;; eldoc and every package that relies on the standard help prefix.
 
-(define-key global-map [remap describe-command] #'mcg-help-describe-command)
-(define-key global-map [remap describe-function] #'mcg-help-describe-function)
-(define-key global-map [remap describe-variable] #'mcg-help-describe-variable)
-(define-key global-map [remap describe-key] #'mcg-help-describe-key)
-(define-key global-map [remap describe-symbol] #'mcg-help-describe-symbol)
+(mcg-bind-key "<remap> <describe-command>" #'mcg-help-describe-command "enhance/help" global-map)
+(mcg-bind-key "<remap> <describe-function>" #'mcg-help-describe-function "enhance/help" global-map)
+(mcg-bind-key "<remap> <describe-variable>" #'mcg-help-describe-variable "enhance/help" global-map)
+(mcg-bind-key "<remap> <describe-key>" #'mcg-help-describe-key "enhance/help" global-map)
+(mcg-bind-key "<remap> <describe-symbol>" #'mcg-help-describe-symbol "enhance/help" global-map)
 
 (with-eval-after-load 'helpful
   (mcg-bind-key "C-c h F" #'helpful-function "enhance/help")
   (mcg-bind-key "C-h F" #'helpful-function "enhance/help")
-  (define-key helpful-mode-map [remap revert-buffer] #'helpful-update)
-  (define-key helpful-mode-map (kbd "C-x K") #'helpful-kill-buffers))
+  (mcg-bind-key "<remap> <revert-buffer>" #'helpful-update "enhance/help" helpful-mode-map)
+  (mcg-bind-key "C-x K" #'helpful-kill-buffers "enhance/help" helpful-mode-map))
 
 (mcg-log "help module configured")
 #+end_src

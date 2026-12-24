@@ -121,8 +121,8 @@
 #+begin_src emacs-lisp
 (defvar mcg-markdown-mode-map
   (let ((map (make-sparse-keymap)))
-    (define-key map (kbd "C-c C-p") #'mcg/markdown-preview)
-    (define-key map (kbd "C-c C-e") #'mcg/markdown-export)
+    (mcg-bind-key "C-c C-p" #'mcg/markdown-preview "writing/markdown" map)
+    (mcg-bind-key "C-c C-e" #'mcg/markdown-export "writing/markdown" map)
     map)
   "Keymap for MCG Markdown commands.")
 

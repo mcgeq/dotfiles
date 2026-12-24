@@ -95,6 +95,9 @@ When set to `overwrite', conflicting bindings are recorded and installed."
            (fboundp command)
            (keymapp (symbol-function command)))))
 
+(defvar mcg-keymap-name-table (make-hash-table :test 'eq)
+  "Map keymap objects to human-readable labels for reports.")
+
 (defun mcg-ensure-prefix-map (key name source)
   "Bind prefix KEY as NAME from SOURCE, preserving existing children."
   (let* ((existing (lookup-key global-map (kbd key)))
@@ -108,6 +111,7 @@ When set to `overwrite', conflicting bindings are recorded and installed."
                     (t (error "Key %s is already a non-prefix command" key)))))
     (set name map)
     (fset name map)
+    (puthash map (format "%s (%s)" name key) mcg-keymap-name-table)
     (mcg-bind-key key name source)
     map))
 
@@ -183,7 +187,7 @@ Returns t if binding was installed, nil if it was rejected due to conflict."
         (progn
           (mcg-log-warning "Rejected keybinding %s from %s" normalized-key source)
           nil)
-      (define-key keymap (mcg--key-vector key) command)
+      (keymap-set keymap normalized-key command)
       (setq bindings (mcg--keybinding-table keymap t))
       (puthash normalized-key new-binding bindings)
       (mcg--prune-keybinding-descendants normalized-key keymap bindings)
@@ -197,7 +201,7 @@ KEYMAP is the keymap to unbind from (defaults to global-map)."
   (let* ((normalized-key (mcg-normalize-key key))
          (keymap (or keymap global-map))
          (bindings (mcg--keybinding-table keymap)))
-    (define-key keymap (mcg--key-vector key) nil)
+    (keymap-set keymap normalized-key nil)
     (when bindings
       (remhash normalized-key bindings)
       (mcg--prune-keybinding-descendants normalized-key keymap bindings))
@@ -228,13 +232,27 @@ Each entry is (key command source)."
 *** Show Keybindings
 
 #+begin_src emacs-lisp
+(defun mcg--keymap-label (keymap index)
+  "Return a readable label for KEYMAP, using INDEX as anonymous fallback."
+  (or (gethash keymap mcg-keymap-name-table)
+      (let (found)
+        (mapatoms
+         (lambda (sym)
+           (unless found
+             (when (or (and (boundp sym) (eq (symbol-value sym) keymap))
+                       (and (fboundp sym) (eq (symbol-function sym) keymap)))
+               (setq found (format "%s" sym))))))
+        (if found
+            (progn (puthash keymap found mcg-keymap-name-table) found)
+          (format "keymap-%d" index)))))
+
 (defun mcg--keybinding-map-labels ()
   "Return map/label pairs for reports without printing keymap contents."
   (mcg-keybinding-init)
   (let ((labels (list (cons global-map "global-map"))) (index 0))
     (maphash (lambda (keymap _bindings)
                (unless (eq keymap global-map)
-                 (push (cons keymap (format "keymap-%d" (cl-incf index))) labels)))
+                 (push (cons keymap (mcg--keymap-label keymap (cl-incf index))) labels)))
              mcg-keybinding-registry)
     (nreverse labels)))
 
@@ -294,6 +312,191 @@ Each entry is (key command source)."
         (insert (format "Total conflicts: %d\n\n" (length mcg-keybinding-conflicts)))
         (mcg--insert-keybinding-conflicts (mcg--keybinding-map-labels)))
       (display-buffer buf))))
+#+end_src
+
+
+*** Reference Document Generation
+
+`KEYBINDINGS.org' 与 `KEYBINDINGS.zh-CN.org' 由快捷键注册表自动生成，避免手工
+文档与真实键位漂移。渲染逻辑放在这里，批处理入口在
+`scripts/generate-keybindings-doc.el'（`make keybindings`）。
+
+#+begin_src emacs-lisp
+(defconst mcg-keybinding-doc-sections
+  '((:id editing :en "Basic Editing" :zh "基础编辑"
+     :sources ("editor/defaults" "editor/mwim"))
+    (:id consult :en "Consult / Minibuffer" :zh "Consult / 补全"
+     :sources ("completion/consult" "completion/embark"
+               "completion/marginalia" "completion/vertico"))
+    (:id files :en "Buffers / Files" :zh "Buffer 与文件"
+     :sources ("editor/ibuffer" "editor/dirvish" "tools/project"))
+    (:id build :en "Build / Git" :zh "构建与 Git"
+     :sources ("tools/compile" "tools/magit" "tools/majutsu"))
+    (:id search :en "Search" :zh "搜索"
+     :sources ("tools/blink-search" "tools/color-rg" "editor/hl-todo"))
+    (:id diagnostics :en "Diagnostics / Help / Appearance" :zh "诊断 / 帮助 / 外观"
+     :sources ("tools/diagnostics" "enhance/help" "enhance/etaf-keys"
+               "ui/theme" "editor/format"))
+    (:id tabs :en "Tabs / Undo" :zh "标签页与撤销"
+     :sources ("tools/sort-tab" "editor/vundo"))
+    (:id clutch :en "Clutch" :zh "Clutch"
+     :sources ("tools/clutch"))
+    (:id input :en "Input" :zh "输入"
+     :sources ("tools/pyim"))
+    (:id org :en "Org" :zh "Org"
+     :sources ("org/capture"))
+    (:id writing :en "Writing" :zh "写作"
+     :sources ("writing/markdown")))
+  "Section definitions for the generated KEYBINDINGS reference.
+Each entry is a plist with :id, the English :en title, the Chinese :zh
+title, and a :sources list of source identifiers.  Global bindings whose
+source is not listed here are appended under an \"Other\" section, so new
+modules show up without editing these tables.")
+
+(defconst mcg-keybinding-doc-modes
+  '(("mcg-dashboard-mode-map" . "Dashboard")
+    ("mcg-smart-kill-mode-map" . "Smart Kill")
+    ("minibuffer-mode-map" . "Minibuffer")
+    ("mcg-consult-buffer-map" . "Consult Buffer")
+    ("vertico-map" . "Vertico")
+    ("dired-mode-map" . "Dired")
+    ("dirvish-mode-map" . "Dirvish")
+    ("org-mode-map" . "Org")
+    ("yas-minor-mode-map" . "YASnippet")
+    ("mcg-markdown-mode-map" . "Markdown")
+    ("mcg-python-mode-map" . "Python")
+    ("mcg-cpp-mode-map" . "C/C++")
+    ("mcg-zig-mode-map" . "Zig")
+    ("mcg-web-mode-map" . "Web")
+    ("mcg-lua-mode-map" . "Lua")
+    ("mcg-rust-mode-map" . "Rust")
+    ("lsp-bridge-mode-map" . "LSP Bridge")
+    ("vundo-mode-map" . "Vundo"))
+  "Readable names for keymaps listed under Mode-local Bindings.
+A keymap that is not listed here keeps its raw registry label.")
+
+(defun mcg--keybinding-doc-escape (text)
+  "Return TEXT escaped for use inside an Org table cell."
+  (replace-regexp-in-string "|" "\\\\|" (or text "")))
+
+(defun mcg--keybinding-doc-keymap-symbol (label)
+  "Return the keymap symbol name at the start of registry LABEL."
+  (car (split-string label " " t)))
+
+(defun mcg--keybinding-doc-mode-title (label)
+  "Return the display title for a mode-local keymap LABEL."
+  (or (cdr (assoc (mcg--keybinding-doc-keymap-symbol label)
+                  mcg-keybinding-doc-modes))
+      label))
+
+(defun mcg--keybinding-doc-rows (bindings)
+  "Return Org table rows for BINDINGS."
+  (mapconcat
+   (lambda (binding)
+     (format "| %s | %s | %s |"
+             (mcg--keybinding-doc-escape (nth 0 binding))
+             (mcg--keybinding-doc-escape (format "%s" (nth 1 binding)))
+             (mcg--keybinding-doc-escape (nth 2 binding))))
+   bindings "\n"))
+
+(defun mcg--keybinding-doc-group-global (bindings)
+  "Group global BINDINGS into section entries.
+Each entry is ((TITLE-EN TITLE-ZH) . BINDINGS)."
+  (let (result mapped unlisted)
+    (dolist (section mcg-keybinding-doc-sections)
+      (let ((sources (plist-get section :sources))
+            (entries nil))
+        (dolist (binding bindings)
+          (when (member (nth 2 binding) sources)
+            (push binding entries)
+            (push (nth 2 binding) mapped)))
+        (when entries
+          (push (cons (list (plist-get section :en) (plist-get section :zh))
+                      (nreverse entries))
+                result))))
+    (dolist (binding bindings)
+      (unless (member (nth 2 binding) mapped)
+        (push binding unlisted)))
+    (when unlisted
+      (push (cons '("Other" "其他") (nreverse unlisted)) result))
+    (nreverse result)))
+
+(defun mcg--keybinding-doc-group-local ()
+  "Group mode-local bindings into ((TITLE . BINDINGS) ...)."
+  (let (result)
+    (dolist (entry (mcg--keybinding-map-labels))
+      (unless (eq (car entry) global-map)
+        (let ((bindings (mcg-list-keybindings (car entry))))
+          (when bindings
+            (push (cons (mcg--keybinding-doc-mode-title (cdr entry)) bindings)
+                  result)))))
+    (sort result (lambda (a b) (string< (car a) (car b))))))
+
+(defun mcg-keybinding-doc-string (&optional language)
+  "Return the KEYBINDINGS reference as an Org document string.
+LANGUAGE is `en' (default) or `zh'."
+  (let* ((zh (eq language 'zh))
+         (header
+          (if zh
+              (concat
+               "#+title: MCG Emacs 快捷键参考\n"
+               "#+language: zh-CN\n\n"
+               "英文版：[[file:KEYBINDINGS.org][KEYBINDINGS.org]]\n\n"
+               "本文件由 =make keybindings= 根据快捷键注册表自动生成，请勿手工编辑；\n"
+               "修改 =mcg-bind-key= 调用后重新生成即可。\n\n"
+               "* 范围\n"
+               "- 全局快捷键通过统一的快捷键注册表集中注册。\n"
+               "- 模式局部快捷键只在对应的 major mode 或 minor mode 启用时生效。\n"
+               "- 部分 idle 模块会暴露延迟加载命令入口，所以快捷键可能在模块完全加载前就可以使用。\n"
+               "- 本文刻意区分全局快捷键和模式局部快捷键，方便定位生效范围。\n\n")
+            (concat
+             "#+title: KEYBINDINGS Reference\n"
+             "#+language: en\n\n"
+             "Chinese version: [[file:KEYBINDINGS.zh-CN.org][KEYBINDINGS.zh-CN.org]]\n\n"
+             "This file is generated from the keybinding registry by =make keybindings=.\n"
+             "Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.\n\n"
+             "* Scope\n"
+             "- Global bindings are registered through the central keybinding registry.\n"
+             "- Mode-local bindings only work when their major/minor mode is active.\n"
+             "- Some idle modules expose lazy command entries, so a key is usable before\n"
+             "  the module itself finishes loading.\n"
+             "- This reference keeps global and mode-local bindings separate on purpose.\n\n")))
+         (table-head (if zh
+                         "| 快捷键 | 命令 | 来源 |\n|--------+------+------|"
+                       "| Key | Command | Source |\n|-----+---------+--------|")))
+    (with-temp-buffer
+      (insert header)
+      (insert (if zh "* 全局快捷键\n\n" "* Global Bindings\n\n"))
+      (dolist (group (mcg--keybinding-doc-group-global
+                      (mcg-list-keybindings global-map)))
+        (let ((titles (car group)))
+          (insert (format "** %s\n%s\n%s\n\n"
+                          (if zh (nth 1 titles) (nth 0 titles))
+                          table-head
+                          (mcg--keybinding-doc-rows (cdr group))))))
+      (insert (if zh "* 模式局部快捷键\n\n" "* Mode-local Bindings\n\n"))
+      (dolist (group (mcg--keybinding-doc-group-local))
+        (insert (format "** %s\n%s\n%s\n\n"
+                        (car group)
+                        table-head
+                        (mcg--keybinding-doc-rows (cdr group)))))
+      (replace-regexp-in-string "\n+\\'" "\n" (buffer-string)))))
+
+(defun mcg-generate-keybindings-docs (&optional directory)
+  "Write KEYBINDINGS.org and KEYBINDINGS.zh-CN.org into DIRECTORY.
+DIRECTORY defaults to the configuration root (`mcg-emacs-dir')."
+  (interactive)
+  (let* ((dir (file-name-as-directory
+               (or directory
+                   (and (boundp 'mcg-emacs-dir) mcg-emacs-dir)
+                   user-emacs-directory)))
+         (coding-system-for-write 'utf-8-unix))
+    (dolist (target '(("KEYBINDINGS.org" . en)
+                      ("KEYBINDINGS.zh-CN.org" . zh)))
+      (let ((file (expand-file-name (car target) dir)))
+        (write-region (mcg-keybinding-doc-string (cdr target)) nil file nil 'quiet)
+        (mcg-log "Wrote %s" file)))
+    dir))
 #+end_src
 
 

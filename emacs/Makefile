@@ -324,18 +324,43 @@ gsst:
 	@echo Checking Git Submodules status...
 	git -C $(ROOT_DIR) submodule status
 
-# 编译扩展
-compile-ext:
-	@echo Compiling extension .el files...
-	$(EM) -Q --batch \
-		-L "$(EXT_DIR)" \
-		--eval "(byte-recompile-directory \"$(EXT_DIR)\" 0 t)"
+# 编译扩展到 .cache/ext-elc，避免写入子模块目录
+compile-ext: generate
+	@echo Compiling extension .el files into .cache/ext-elc...
+	$(EM) -Q --batch -l scripts/compile-ext.el --eval "(mcg-compile-extensions)"
 	@echo [OK] Extensions compiled!
 
 clean-ext:
-	@echo Cleaning extension .elc files...
-	-powershell -Command "Get-ChildItem -Path '$(EXT_DIR)' -Filter '*.elc' -Recurse | Remove-Item -Force"
-	@echo [OK] Extension .elc files cleaned!
+	@echo Cleaning extension .elc caches...
+ifeq ($(IS_UNIX),1)
+	@rm -rf .cache/ext-elc
+	@find $(EXT_DIR) -name '*.elc' -type f -delete 2>/dev/null || true
+else
+	@powershell -Command "if (Test-Path '.cache/ext-elc') { Remove-Item -Recurse -Force '.cache/ext-elc' }; Get-ChildItem -Path '$(EXT_DIR)' -Filter '*.elc' -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force"
+endif
+	@echo [OK] Extension .elc caches cleaned!
+
+# 生成扩展 autoload 缓存（.cache/autoloads/mcg-autoloads.el）
+autoloads: generate
+	@echo Generating extension autoloads into .cache/autoloads...
+	$(EM) -Q --batch --eval "(setq load-prefer-newer t)" -L "$(DST_DIR)/core" -l core-autoload --eval "(mcg-generate-autoloads t)"
+	@echo [OK] Extension autoloads generated!
+
+clean-autoloads:
+	@echo Cleaning extension autoload cache...
+ifeq ($(IS_UNIX),1)
+	@rm -rf .cache/autoloads
+else
+	@powershell -Command "if (Test-Path '.cache/autoloads') { Remove-Item -Recurse -Force '.cache/autoloads' }"
+endif
+	@echo [OK] Extension autoload cache cleaned!
+
+# 根据快捷键注册表生成 KEYBINDINGS.org / KEYBINDINGS.zh-CN.org
+keybindings: generate
+	@echo Generating KEYBINDINGS reference...
+	$(EM) -Q --batch -l scripts/generate-keybindings-doc.el \
+		--eval "(mcg-generate-keybindings-doc-batch)"
+	@echo [OK] KEYBINDINGS reference generated!
 
 # 快捷别名
 init: gsb
@@ -344,7 +369,7 @@ status: gsst
 up: gsu
 st: gsst
 
-.PHONY: gsb gsbr gsu gss gsr gsa gsrm gsync gsst compile-ext clean-ext init update status up st
+.PHONY: gsb gsbr gsu gss gsr gsa gsrm gsync gsst compile-ext clean-ext autoloads clean-autoloads keybindings init update status up st
 
 # =============================================================================
 # 完整构建
@@ -376,9 +401,12 @@ help:
 	@echo Byte Compile:
 	@echo   make elc        - Byte-compile config files (gate: non-zero on errors)
 	@echo   make native     - Native-compile config into .cache/eln-cache
-	@echo   make compile-ext - Byte-compile extensions
-	@echo   make clean-elc  - Clean config .elc files
-	@echo   make clean-ext  - Clean extension .elc files
+	@echo   make compile-ext - Byte-compile extensions into .cache/ext-elc
+	@echo   make autoloads   - Generate extension autoloads into .cache/autoloads
+	@echo   make keybindings - Regenerate KEYBINDINGS.org from the registry
+	@echo   make clean-elc   - Clean config .elc files
+	@echo   make clean-ext   - Clean extension .elc caches
+	@echo   make clean-autoloads - Clean extension autoload cache
 	@echo.
 	@echo Git Submodule Management:
 	@echo   make gsb        - Initialize all submodules (init)

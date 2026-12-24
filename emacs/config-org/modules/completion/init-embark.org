@@ -29,7 +29,7 @@
     (mcg-bind-key "C-." #'embark-act "completion/embark")
     (mcg-bind-key "C-;" #'embark-dwim "completion/embark")
     (setq prefix-help-command #'embark-prefix-help-command)
-    (define-key global-map [remap describe-bindings] #'embark-bindings)
+    (mcg-bind-key "<remap> <describe-bindings>" #'embark-bindings "completion/embark" global-map)
     (when (require 'embark-consult nil t)
       (add-hook 'embark-collect-mode-hook #'consult-preview-at-point-mode))
     (mcg-log "embark configured")))

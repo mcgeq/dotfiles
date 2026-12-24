@@ -1011,7 +1011,7 @@
                        ("C-x g" . magit-status)
                        ("C-c d" . dirvish)
                        ("C-c e" . dirvish-side)
-                       ("C-c ; c" . clutch-query-console)
+                       ("C-c q c" . clutch-query-console)
                        ("C-x M-j" . majutsu)
                        ("C-c n c" . org-capture)
                        ("C-x u" . vundo)))
@@ -1388,14 +1388,14 @@
       (insert-file-contents source)
       (dolist (snippet '("(defun mcg-help-describe-command ()"
                          "helpful-command"
-                         "(define-key global-map [remap describe-command] #'mcg-help-describe-command)"
-                         "(define-key global-map [remap describe-function] #'mcg-help-describe-function)"
-                         "(define-key global-map [remap describe-variable] #'mcg-help-describe-variable)"
-                         "(define-key global-map [remap describe-key] #'mcg-help-describe-key)"
-                         "(define-key global-map [remap describe-symbol] #'mcg-help-describe-symbol)"
+                         "(mcg-bind-key \"<remap> <describe-command>\" #'mcg-help-describe-command \"enhance/help\" global-map)"
+                         "(mcg-bind-key \"<remap> <describe-function>\" #'mcg-help-describe-function \"enhance/help\" global-map)"
+                         "(mcg-bind-key \"<remap> <describe-variable>\" #'mcg-help-describe-variable \"enhance/help\" global-map)"
+                         "(mcg-bind-key \"<remap> <describe-key>\" #'mcg-help-describe-key \"enhance/help\" global-map)"
+                         "(mcg-bind-key \"<remap> <describe-symbol>\" #'mcg-help-describe-symbol \"enhance/help\" global-map)"
                          "(with-eval-after-load 'helpful"
-                         "(define-key helpful-mode-map [remap revert-buffer] #'helpful-update)"
-                         "(define-key helpful-mode-map (kbd \"C-x K\") #'helpful-kill-buffers)"))
+                         "(mcg-bind-key \"<remap> <revert-buffer>\" #'helpful-update \"enhance/help\" helpful-mode-map)"
+                         "(mcg-bind-key \"C-x K\" #'helpful-kill-buffers \"enhance/help\" helpful-mode-map)"))
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
 
@@ -1404,8 +1404,7 @@
          (expand-file-name "config-org/modules/enhance/init-help.org" mcg-emacs-dir)))
     (with-temp-buffer
       (insert-file-contents source)
-      (dolist (snippet '("(mcg-bind-key \"C-h K\" #'describe-keymap \"enhance/help\")"
-                         "(mcg-bind-key \"C-c h K\" #'describe-keymap \"enhance/help\")"))
+      (dolist (snippet '("(mcg-bind-key \"C-h K\" #'describe-keymap \"enhance/help\")"))
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
 
@@ -1485,7 +1484,7 @@
     (with-temp-buffer
       (insert-file-contents source)
       (dolist (snippet '("(mcg-bind-key \"C-x r b\" #'consult-bookmark \"completion/consult\")"
-                         "(define-key mcg-consult-buffer-map \"m\" #'consult-bookmark)"))
+                         "(mcg-bind-key \"m\" #'consult-bookmark \"completion/consult\" mcg-consult-buffer-map)"))
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
 
@@ -1494,8 +1493,7 @@
          (expand-file-name "config-org/modules/completion/init-consult.org" mcg-emacs-dir)))
     (with-temp-buffer
       (insert-file-contents source)
-      (dolist (snippet '("(mcg-bind-key \"C-c f r\" #'consult-recent-file \"completion/consult\")"
-                         "(define-key mcg-consult-buffer-map \"r\" #'consult-recent-file)"))
+      (dolist (snippet '("(mcg-bind-key \"r\" #'consult-recent-file \"completion/consult\" mcg-consult-buffer-map)"))
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
 
@@ -1839,7 +1837,7 @@
                          "markdown-mode"
                          "visual-line-mode"
                          "mcg/markdown-preview"
-                         "(define-key map (kbd \"C-c C-p\") #'mcg/markdown-preview"))
+                         "(mcg-bind-key \"C-c C-p\" #'mcg/markdown-preview \"writing/markdown\" map)"))
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
 
@@ -2058,7 +2056,7 @@
          (expand-file-name "config-org/modules/lang/init-zig.org" mcg-emacs-dir)))
     (with-temp-buffer
       (insert-file-contents source)
-      (dolist (snippet '("(define-key map (kbd \"C-c C-f\") #'mcg-format-buffer)"
+      (dolist (snippet '("(mcg-bind-key \"C-c C-f\" #'mcg-format-buffer \"lang/zig\" map)"
                          "C-c C-f      - Format buffer"
                          "C-c r f      - Format buffer"))
         (goto-char (point-min))
@@ -2825,7 +2823,8 @@ generated config in its own process instead of trusting the compiler."
   (let ((path (expand-file-name "KEYBINDINGS.org" mcg-emacs-dir)))
     (with-temp-buffer
       (insert-file-contents path)
-      (dolist (snippet '("* Global Bindings"
+      (dolist (snippet '("generated from the keybinding registry"
+                         "* Global Bindings"
                          "* Mode-local Bindings"
                          "** Org"
                          "** LSP Bridge"
@@ -2835,15 +2834,30 @@ generated config in its own process instead of trusting the compiler."
                          "** YASnippet"
                          "** Dirvish"
                          "** Vundo"
-                         "| C-c s b | blink-search | Lazy entry |"
-                         "| C-c n c | org-capture | Capture |"
-                         "| C-x C-b | ibuffer | Ibuffer |"))
+                         "| C-c s b | blink-search | tools/blink-search |"
+                         "| C-c n c | org-capture | org/capture |"
+                         "| C-x C-b | ibuffer | editor/ibuffer |"))
         (goto-char (point-min))
         (should (search-forward snippet nil t)))
       (dolist (stale-snippet '("C-c t | sort-tab prefix"
-                               "** Clutch / Org"))
+                               "** Clutch / Org"
+                               "| C-c s b | blink-search | Lazy entry |"))
         (goto-char (point-min))
         (should-not (search-forward stale-snippet nil t))))))
+
+(ert-deftest mcg-keybindings-reference-zh-is-generated-too ()
+  (let ((path (expand-file-name "KEYBINDINGS.zh-CN.org" mcg-emacs-dir)))
+    (with-temp-buffer
+      (insert-file-contents path)
+      (dolist (snippet '("根据快捷键注册表自动生成"
+                         "* 全局快捷键"
+                         "* 模式局部快捷键"
+                         "** Org"
+                         "** LSP Bridge"
+                         "| C-c s b | blink-search | tools/blink-search |"))
+        (goto-char (point-min))
+        (should (search-forward snippet nil t))))))
+
 
 (ert-deftest mcg-top-level-entrypoint-file-exists-and-loads-generated-init ()
   (let ((path (expand-file-name "init.el" mcg-emacs-dir)))
@@ -3095,8 +3109,8 @@ generated config in its own process instead of trusting the compiler."
                                   mcg-emacs-dir)))
     (with-temp-buffer
       (insert-file-contents source)
-      (dolist (snippet '("(global-set-key (kbd \"M-k\") #'kill-whole-line)"
-                         "(kbd \"C-M-k\") #'kill-sexp"))
+      (dolist (snippet '("(mcg-bind-key \"M-k\" #'kill-whole-line \"editor/defaults\")"
+                         "(keymap-local-set \"C-M-k\" #'kill-sexp)"))
         (goto-char (point-min))
         (should (search-forward snippet nil t)))
       ;; smart-kill must not be auto-enabled on prog/markdown hooks.
@@ -3235,9 +3249,56 @@ generated config in its own process instead of trusting the compiler."
         (progn
           (should (mcg-require-extension 'fake-ext))
           (should (featurep 'fake-ext))
-          (should (member extension-dir load-path)))
+          (should (member (file-name-as-directory extension-dir) load-path)))
       (when (featurep 'fake-ext)
         (unload-feature 'fake-ext t)))))
+
+(ert-deftest mcg-extension-elc-dir-mirrors-extension-tree ()
+  (let* ((root (make-temp-file "mcg-ext-elc-test" t))
+         (mcg-extensions-dir (expand-file-name "extensions" root))
+         (mcg-ext-elc-dir (expand-file-name "cache/ext-elc" root)))
+    (unwind-protect
+        (progn
+          (should (equal (file-name-as-directory
+                          (expand-file-name "cache/ext-elc/git/magit/lisp" root))
+                         (mcg--extension-elc-dir-for
+                          (expand-file-name "extensions/git/magit/lisp" root))))
+          (should-not (mcg--extension-elc-dir-for mcg-extensions-dir))
+          (should-not (mcg--extension-elc-dir-for
+                       (expand-file-name "outside/tools" root))))
+      (delete-directory root t))))
+
+(ert-deftest mcg-require-extension-prepends-cached-elc-dir ()
+  (let* ((root (make-temp-file "mcg-ext-cache-path-test" t))
+         (mcg-extensions-dir (expand-file-name "extensions" root))
+         (mcg-ext-elc-dir (expand-file-name "cache/ext-elc" root))
+         (mcg-cache-dir (expand-file-name "cache" root))
+         (mcg-extension-cache nil)
+         (mcg-extension-cache-file nil)
+         (mcg-extension-cache-validate-signature t)
+         (extension-dir (expand-file-name "tools/fake-cached" mcg-extensions-dir))
+         (elc-dir (expand-file-name "tools/fake-cached" mcg-ext-elc-dir))
+         (extension-file (expand-file-name "fake-cached.el" extension-dir)))
+    (make-directory extension-dir t)
+    (make-directory elc-dir t)
+    (make-directory mcg-cache-dir t)
+    (write-region
+     ";;; fake-cached.el --- test extension -*- lexical-binding: t; -*-\n(defvar fake-cached-loaded t)\n(provide 'fake-cached)\n"
+     nil extension-file)
+    (unwind-protect
+        (progn
+          (should (mcg-require-extension 'fake-cached))
+          (let ((normalized (mapcar (lambda (dir)
+                                      (and (stringp dir)
+                                           (file-name-as-directory dir)))
+                                    load-path)))
+            (should (< (cl-position (file-name-as-directory elc-dir)
+                                    normalized :test #'equal)
+                       (cl-position (file-name-as-directory extension-dir)
+                                    normalized :test #'equal)))))
+      (when (featurep 'fake-cached)
+        (unload-feature 'fake-cached t))
+      (delete-directory root t))))
 
 (ert-deftest mcg-bind-key-rejects-conflicting-bindings-by-default ()
   (let ((mcg-keybinding-registry (make-hash-table :test 'equal))
@@ -3284,7 +3345,7 @@ generated config in its own process instead of trusting the compiler."
         (goto-char (point-min))
         (should-not (search-forward gone nil t)))
       (goto-char (point-min))
-      (should (search-forward "(kbd \"M-o\")" nil t)))
+      (should (search-forward "(mcg-bind-key \"M-o\" #'dired-omit-mode" nil t)))
     (with-temp-buffer
       (insert-file-contents early-src)
       (dolist (snippet '("insert-directory-program"
@@ -3330,5 +3391,58 @@ first argument gets evaluated and both menus died with
     (dolist (snippet '("mcg-compile--missing-macro-providers" "Aborting"))
       (goto-char (point-min))
       (should (search-forward snippet nil t)))))
+
+(ert-deftest mcg-autoload-generates-loaddefs-into-cache-and-loads-lazily ()
+  "Autoloads are generated once with `loaddefs-generate' into the cache dir.
+Theme files and test directories are skipped, no file is written into the
+extension tree, and loading the cache resolves relative autoload paths."
+  (require 'core-autoload)
+  (let* ((tmp (file-name-as-directory (make-temp-file "mcg-autoload-test-" t)))
+         (ext (expand-file-name "extensions/" tmp))
+         (pkg (expand-file-name "pkg/" ext))
+         (cache (expand-file-name ".cache/" tmp))
+         (mcg-extensions-dir ext)
+         (mcg-cache-dir cache)
+         (mcg-autoload-dir nil)
+         (mcg-autoload-file nil)
+         (mcg-autoload-timestamp-file nil)
+         (load-path load-path))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name "test/" pkg) t)
+          (write-region
+           ";;;###autoload\n(defun mcg-test-autoload-cmd () (interactive) 'ok)\n(provide 'mcg-test-lib)\n"
+           nil (expand-file-name "mcg-test-lib.el" pkg) nil 'silent)
+          (write-region
+           ";;;###autoload\n(defun mcg-test-skipped () nil)\n(provide 'mcg-test-skip)\n"
+           nil (expand-file-name "test/mcg-test-skip.el" pkg) nil 'silent)
+          (write-region
+           ";;;###theme-autoload\n(deftheme mcg-test-theme)\n(provide 'mcg-test-theme)\n"
+           nil (expand-file-name "mcg-test-theme.el" pkg) nil 'silent)
+          (should (mcg-generate-autoloads t))
+          (should (equal mcg-autoload-file
+                         (expand-file-name "mcg-autoloads.el"
+                                           (expand-file-name "autoloads/" cache))))
+          (should (file-exists-p mcg-autoload-file))
+          (with-temp-buffer
+            (insert-file-contents mcg-autoload-file)
+            (goto-char (point-min))
+            (should (search-forward "mcg-test-autoload-cmd" nil t))
+            (goto-char (point-min))
+            (should-not (search-forward "mcg-test-skipped" nil t))
+            (goto-char (point-min))
+            (should-not (search-forward "mcg-test-theme" nil t)))
+          ;; Theme cookies must not create theme-loaddefs.el in the package dir.
+          (should-not (file-exists-p (expand-file-name "theme-loaddefs.el" pkg)))
+          ;; Fresh cache is reported up to date, so a second run is a no-op.
+          (should-not (mcg-generate-autoloads))
+          ;; Loading the cache adds the cache dir to load-path and resolves
+          ;; autoload entries relative to it.
+          (should (mcg-load-autoloads))
+          (should mcg-autoloads-loaded)
+          (should (member (file-name-as-directory mcg-autoload-dir) load-path))
+          (should (eq 'ok (mcg-test-autoload-cmd))))
+      (ignore-errors (delete-directory tmp t))
+      (fmakunbound 'mcg-test-autoload-cmd))))
 
 ;;; config-tests.el ends here

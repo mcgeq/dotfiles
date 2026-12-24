@@ -22,8 +22,21 @@ Flymake diagnostics helpers.
 ;;; Code:
 
 (require 'core-lib)
-(require 'flymake)
-(require 'project)
+
+;; Flymake is loaded on demand so this module stays cheap at startup; these
+;; declarations keep the byte compiler quiet about the deferred variables.
+(defvar flymake-diagnostic-functions)
+(defvar flymake-mode)
+(defvar flymake-start-on-save-buffer)
+(defvar flymake-start-on-flymake-mode)
+(defvar flymake-no-changes-timeout)
+
+(declare-function flymake-start "flymake" ())
+(declare-function flymake-show-buffer-diagnostics "flymake" ())
+(declare-function flymake-show-project-diagnostics "flymake" ())
+(declare-function flymake-goto-next-error "flymake" (&optional n interactive))
+(declare-function flymake-goto-prev-error "flymake" (&optional n interactive))
+(declare-function flymake-mode "flymake" (&optional arg))
 #+end_src
 
 ** Options
@@ -46,7 +59,8 @@ Flymake diagnostics helpers.
 (defun mcg-diagnostics--maybe-enable-flymake ()
   "Enable Flymake when the current buffer has diagnostic backends."
   (when (and mcg-diagnostics-enable-flymake
-             flymake-diagnostic-functions
+             (require 'flymake nil t)
+             (bound-and-true-p flymake-diagnostic-functions)
              (not (minibufferp)))
     (flymake-mode 1)))
 #+end_src
@@ -61,8 +75,9 @@ buffer as a standalone file via `clippy-driver' and reports errors unrelated
 to the real Cargo workspace (standalone edition, unresolved dependencies).
 lsp-bridge delivers rust-analyzer diagnostics with full workspace context,
 so Flymake is redundant here."
-  (remove-hook 'flymake-diagnostic-functions #'rust-ts-flymake t)
-  (flymake-mode -1))
+  (when (require 'flymake nil t)
+    (remove-hook 'flymake-diagnostic-functions #'rust-ts-flymake t)
+    (flymake-mode -1)))
 
 (add-hook 'rust-ts-mode-hook #'mcg-diagnostics--rust-ts-disable-builtin-flymake)
 #+end_src
@@ -74,6 +89,7 @@ so Flymake is redundant here."
 (defun mcg-diagnostics-list ()
   "List diagnostics for the current buffer."
   (interactive)
+  (require 'flymake nil t)
   (cond
    ((mcg-diagnostics--consult-flymake-p)
     (consult-flymake))
@@ -86,6 +102,7 @@ so Flymake is redundant here."
 (defun mcg-diagnostics-project ()
   "List diagnostics for the current project."
   (interactive)
+  (require 'flymake nil t)
   (cond
    ((fboundp 'flymake-show-project-diagnostics)
     (flymake-show-project-diagnostics))
@@ -98,6 +115,7 @@ so Flymake is redundant here."
 (defun mcg-diagnostics-next ()
   "Jump to next diagnostic."
   (interactive)
+  (require 'flymake nil t)
   (if (fboundp 'flymake-goto-next-error)
       (flymake-goto-next-error)
     (next-error)))
@@ -106,6 +124,7 @@ so Flymake is redundant here."
 (defun mcg-diagnostics-previous ()
   "Jump to previous diagnostic."
   (interactive)
+  (require 'flymake nil t)
   (if (fboundp 'flymake-goto-prev-error)
       (flymake-goto-prev-error)
     (previous-error)))
@@ -114,31 +133,57 @@ so Flymake is redundant here."
 (defun mcg-diagnostics-toggle-flymake ()
   "Toggle Flymake in the current buffer."
   (interactive)
+  (require 'flymake nil t)
   (if (bound-and-true-p flymake-mode)
       (flymake-mode -1)
     (flymake-mode 1))
-  (message "Flymake %s" (if flymake-mode "enabled" "disabled")))
+  (message "Flymake %s" (if (bound-and-true-p flymake-mode) "enabled" "disabled")))
+
+;;;###autoload
+(defun mcg-diagnostics-show-buffer ()
+  "Show Flymake diagnostics for the current buffer, loading Flymake first."
+  (interactive)
+  (require 'flymake nil t)
+  (if (fboundp 'flymake-show-buffer-diagnostics)
+      (flymake-show-buffer-diagnostics)
+    (user-error "Flymake diagnostics buffer not available")))
+
+;;;###autoload
+(defun mcg-diagnostics-start ()
+  "Start Flymake in the current buffer, loading Flymake first."
+  (interactive)
+  (require 'flymake nil t)
+  (flymake-start))
+
+(defvar-keymap mcg-diagnostics-repeat-map
+  :doc "Repeat map for Flymake diagnostics navigation."
+  :repeat t
+  "n" #'mcg-diagnostics-next
+  "N" #'mcg-diagnostics-previous)
 #+end_src
 
 ** Initialize
 
 #+begin_src emacs-lisp
-(setq flymake-start-on-save-buffer t)
-(setq flymake-start-on-flymake-mode t)
-(setq flymake-no-changes-timeout 0.8)
+;; Apply these the moment Flymake loads, whether through a mode hook or a
+;; diagnostics command; do not pay Flymake's startup cost in this module.
+(with-eval-after-load 'flymake
+  (setq flymake-start-on-save-buffer t)
+  (setq flymake-start-on-flymake-mode t)
+  (setq flymake-no-changes-timeout 0.8))
 
 (add-hook 'prog-mode-hook #'mcg-diagnostics--maybe-enable-flymake)
 (add-hook 'conf-mode-hook #'mcg-diagnostics--maybe-enable-flymake)
 
 (define-prefix-command 'mcg-diagnostics-map)
-(mcg-bind-key "C-c !" 'mcg-diagnostics-map "tools/diagnostics")
-(mcg-bind-key "C-c ! !" #'mcg-diagnostics-list "tools/diagnostics")
-(mcg-bind-key "C-c ! b" #'flymake-show-buffer-diagnostics "tools/diagnostics")
-(mcg-bind-key "C-c ! p" #'mcg-diagnostics-project "tools/diagnostics")
-(mcg-bind-key "C-c ! n" #'mcg-diagnostics-next "tools/diagnostics")
-(mcg-bind-key "C-c ! N" #'mcg-diagnostics-previous "tools/diagnostics")
-(mcg-bind-key "C-c ! s" #'flymake-start "tools/diagnostics")
-(mcg-bind-key "C-c ! m" #'mcg-diagnostics-toggle-flymake "tools/diagnostics")
+(mcg-bind-key "C-c l" 'mcg-diagnostics-map "tools/diagnostics")
+(mcg-bind-key "C-c l l" #'mcg-diagnostics-list "tools/diagnostics")
+(mcg-bind-key "C-c l b" #'mcg-diagnostics-show-buffer "tools/diagnostics")
+(mcg-bind-key "C-c l p" #'mcg-diagnostics-project "tools/diagnostics")
+(mcg-bind-key "C-c l n" #'mcg-diagnostics-next "tools/diagnostics")
+(mcg-bind-key "C-c l N" #'mcg-diagnostics-previous "tools/diagnostics")
+(mcg-bind-key "C-c l s" #'mcg-diagnostics-start "tools/diagnostics")
+(mcg-bind-key "C-c l m" #'mcg-diagnostics-toggle-flymake "tools/diagnostics")
 (mcg-bind-key "M-g f" #'mcg-diagnostics-list "tools/diagnostics")
 
 (mcg-log "diagnostics module configured")

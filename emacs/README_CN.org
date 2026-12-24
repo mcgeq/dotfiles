@@ -183,6 +183,9 @@ emacs/
 | make              | 从 Org 文件生成配置  |
 | make clean        | 清理生成文件         |
 | make test         | 运行所有测试         |
+| make compile-ext  | 字节编译扩展到 .cache/ext-elc |
+| make autoloads    | 生成扩展 autoload 到 .cache/autoloads |
+| make keybindings  | 根据快捷键注册表生成 KEYBINDINGS.org |
 | make generate     | 仅生成仓库内配置，不安装 |
 | make profile-startup | 查看启动模块耗时     |
 | make init         | 初始化 Git 子模块    |
@@ -203,6 +206,22 @@ early-init 安装到用户 Emacs 目录。=make tangle-dir DIR=modules/org= 使�
 #+begin_src sh
 emacs -Q --batch -l emacs/test/run-tests.el -f ert-run-tests-batch-and-exit
 #+end_src
+
+** 扩展缓存
+
+扩展的编译产物和生成文件不会写进 Git 子模块目录，全部放在 =.cache/= 下：
+
+| 命令              | 输出                              | 作用 |
+|-------------------+-----------------------------------+------|
+| make compile-ext  | .cache/ext-elc/                   | 增量字节编译扩展 .el |
+| make clean-ext    |                                   | 清理扩展 .elc 缓存 |
+| make autoloads    | .cache/autoloads/mcg-autoloads.el | 用 loaddefs-generate 为全部扩展生成单一 autoload 文件 |
+| make clean-autoloads |                                | 清理 autoload 缓存 |
+
+=mcg-setup-load-path= 和 =mcg-require-extension= 会把扩展的缓存目录排在源码目录前，
+因此最新的 =.elc= 会优先使用，缺失或编译失败的条目自动回退到源码。启动时
+=mcg-load-autoloads= 只加载已有的 autoload 缓存，不做同步扫描；更新子模块后运行
+=make autoloads= 即可。生成时会跳过主题、测试、文档和示例目录，子模块保持干净。
 
 ** ETAF 应用
 
@@ -354,13 +373,13 @@ make st
 
 | 加载类型 | 加载时机 | 模块 |
 |----------+----------+------|
-| Immediate | 启动时 | 首屏必需项：font、ef-themes、mode-line、nerd-icons、pulsar、编辑默认值、minibuffer 基础、project/diagnostics 基础 |
-| Idle | 空闲 2 秒后 | 视觉外壳和重/按需工具：holo-layer、vundo、yasnippet、compile、blink-search、dirvish、tramp、org、magit、clutch、lsp-bridge、color-rg、majutsu、vale |
+| Immediate | 启动时 | 首屏必需项：font、ef-themes、mode-line、nerd-icons、编辑默认值、minibuffer 基础、project/diagnostics 基础 |
+| Idle | 空闲 2 秒后，按预算分批加载 | 视觉外壳和重/按需工具：pulsar、holo-layer、hl-todo、vundo、yasnippet、compile、blink-search、dirvish、tramp、org、magit、clutch、lsp-bridge、color-rg、majutsu、vale、embark、pyim |
 | Deferred | 按需触发 | 有文件类型触发器的语言与写作模块，例如 python、cpp、zig、web 和 markdown |
 
 部分 idle 模块会在模块加载前暴露轻量 lazy command entry。按键入口启动后立即可用，
 但背后的模块会在首次调用时加载。这样既保留启动速度，也避免 compile、magit、vundo、
-blink-search、color-rg、dirvish、org capture、clutch、majutsu 这些高频入口在启动初期出现按键空窗。
+blink-search、color-rg、dirvish、org capture、clutch、majutsu、embark、hl-todo、pyim 这些高频入口在启动初期出现按键空窗。
 
 这九组快捷键统一声明在 =config-org/core/core-bindings.org= 中。延迟入口和模块正式初始化
 都通过 =mcg-bind-module-commands= 安装绑定，修改这些按键时只需维护共享声明。
@@ -448,24 +467,26 @@ M-x mcg-list-modules
 声明的启用状态和加载元数据为准。最后使用 =-module= 时，会移除其启用记录、
 加载顺序和元数据，避免同时处于启用与禁用状态。
 
-重复初始化 idle 加载会替换旧计时器，每次回调处理一个队列项，队列耗尽后
-清空计时器引用。加载失败会保留错误记录，显式重新加入失败模块即可重试。
+重复初始化 idle 加载会替换旧计时器；每次回调在 `mcg-idle-load-batch-budget` 预算内
+连续处理队列项，队列未空则按 `mcg-idle-load-continue-delay` 安排下一批，耗尽后清空
+计时器引用。加载失败会保留错误记录，显式重新加入失败模块即可重试。
 
 #+begin_src emacs-lisp
 (mcg! :ui
-      font ef-themes mode-line nerd-icons pulsar
+      font ef-themes mode-line nerd-icons
+      (pulsar :load idle)
       (holo-layer :load idle)
 
       :editor
-      defaults hl-todo ibuffer (vundo :load idle) mwim treesit format
+      defaults (hl-todo :load idle) ibuffer (vundo :load idle) mwim treesit format
       (dirvish :load idle)
       
       :completion
-      consult marginalia vertico orderless embark pinyinlib
+      consult marginalia vertico orderless (embark :load idle) pinyinlib
       nerd-icons-completion (yasnippet :load idle)
       
       :tools
-      project (compile :load idle) diagnostics posframe sort-tab auto-save
+      project (compile :load idle) diagnostics posframe (pyim :load idle) sort-tab auto-save
       (tramp :load idle)
       (blink-search :load idle)
       (magit :load idle)
@@ -531,7 +552,8 @@ M-x mcg-list-modules
 
 所有自定义绑定使用 =C-c= 前缀（用户保留区），并通过集中快捷键注册表登记。
 
-完整的全局与 mode-local 快捷键参考见 =KEYBINDINGS.org=。
+完整的全局与 mode-local 快捷键参考见 =KEYBINDINGS.org=。该文件由快捷键注册表
+自动生成，改动键位后运行 =make keybindings= 重新生成即可，不要手工编辑。
 
 高频 idle 模块使用 lazy command entry：compile、magit、vundo、blink-search、color-rg、
 dirvish、org capture、clutch、majutsu 的按键启动后立即可用，对应模块在首次调用时加载。
@@ -551,6 +573,11 @@ dirvish、org capture、clutch、majutsu 的按键启动后立即可用，对应
 (mcg-list-keybindings my-mode-map)
 #+end_src
 
+新代码用 Emacs 内置的 =keymap-set=、=define-keymap=、=defvar-keymap= 定义 map，
+用户可见的全局和模式局部键位统一通过 =mcg-bind-key= 登记，以便检测冲突并生成文档。
+注册表内部同样用 =keymap-set= 安装键位；=config-org/= 中已经不再使用
+=define-key= / =global-set-key=。
+
 生成本轮配置后，建议重启 Emacs，以实际 keymap 身份重新登记。旧版扁平注册表没有保存
 目标 keymap，兼容导入只能把旧记录视为全局绑定。
 
@@ -561,13 +588,13 @@ dirvish、org capture、clutch、majutsu 的按键启动后立即可用，对应
 | C-c g   | Git (Magit)    |
 | C-c p   | 项目           |
 | C-c c   | 编译/build     |
-| C-c !   | 诊断           |
+| C-c l   | 诊断           |
 | C-c h   | 帮助           |
 | C-c s   | 搜索           |
 | C-c r   | LSP 动作/格式化 |
 | C-c t   | 标签页         |
 | C-c n   | 笔记/Org       |
-| C-c ;   | Clutch 数据库工具 |
+| C-c q   | Clutch 数据库工具 |
 | M-g     | 跳转与诊断     |
 
 在 Python 项目中，=C-c c t= 和 =C-c c R= 会复用
@@ -623,12 +650,10 @@ Org Babel LSP 支持都需要显式开启，分别由 =mcg-lsp-enable-inlay-hint
 
 | 快捷键  | 描述                       |
 |---------+----------------------------|
-| C-c b b | 切换缓冲区 (consult)       |
 | C-c b i | 打开 ibuffer               |
 | C-c b p | 打开项目 ibuffer           |
 | C-c b m | 切换书签                   |
 | C-c b r | 打开最近文件               |
-| C-c f f | 查找文件                   |
 
 完整快捷键参考见 =KEYBINDINGS.org=；在 Emacs 中也可以按 =C-h K=。
 

@@ -73,17 +73,17 @@ Options: 'any, nil, or specific key.")
 (defun mcg--setup-vertico-keybindings ()
   "Setup Vertico keybindings."
   (when (and (featurep 'vertico) (boundp 'vertico-map))
-    (define-key vertico-map (kbd "<tab>") #'vertico-insert)
-    (define-key vertico-map (kbd "<escape>") #'vertico-exit)
-    (define-key vertico-map (kbd "RET") #'vertico-exit)
-    (define-key vertico-map (kbd "C-M-n") #'vertico-next-group)
-    (define-key vertico-map (kbd "C-M-p") #'vertico-previous-group)
-    (define-key vertico-map (kbd "M-<") #'vertico-first)
-    (define-key vertico-map (kbd "M->") #'vertico-last)
+    (mcg-bind-key "<tab>" #'vertico-insert "completion/vertico" vertico-map)
+    (mcg-bind-key "<escape>" #'vertico-exit "completion/vertico" vertico-map)
+    (mcg-bind-key "RET" #'vertico-exit "completion/vertico" vertico-map)
+    (mcg-bind-key "C-M-n" #'vertico-next-group "completion/vertico" vertico-map)
+    (mcg-bind-key "C-M-p" #'vertico-previous-group "completion/vertico" vertico-map)
+    (mcg-bind-key "M-<" #'vertico-first "completion/vertico" vertico-map)
+    (mcg-bind-key "M->" #'vertico-last "completion/vertico" vertico-map)
 
     ;; vertico-directory keybindings
     (when (featurep 'vertico-directory)
-      (define-key vertico-map (kbd "DEL") #'vertico-directory-delete-char))))
+      (mcg-bind-key "DEL" #'vertico-directory-delete-char "completion/vertico" vertico-map))))
 #+end_src
 
 ** Initialize

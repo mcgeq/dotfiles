@@ -4,13 +4,15 @@
 
 * Core Autoload Module
 
-本模块为 MCG Emacs 配置系统提供自动加载生成功能。它扫描扩展目录中的 =;;;###autoload= 标记，并生成可在启动时加载的自动加载文件。
+本模块为 MCG Emacs 配置系统提供自动加载生成功能。它扫描扩展目录中的 =;;;###autoload= 标记，
+用 Emacs 内置的 =loaddefs-generate= 一次性生成统一的自动加载文件，缓存到
+=.cache/autoloads/mcg-autoloads.el=。
 
 自动加载系统支持：
-- 扫描扩展中的自动加载定义
-- 生成合并的自动加载文件
-- 缓存自动加载以加快启动速度
-- 与 Borg 包管理集成
+- 扫描扩展中的自动加载定义（排除测试、文档、主题文件）
+- 用 =loaddefs-generate= 生成单个合并的自动加载文件
+- 缓存结果并在启动时按需加载
+- 生成过程不向扩展子模块目录写入任何文件
 
 ** File Header
 
@@ -22,15 +24,16 @@
 ;; Keywords: configuration, autoload
 
 ;;; Commentary:
-;; This module provides autoload generation for extensions in the MCG Emacs
-;; configuration system. It scans extension directories for ;;;###autoload
-;; cookies and generates autoload files that can be loaded at startup.
+;; Autoload generation for extensions in the MCG Emacs configuration.
+;; Scanning is delegated to Emacs' own `loaddefs-generate', the same
+;; machinery package.el and Emacs itself use; this module only decides
+;; which extension files to scan, where to write the output, and when to
+;; regenerate or load it.
 ;;
-;; The autoload system supports:
-;; - Scanning extensions for autoload definitions
-;; - Generating consolidated autoload files
-;; - Caching autoloads for faster startup
-;; - Integration with Borg package management
+;; Output lives at .cache/autoloads/mcg-autoloads.el.  The generated file
+;; records autoload entries with paths relative to that directory, so the
+;; cache directory must be on `load-path' when the autoloads are loaded
+;; (handled by `mcg-load-autoloads').
 
 ;;; Code:
 #+end_src
@@ -41,12 +44,8 @@
 (require 'core-bootstrap)
 (require 'core-lib)
 (require 'cl-lib)
-
-;; Use loaddefs-gen for Emacs 29+, fall back to autoload for older versions
-(if (and (fboundp 'loaddefs-generate)
-         (>= emacs-major-version 29))
-    (require 'loaddefs-gen)
-  (require 'autoload))
+(require 'seq)
+(require 'loaddefs-gen)
 #+end_src
 
 ** Autoload Variables
@@ -54,20 +53,24 @@
 自动加载系统的配置变量。
 
 #+begin_src emacs-lisp
+(defvar mcg-autoload-dir nil
+  "Directory holding generated autoload files.
+Located at .cache/autoloads/ under mcg-cache-dir.")
+
 (defvar mcg-autoload-file nil
   "Path to the generated autoload file.
 Set during initialization based on mcg-cache-dir.")
 
 (defvar mcg-autoload-timestamp-file nil
   "Path to the autoload timestamp file.
-Used to track when autoloads were last generated.")
+Used to record when autoloads were last generated.")
 
 (defvar mcg-autoload-excluded-dirs
-  '(".git" ".github" "test" "tests" "doc" "docs" "examples")
+  '(".git" ".github" "test" "tests" "doc" "docs" "examples" "snippets" "data")
   "List of directory names to exclude when scanning for autoloads.")
 
 (defvar mcg-autoload-excluded-files
-  '("-test.el" "-tests.el" "-pkg.el")
+  '("-test.el" "-tests.el" "-pkg.el" "-theme.el")
   "List of file suffixes to exclude when scanning for autoloads.")
 
 (defvar mcg-autoloads-loaded nil
@@ -81,13 +84,13 @@ Used to track when autoloads were last generated.")
 #+begin_src emacs-lisp
 (defun mcg-autoload-init ()
   "Initialize autoload file paths.
-Sets up paths for the autoload file and timestamp file."
+Sets up paths for the autoload directory and generated files."
   (unless mcg-cache-dir
     (mcg-init-paths))
-  (setq mcg-autoload-file
-        (expand-file-name "mcg-autoloads.el" mcg-cache-dir))
+  (setq mcg-autoload-dir (expand-file-name "autoloads/" mcg-cache-dir))
+  (setq mcg-autoload-file (expand-file-name "mcg-autoloads.el" mcg-autoload-dir))
   (setq mcg-autoload-timestamp-file
-        (expand-file-name "mcg-autoloads.timestamp" mcg-cache-dir)))
+        (expand-file-name "mcg-autoloads.timestamp" mcg-autoload-dir)))
 #+end_src
 
 ** Extension Scanning
@@ -116,18 +119,17 @@ Sets up paths for the autoload file and timestamp file."
 #+begin_src emacs-lisp
 (defun mcg--find-el-files-for-autoload (dir)
   "Find all .el files in DIR suitable for autoload generation.
-Excludes test files, package files, and hidden files."
+Excludes test files, package files, theme files, and hidden files."
   (let ((files nil))
     (when (and (file-directory-p dir)
                (not (mcg--autoload-excluded-dir-p dir)))
       ;; Get .el files in this directory
-      (dolist (file (directory-files dir t "\\.el$"))
+      (dolist (file (directory-files dir t "\\.el\\'"))
         (unless (mcg--autoload-excluded-file-p file)
           (push file files)))
       ;; Recurse into subdirectories
-      (dolist (subdir (directory-files dir t "^[^.]"))
-        (when (and (file-directory-p subdir)
-                   (not (mcg--autoload-excluded-dir-p subdir)))
+      (dolist (subdir (directory-files dir t "\\`[^.]"))
+        (when (file-directory-p subdir)
           (setq files (append files (mcg--find-el-files-for-autoload subdir))))))
     files))
 
@@ -146,15 +148,21 @@ Returns a list of absolute file paths."
 
 自动加载文件生成功能。
 
-*** Check for Autoload Cookies
+*** Source Directories and Exclusions
 
 #+begin_src emacs-lisp
-(defun mcg--file-has-autoloads-p (file)
-  "Check if FILE contains any ;;;###autoload cookies."
-  (with-temp-buffer
-    (insert-file-contents file)
-    (goto-char (point-min))
-    (re-search-forward "^;;;###autoload" nil t)))
+(defun mcg-autoload--source-dirs (files)
+  "Return unique directories containing FILES, in stable order."
+  (sort (delete-dups (mapcar #'file-name-directory files)) #'string<))
+
+(defun mcg-autoload--excluded-files (files)
+  "Return extension files under the extensions tree that are not in FILES.
+Theme files are excluded because their `;;;###theme-autoload' cookies make
+`loaddefs-generate' write a `theme-loaddefs.el' next to the sources, which
+would dirty the extension submodules."
+  (let ((all (and (file-directory-p mcg-extensions-dir)
+                  (directory-files-recursively mcg-extensions-dir "\\.el\\'"))))
+    (cl-set-difference all files :test #'equal)))
 #+end_src
 
 *** Generate Autoloads
@@ -162,77 +170,35 @@ Returns a list of absolute file paths."
 #+begin_src emacs-lisp
 (defun mcg-generate-autoloads (&optional force)
   "Generate autoloads for all extensions.
-If FORCE is non-nil, regenerate even if autoloads are up to date.
+If FORCE is non-nil, regenerate even if the cache is up to date.
 Returns t if autoloads were generated, nil otherwise."
   (interactive "P")
   (mcg-autoload-init)
-
   (let ((files (mcg-list-extension-files))
-        (generated-count 0)
         (start-time (current-time)))
-
-    (if (null files)
-        (progn
-          (mcg-log-warning "No extension files found for autoload generation")
-          nil)
-
-      ;; Check if regeneration is needed
-      (if (and (not force)
-               (mcg--autoloads-up-to-date-p files))
-          (progn
-            (mcg-log "Autoloads are up to date")
-            nil)
-
-        ;; Generate autoloads
-        (mcg-log "Generating autoloads for %d files..." (length files))
-
-        ;; Create or clear the autoload file
-        (with-temp-file mcg-autoload-file
-          (insert ";; -*- lexical-binding: t; -*-\n")
-          (insert ";; MCG Autoloads - Auto-generated, do not edit\n")
-          (insert (format ";; Generated: %s\n" (current-time-string)))
-          (insert (format ";; Files scanned: %d\n\n" (length files)))
-          (insert "(provide 'mcg-autoloads)\n\n"))
-
-        ;; Process each file
-        (dolist (file files)
-          (when (mcg--file-has-autoloads-p file)
-            (condition-case err
-                (progn
-                  (mcg--generate-autoloads-for-file file)
-                  (setq generated-count (1+ generated-count)))
-              (error
-               (mcg-log-warning "Failed to generate autoloads for %s: %s"
-                                file (error-message-string err))))))
-
-        ;; Update timestamp
-        (mcg--update-autoload-timestamp)
-
-        (let ((elapsed (float-time (time-subtract (current-time) start-time))))
-          (mcg-log "Generated autoloads for %d files in %.2fs"
-                   generated-count elapsed)
-          (message "MCG: Generated autoloads for %d files in %.2fs"
-                   generated-count elapsed))
-
-        t))))
-#+end_src
-
-*** Generate Autoloads for Single File
-
-#+begin_src emacs-lisp
-(defun mcg--generate-autoloads-for-file (file)
-  "Generate autoloads for FILE and append to mcg-autoload-file."
-  (let ((backup-inhibited t))
-    (if (and (fboundp 'loaddefs-generate)
-             (>= emacs-major-version 29))
-        ;; Use modern loaddefs-generate for Emacs 29+
-        (loaddefs-generate (file-name-directory file)
-                           mcg-autoload-file
-                           nil nil nil t)
-      ;; Fall back to update-file-autoloads for older Emacs
-      (let ((generated-autoload-file mcg-autoload-file)
-            (autoload-timestamps nil))
-        (update-file-autoloads file t mcg-autoload-file)))))
+    (cond
+     ((null files)
+      (mcg-log-warning "No extension files found for autoload generation")
+      nil)
+     ((and (not force) (mcg--autoloads-up-to-date-p files))
+      (mcg-log "Autoloads are up to date")
+      nil)
+     (t
+      (mcg-log "Generating autoloads for %d files..." (length files))
+      (make-directory mcg-autoload-dir t)
+      (loaddefs-generate
+       (mcg-autoload--source-dirs files)
+       mcg-autoload-file
+       (mcg-autoload--excluded-files files)
+       (format ";; MCG autoloads for %d extension files, generated %s\n"
+               (length files) (format-time-string "%Y-%m-%d %H:%M:%S"))
+       nil t)
+      (mcg--update-autoload-timestamp)
+      (let ((elapsed (float-time (time-subtract (current-time) start-time))))
+        (mcg-log "Generated autoloads for %d files in %.2fs" (length files) elapsed)
+        (message "MCG: Generated autoloads for %d files in %.2fs"
+                 (length files) elapsed))
+      t))))
 #+end_src
 
 ** Autoload Timestamp Management
@@ -255,8 +221,6 @@ Returns t if autoloads were generated, nil otherwise."
 Returns t if the autoload file exists and is newer than all source files."
   (and mcg-autoload-file
        (file-exists-p mcg-autoload-file)
-       mcg-autoload-timestamp-file
-       (file-exists-p mcg-autoload-timestamp-file)
        (let ((autoload-time (file-attribute-modification-time
                              (file-attributes mcg-autoload-file)))
              (newest-source (mcg--get-newest-file-time files)))
@@ -264,7 +228,7 @@ Returns t if the autoload file exists and is newer than all source files."
               (time-less-p newest-source autoload-time)))))
 
 (defun mcg--update-autoload-timestamp ()
-  "Update the autoload timestamp file."
+  "Record the current time in the autoload timestamp file."
   (when mcg-autoload-timestamp-file
     (with-temp-file mcg-autoload-timestamp-file
       (insert (format-time-string "%Y-%m-%d %H:%M:%S")))))
@@ -277,29 +241,29 @@ Returns t if the autoload file exists and is newer than all source files."
 #+begin_src emacs-lisp
 (defun mcg-load-autoloads (&optional regenerate)
   "Load the generated autoloads file.
-If REGENERATE is non-nil, regenerate autoloads first if needed.
-Returns t if autoloads were loaded successfully."
+When REGENERATE is non-nil, regenerate them first.  Startup calls this
+without arguments: it only loads an existing cache and never triggers a
+synchronous scan.  Returns t when autoloads were loaded."
   (interactive "P")
   (mcg-autoload-init)
-
-  ;; Regenerate if requested or if file doesn't exist
-  (when (or regenerate
-            (not (file-exists-p mcg-autoload-file)))
+  (when regenerate
     (mcg-generate-autoloads))
-
-  ;; Load the autoloads
-  (if (file-exists-p mcg-autoload-file)
-      (condition-case err
-          (progn
-            (load mcg-autoload-file nil t)
-            (setq mcg-autoloads-loaded t)
-            (mcg-log "Loaded autoloads from %s" mcg-autoload-file)
-            t)
-        (error
-         (mcg-log-error "Failed to load autoloads: %s" (error-message-string err))
-         nil))
-    (mcg-log-warning "Autoload file not found: %s" mcg-autoload-file)
-    nil))
+  (cond
+   ((not (file-exists-p mcg-autoload-file))
+    (mcg-log "Autoload cache not found: %s" mcg-autoload-file)
+    nil)
+   (t
+    ;; Autoload entries use paths relative to this directory.
+    (add-to-list 'load-path (file-name-as-directory mcg-autoload-dir))
+    (condition-case err
+        (progn
+          (load mcg-autoload-file nil t)
+          (setq mcg-autoloads-loaded t)
+          (mcg-log "Loaded autoloads from %s" mcg-autoload-file)
+          t)
+      (error
+       (mcg-log-error "Failed to load autoloads: %s" (error-message-string err))
+       nil)))))
 #+end_src
 
 ** Autoload Commands
@@ -308,7 +272,7 @@ Returns t if autoloads were loaded successfully."
 
 #+begin_src emacs-lisp
 (defun mcg-regenerate-autoloads ()
-  "Force regeneration of autoloads."
+  "Force regeneration of autoloads and reload them."
   (interactive)
   (mcg-generate-autoloads t)
   (mcg-load-autoloads))
@@ -317,48 +281,33 @@ Returns t if autoloads were loaded successfully."
   "Display information about the autoload system."
   (interactive)
   (mcg-autoload-init)
-  (let ((buf (get-buffer-create "*MCG Autoloads*")))
+  (let ((buf (get-buffer-create "*MCG Autoloads*"))
+        (files (mcg-list-extension-files)))
     (with-current-buffer buf
       (erase-buffer)
       (insert "=== MCG Autoload System ===\n\n")
+      (insert (format "Autoload dir: %s\n" mcg-autoload-dir))
       (insert (format "Autoload file: %s\n" mcg-autoload-file))
-      (insert (format "  Exists: %s\n" (if (and mcg-autoload-file
-                                                (file-exists-p mcg-autoload-file))
-                                           "yes" "no")))
-      (insert (format "Timestamp file: %s\n" mcg-autoload-timestamp-file))
-      (insert (format "  Exists: %s\n" (if (and mcg-autoload-timestamp-file
-                                                (file-exists-p mcg-autoload-timestamp-file))
-                                           "yes" "no")))
+      (insert (format "  Exists: %s\n" (if (file-exists-p mcg-autoload-file) "yes" "no")))
+      (insert (format "  Up to date: %s\n"
+                      (if (mcg--autoloads-up-to-date-p files) "yes" "no")))
       (insert (format "Autoloads loaded: %s\n\n" (if mcg-autoloads-loaded "yes" "no")))
-
-      ;; Show extension files count
-      (let ((files (mcg-list-extension-files)))
-        (insert (format "Extension files found: %d\n" (length files)))
-        (let ((with-autoloads 0))
-          (dolist (file files)
-            (when (mcg--file-has-autoloads-p file)
-              (setq with-autoloads (1+ with-autoloads))))
-          (insert (format "Files with autoloads: %d\n\n" with-autoloads))))
-
-      ;; Show excluded patterns
-      (insert "Excluded directories:\n")
+      (insert (format "Extension files scanned: %d\n" (length files)))
+      (when (file-exists-p mcg-autoload-file)
+        (let ((entries 0))
+          (with-temp-buffer
+            (insert-file-contents mcg-autoload-file)
+            (goto-char (point-min))
+            (while (re-search-forward "^(autoload '" nil t)
+              (setq entries (1+ entries))))
+          (insert (format "Autoload entries: %d\n" entries))))
+      (insert "\nExcluded directories:\n")
       (dolist (dir mcg-autoload-excluded-dirs)
         (insert (format "  %s\n" dir)))
       (insert "\nExcluded file suffixes:\n")
       (dolist (suffix mcg-autoload-excluded-files)
         (insert (format "  %s\n" suffix))))
     (display-buffer buf)))
-#+end_src
-
-** Integration with Borg
-
-与 Borg 包管理器的集成。
-
-#+begin_src emacs-lisp
-(defun mcg-autoload-after-borg-build ()
-  "Regenerate autoloads after Borg builds packages.
-This function can be added to borg-build-hook."
-  (mcg-generate-autoloads t))
 #+end_src
 
 ** Initialization
@@ -368,7 +317,7 @@ This function can be added to borg-build-hook."
 #+begin_src emacs-lisp
 (defun mcg-autoload-setup ()
   "Set up the autoload system.
-Initializes paths and optionally loads existing autoloads."
+Initializes paths and logs readiness."
   (mcg-autoload-init)
   (mcg-log "Autoload system initialized"))
 #+end_src

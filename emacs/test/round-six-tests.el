@@ -111,6 +111,38 @@
           (should (member '(:test . alpha) mcg-idle-loaded-modules)))
       (when (timerp mcg-idle-load-timer) (cancel-timer mcg-idle-load-timer)))))
 
+(ert-deftest mcg-round-six-idle-batch-drains-queue-within-budget ()
+  (let ((mcg-idle-load-modules '((:test . alpha) (:test . beta) (:test . gamma)))
+        (mcg-idle-loaded-modules nil)
+        (mcg-idle-load-timer nil)
+        (mcg-idle-load-batch-budget 0.5)
+        (mcg-idle-load-continue-delay 0.05)
+        calls)
+    (unwind-protect
+        (cl-letf (((symbol-function 'mcg-load-module)
+                   (lambda (_category module)
+                     (push module calls)
+                     (not (eq module 'beta)))))
+          (mcg--idle-load-batch)
+          (should (equal (reverse calls) '(alpha beta gamma)))
+          (should (equal mcg-idle-loaded-modules
+                         '((:test . gamma) (:test . alpha))))
+          (should-not (timerp mcg-idle-load-timer)))
+      (when (timerp mcg-idle-load-timer) (cancel-timer mcg-idle-load-timer)))))
+
+(ert-deftest mcg-round-six-idle-batch-reschedules-remaining-modules ()
+  (let ((mcg-idle-load-modules '((:test . alpha) (:test . beta)))
+        (mcg-idle-loaded-modules nil)
+        (mcg-idle-load-timer nil)
+        (mcg-idle-load-batch-budget 0.0)
+        (mcg-idle-load-continue-delay 0.05))
+    (unwind-protect
+        (cl-letf (((symbol-function 'mcg-load-module) (lambda (&rest _) t)))
+          (mcg--idle-load-batch)
+          (should (equal mcg-idle-load-modules '((:test . beta))))
+          (should (timerp mcg-idle-load-timer)))
+      (when (timerp mcg-idle-load-timer) (cancel-timer mcg-idle-load-timer)))))
+
 (ert-deftest mcg-round-six-default-declarations-have-files-and-deferred-triggers ()
   (mcg-test-round-six-registry
     (with-temp-buffer

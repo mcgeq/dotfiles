@@ -190,6 +190,9 @@ emacs/
 | make generate     | Generate repository-local config without installation |
 | make clean        | Clean generated files          |
 | make test         | Generate config and run all tests |
+| make compile-ext  | Byte-compile extensions into .cache/ext-elc |
+| make autoloads    | Generate extension autoloads into .cache/autoloads |
+| make keybindings  | Regenerate KEYBINDINGS.org from the keybinding registry |
 | make profile-startup | Show startup module load times |
 | make init         | Initialize Git Submodules      |
 | make st           | Check package status           |
@@ -210,6 +213,26 @@ After generation, tests can also run from the repository root:
 #+begin_src sh
 emacs -Q --batch -l emacs/test/run-tests.el -f ert-run-tests-batch-and-exit
 #+end_src
+
+** Extension Caches
+
+Extensions are never compiled into or written inside their Git submodule
+directories. All derived files live under =.cache/=:
+
+| Command            | Output                            | Purpose |
+|--------------------+-----------------------------------+---------|
+| make compile-ext   | .cache/ext-elc/                   | Byte-compile extension .el files incrementally |
+| make clean-ext     |                                   | Remove the extension .elc cache |
+| make autoloads     | .cache/autoloads/mcg-autoloads.el | Generate one autoloads file for all extensions via loaddefs-generate |
+| make clean-autoloads |                                 | Remove the autoloads cache |
+
+=mcg-setup-load-path= and =mcg-require-extension= put an extension's cache
+directory ahead of its source directory, so a current =.elc= wins and a missing
+or failed entry falls back to source transparently. At startup
+=mcg-load-autoloads= loads an existing autoloads cache but never scans
+synchronously; run =make autoloads= after updating submodules. Theme, test,
+doc, and example directories are excluded during generation so submodules stay
+clean.
 
 ** ETAF Applications
 
@@ -363,19 +386,20 @@ Use =mcg!= macro in =init.org= to declare enabled modules:
 
 #+begin_src emacs-lisp
 (mcg! :ui
-      font ef-themes mode-line nerd-icons pulsar
+      font ef-themes mode-line nerd-icons
+      (pulsar :load idle)
       (holo-layer :load idle)
 
       :editor
-      defaults hl-todo ibuffer (vundo :load idle) mwim treesit format
+      defaults (hl-todo :load idle) ibuffer (vundo :load idle) mwim treesit format
       (dirvish :load idle)
       
       :completion
-      consult marginalia vertico orderless embark pinyinlib
+      consult marginalia vertico orderless (embark :load idle) pinyinlib
       nerd-icons-completion (yasnippet :load idle)
       
       :tools
-      project (compile :load idle) diagnostics posframe sort-tab auto-save
+      project (compile :load idle) diagnostics posframe (pyim :load idle) sort-tab auto-save
       (tramp :load idle)
       (blink-search :load idle)
       (magit :load idle)
@@ -435,8 +459,8 @@ buffer can appear early while heavier or on-demand tools finish loading later:
 
 | Loading Type | When Loaded | Modules |
 |--------------+-------------+---------|
-| Immediate    | At startup  | first-frame essentials: font, ef-themes, mode-line, nerd-icons, pulsar, editor defaults, minibuffer basics, project/diagnostics basics |
-| Idle         | After 2s idle | visual chrome and heavy/on-demand tools: holo-layer, vundo, yasnippet, compile, blink-search, dirvish, tramp, org, magit, clutch, lsp-bridge, color-rg, majutsu, vale |
+| Immediate    | At startup  | first-frame essentials: font, ef-themes, mode-line, nerd-icons, editor defaults, minibuffer basics, project/diagnostics basics |
+| Idle         | After 2s idle, drained in budgeted slices | visual chrome and heavy/on-demand tools: pulsar, holo-layer, hl-todo, vundo, yasnippet, compile, blink-search, dirvish, tramp, org, magit, clutch, lsp-bridge, color-rg, majutsu, vale, embark, pyim |
 | Deferred     | On demand   | trigger-backed language and writing modules such as python, cpp, zig, web, and markdown |
 
 Within one =mcg!= declaration, repeated category/module pairs retain their first
@@ -447,7 +471,7 @@ Some idle modules expose lightweight lazy command entries before the module is
 loaded. The command keys are available immediately, but the backing module is
 loaded on first use. This keeps startup fast while avoiding an early keybinding
 gap for compile, magit, vundo, blink-search, color-rg, dirvish, org capture,
-clutch, and majutsu.
+clutch, majutsu, embark, hl-todo, and pyim.
 
 These nine groups share their declarations in =config-org/core/core-bindings.org=.
 Both lazy entry points and initialized modules use =mcg-bind-module-commands=;
@@ -478,7 +502,11 @@ the current idle queue without mixing third-party warnings into the report.
 ** Idle Loading Configuration
 
 Non-essential modules are loaded during idle time to speed up startup. The
-default strategy lives next to each module declaration in =config-org/init.org=:
+first slice runs `mcg-idle-load-delay` seconds after Emacs goes idle; later
+slices run every `mcg-idle-load-continue-delay` seconds and each slice is
+bounded by `mcg-idle-load-batch-budget`, so the queue drains quickly without
+freezing the UI on a heavy module. The default strategy lives next to each
+module declaration in =config-org/init.org=:
 
 #+begin_src emacs-lisp
 (mcg!
@@ -546,12 +574,18 @@ The configuration uses a centralized keybinding registry system for conflict det
 ** Using the Registry
 
 #+begin_src emacs-lisp
-;; Register a keybinding (instead of global-set-key)
-(mcg-bind-key "C-c s l" consult-line "init-keybindings")
+;; Register a keybinding
+(mcg-bind-key "C-c s l" #'consult-line "init-keybindings")
 
-;; With optional keymap
-(mcg-bind-key "C-c C-b" eval-buffer "init-keybindings" emacs-lisp-mode-map)
+;; With optional keymap (mode-local bindings are registered too)
+(mcg-bind-key "C-c C-b" #'eval-buffer "init-keybindings" emacs-lisp-mode-map)
 #+end_src
+
+New code defines maps with Emacs' own built-ins (=keymap-set=, =define-keymap=,
+=defvar-keymap=) and routes user-facing keys through =mcg-bind-key= so conflicts
+are detected and the reference stays accurate. The registry installs entries
+with =keymap-set= internally; =define-key= / =global-set-key= are no longer used
+in =config-org/=.
 
 ** Conflict Detection
 
@@ -630,7 +664,8 @@ All custom bindings use the =C-c= prefix (user reserved area) and are registered
 through the central keybinding registry.
 
 See =KEYBINDINGS.org= for the standalone global and mode-local keybinding
-reference.
+reference. It is generated from the keybinding registry; run =make keybindings=
+after changing bindings instead of editing it by hand.
 
 High-frequency idle modules use lazy command entries: compile, magit, vundo,
 blink-search, color-rg, dirvish, org capture, clutch, and majutsu keys are
@@ -665,13 +700,13 @@ did not retain the original target maps.
 | C-c g   | Git (Magit)      |
 | C-c p   | Project          |
 | C-c c   | Compile/build    |
-| C-c !   | Diagnostics      |
+| C-c l   | Diagnostics      |
 | C-c h   | Help             |
 | C-c s   | Search           |
 | C-c r   | LSP actions/format |
 | C-c t   | Tabs             |
 | C-c n   | Notes/Org        |
-| C-c ;   | Clutch database tools |
+| C-c q   | Clutch database tools |
 | M-g     | Goto and diagnostics |
 
 For Python projects, =C-c c t= and =C-c c R= reuse
@@ -732,12 +767,10 @@ dispatcher.
 
 | Key     | Description                    |
 |---------+--------------------------------|
-| C-c b b | Switch buffer (consult)        |
 | C-c b i | Open ibuffer                   |
 | C-c b p | Open project ibuffer           |
 | C-c b m | Switch bookmark                |
 | C-c b r | Open recent file               |
-| C-c f f | Find file                      |
 
 ** Help
 

@@ -37,7 +37,7 @@
     ;; Enable marginalia-mode
     (marginalia-mode 1)
     ;; Keybinding for cycling annotation levels
-    (define-key minibuffer-local-map (kbd "M-A") #'marginalia-cycle)
+    (mcg-bind-key "M-A" #'marginalia-cycle "completion/marginalia" minibuffer-local-map)
     (mcg-bind-key "M-A" #'marginalia-cycle "completion/marginalia")
     (mcg-log "marginalia configured")))
 

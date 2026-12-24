@@ -91,17 +91,26 @@
 
 #+begin_src emacs-lisp
 (defun mcg/toggle-pyim ()
-  "Toggle pyim input method on and off."
+  "Toggle the active input method, loading pyim when invoked lazily.
+
+`C-\\' is bound to this command through the module lazy-command table, so
+the first press loads the idle pyim module before `toggle-input-method'
+runs.  Using `toggle-input-method' keeps the stock behaviour when another
+input method is configured."
   (interactive)
-  (if (and (boundp 'current-input-method) current-input-method)
-      (deactivate-input-method)
-    (activate-input-method "pyim")))
+  (call-interactively #'toggle-input-method))
 #+end_src
 
 ** Initialize
 
+`init-pyim.el` is declared idle in `init.org`; `C-\` is exposed from
+startup by the lazy command row in `core-bindings.org`.  The `C-\`
+override is registered here as well so loading this file directly (tests,
+REPL, `mcg-load-module`) behaves the same as a normal startup.
+
 #+begin_src emacs-lisp
 (mcg--setup-pyim)
+(mcg-bind-key "C-\\" #'mcg/toggle-pyim "tools/pyim")
 #+end_src
 
 ** Provide
