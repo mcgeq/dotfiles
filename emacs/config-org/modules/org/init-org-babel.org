@@ -25,6 +25,15 @@ Org Babel - code block execution support.
 (require 'org)
 (require 'ob-core)
 (require 'ob-tangle)
+
+;; The ob-zig shim lives in site-lisp/extensions/org/zig.  The full startup
+;; index adds every extension directory to `load-path'; this fallback keeps
+;; direct module loading and the test runner working as well.
+(when (and (boundp 'mcg-emacs-dir) mcg-emacs-dir)
+  (let ((dir (expand-file-name "site-lisp/extensions/org/zig" mcg-emacs-dir)))
+    (when (file-directory-p dir)
+      (add-to-list 'load-path (file-name-as-directory dir)))))
+(require 'ob-zig)
 #+end_src
 
 ** Basic Configuration
@@ -174,44 +183,14 @@ Jupyter adds `jupyter-python' when enabled and available."
 
 #+begin_src emacs-lisp
 ;;; Zig Language Support
-
-(defvar org-babel-default-header-args:zig '()
-  "Default arguments for Zig code blocks.")
-
-(defun org-babel-execute:zig (body params)
-  "Execute Zig code block.
-BODY is the code content, PARAMS are the parameters."
-  (let* ((tmp-src-file (org-babel-temp-file "zig-src-" ".zig"))
-         (tmp-bin-file (org-babel-temp-file "zig-bin-"))
-         (cmdline (cdr (assq :cmdline params)))
-         (flags (cdr (assq :flags params)))
-         (full-body (org-babel-expand-body:generic body params)))
-
-    (unless (executable-find "zig")
-      (error "Zig compiler not found"))
-
-    (with-temp-file tmp-src-file
-      (insert full-body))
-
-    (let ((compile-command
-           (format "zig build-exe %s %s -femit-bin=%s"
-                   (or flags "")
-                   (org-babel-process-file-name tmp-src-file)
-                   (org-babel-process-file-name tmp-bin-file)))
-          (run-command
-           (format "%s %s"
-                   (org-babel-process-file-name tmp-bin-file)
-                   (or cmdline ""))))
-
-      (let ((compile-result (org-babel-eval compile-command "")))
-        (if (string-match-p "error" compile-result)
-            (concat "Compilation failed:\n" compile-result)
-          (org-babel-eval run-command ""))))))
+;; The Zig executor is provided by the `ob-zig' extension so that
+;; `org-babel-do-load-languages' can satisfy its `(zig . t)' requirement.
 
 (defun mcg-org-babel-setup-zig ()
   "Setup Zig language support."
   (with-eval-after-load 'org
     (when mcg-org-babel-enable-zig
+      (require 'ob-zig)
       (add-to-list 'org-babel-load-languages '(zig . t))
       (setq org-babel-default-header-args:zig
             mcg-org-babel-zig-default-header-args)

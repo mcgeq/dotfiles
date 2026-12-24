@@ -245,7 +245,15 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;; Set `mcg-org-blog-capture-directory' only when you want a custom
 ;; capture directory unrelated to the Hugo post directory.
 ;; (setq mcg-blog-base-directory "~/blog")
+;; Org source directory for captured posts (not the Hugo output section).
 ;; (setq mcg-org-hugo-postdir "content-org")
+;; Hugo content section written into front matter and used by ox-hugo.
+;; (setq mcg-org-hugo-section "posts")
+;; easy-hugo Markdown posts directory, relative to the blog root.
+;; (setq mcg-org-hugo-easy-hugo-postdir "content/posts")
+;; (setq mcg-org-hugo-url "https://www.mcgeq.com/")
+;; (setq mcg-org-hugo-author "mcge")
+;; (setq mcg-org-hugo-default-ext ".md")
 ;; (setq mcg-org-blog-capture-directory nil)
 
 ;; Enable mixed-pitch mode
@@ -290,6 +298,14 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;; Enable org-appear
 ;; Default: t
 ;; (setq mcg-org-enable-org-appear nil)
+;; Reveal entity/LaTeX source under the cursor
+;; Default: t
+;; (setq mcg-org-appear-autoentities t)
+;; (setq mcg-org-appear-inside-latex t)
+
+;; Markdown preview backend
+;; auto: ETAF preview first, then markdown-mode preview, then browser
+;; (setq mcg-markdown-preview-backend 'auto) ; or 'etaf / 'markdown-preview / 'browser
 
 ;; Enable visual-fill-column in Org buffers
 ;; Default: nil
@@ -392,7 +408,7 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;;   (setq mcg-lsp-enable-inlay-hint t)
 ;;   (mcg-org-set-storage-root "D:/workspaces/org")
 ;;   (setq mcg-blog-base-directory "D:/workspaces/blog/mcge-blog")
-;;   (setq mcg-org-hugo-postdir "config-org")
+;;   (setq mcg-org-hugo-postdir "content-org")
 ;;   (setq mcg-org-blog-capture-directory nil)
 ;;
 ;;   (setq mcg-tools-clutch-connections

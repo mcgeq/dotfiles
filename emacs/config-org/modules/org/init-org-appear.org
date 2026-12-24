@@ -36,6 +36,16 @@ Org Appear - inline display of org syntax.
   :type 'boolean
   :group 'mcg-org)
 
+(defcustom mcg-org-appear-autoentities t
+  "Whether org-appear reveals entity source when the cursor enters it."
+  :type 'boolean
+  :group 'mcg-org)
+
+(defcustom mcg-org-appear-inside-latex t
+  "Whether org-appear reveals LaTeX fragments when the cursor enters them."
+  :type 'boolean
+  :group 'mcg-org)
+
 (defun mcg-org-appear-enable ()
   "Enable org-appear in the current buffer."
   (org-appear-mode 1))
@@ -46,7 +56,9 @@ Org Appear - inline display of org syntax.
     (when (and mcg-org-enable-org-appear
                (mcg-require-extension "org-appear" t))
       (setq org-appear-autosubmarkers t
-            org-appear-autolinks t)
+            org-appear-autolinks t
+            org-appear-autoentities mcg-org-appear-autoentities
+            org-appear-inside-latex mcg-org-appear-inside-latex)
       (add-hook 'org-mode-hook #'mcg-org-appear-enable)
       (mcg-log "Org appear configured"))))
 #+end_src

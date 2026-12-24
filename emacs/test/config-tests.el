@@ -160,12 +160,44 @@
              (regexp-quote (shell-quote-argument image-file))
              method))))
 
+(ert-deftest mcg-org-insert-clipboard-image-captures-before-inserting ()
+  (cl-letf (((symbol-function 'mcg-require-extension)
+             (lambda (&rest _args) nil)))
+    (require 'init-org-download))
+  (let* ((root (make-temp-file "mcg-org-download" t))
+         (org-file (expand-file-name "Note.org" root))
+         (image-file (expand-file-name "Note.assets/img.png" root)))
+    (unwind-protect
+        (with-temp-buffer
+          (setq buffer-file-name org-file)
+          (cl-letf (((symbol-function 'mcg-org-download-image-file)
+                     (lambda (_name &optional _org)
+                       image-file))
+                    ((symbol-function 'call-process-shell-command)
+                     (lambda (command &rest _args)
+                       (should (string-match-p "img\\.png" command))
+                       (write-region "fake-png" nil image-file)
+                       0)))
+            (mcg/org-insert-clipboard-image " 400 "))
+          (should (file-exists-p image-file))
+          (should (string-match-p "^#\\+ATTR_ORG: :width 400$"
+                                  (buffer-string)))
+          (should (string-match-p
+                   "^\\[\\[file:Note\\.assets/img\\.png\\]\\]$"
+                   (buffer-string))))
+      (delete-directory root t))))
+
 (ert-deftest mcg-org-agenda-configuration-is-available-after-require ()
   (require 'init-org-agenda)
   (should (equal org-agenda-files mcg-org-agenda-files))
   (should (eq org-agenda-format-date #'mcg-org-agenda-format-date-aligned))
+  (should (featurep 'cal-china))
   (should (assoc "d" org-agenda-custom-commands))
-  (should (assoc "w" org-agenda-custom-commands)))
+  (should (assoc "w" org-agenda-custom-commands))
+  (let ((weekly (format "%S" (assoc "w" org-agenda-custom-commands))))
+    (should (string-match-p "Past 7 days" weekly))
+    (should (string-match-p "org-agenda-start-with-log-mode t" weekly))
+    (should-not (string-match-p "(todo \"DONE\"" weekly))))
 
 (ert-deftest mcg-org-agenda-file-and-time-grid-options-are-configurable ()
   (require 'init-org-agenda)
@@ -239,7 +271,11 @@
                (lambda (&optional _arg) nil)))
       (require 'init-org-appear))
     (should (fboundp 'mcg-org-appear-enable))
-    (should (memq #'mcg-org-appear-enable org-mode-hook))))
+    (should (memq #'mcg-org-appear-enable org-mode-hook))
+    (should (eq org-appear-autoentities mcg-org-appear-autoentities))
+    (should (eq org-appear-inside-latex mcg-org-appear-inside-latex))
+    (should mcg-org-appear-autoentities)
+    (should mcg-org-appear-inside-latex)))
 
 (ert-deftest mcg-org-babel-defaults-are-conservative-and-configurable ()
   (require 'init-org-babel)
@@ -347,6 +383,8 @@
 
 (ert-deftest mcg-org-babel-zig-support-is-optional ()
   (require 'init-org-babel)
+  (should (featurep 'ob-zig))
+  (should (fboundp 'org-babel-execute:zig))
   (should (boundp 'mcg-org-babel-enable-zig))
   (should (boundp 'mcg-org-babel-zig-default-header-args))
   (let ((mcg-org-babel-enable-zig nil)
@@ -521,7 +559,11 @@
            (template (mcg/org-hugo-new-subtree-post-capture-template)))
       (should (string-match-p "^#\\+title: Org Capture Blog" template))
       (should (string-match-p "^#\\+hugo_base_dir:" template))
-      (should (string-match-p "^#\\+hugo_section:" template))
+      (should (string-match-p "^#\\+hugo_section: posts$" template))
+      (should (string-match-p "^#\\+hugo_auto_set_lastmod: t$" template))
+      (should (string-match-p "^#\\+hugo_code_fence: nil$" template))
+      (should (string-match-p
+               "^#\\+hugo_custom_front_matter: :author \"mcge\"" template))
       (should (string-match-p "^#\\+hugo_categories: Emacs" template))
       (should (string-match-p "^\\* TODO Draft" template)))))
 
@@ -591,6 +633,32 @@
     (should (equal (file-name-as-directory
                     (expand-file-name "config-org" "D:/workspaces/blog/mcge-blog"))
                    (mcg-org-hugo-capture-directory)))))
+
+(ert-deftest mcg-org-hugo-easy-hugo-uses-content-posts-directory ()
+  (cl-letf (((symbol-function 'mcg-require-extension)
+             (lambda (&rest _args) t)))
+    (require 'init-org-hugo)
+    (let ((mcg-org-hugo-enable t)
+          (mcg-org-hugo-easy-hugo-postdir "content/posts")
+          (mcg-org-hugo-default-ext ".md")
+          (mcg-org-hugo-url "https://www.mcgeq.com/")
+          (mcg-blog-base-directory "D:/workspaces/blog/mcge-blog"))
+      (mcg-org-hugo-setup-easy-hugo)
+      (should (equal easy-hugo-postdir "content/posts"))
+      (should (equal easy-hugo-default-ext ".md"))
+      (should (equal easy-hugo-url "https://www.mcgeq.com/"))
+      (should (equal (file-name-as-directory
+                      (expand-file-name "D:/workspaces/blog/mcge-blog"))
+                     easy-hugo-basedir)))))
+
+(ert-deftest mcg-org-hugo-defaults-point-to-mcgeq-site ()
+  (cl-letf (((symbol-function 'mcg-require-extension)
+             (lambda (&rest _args) nil)))
+    (require 'init-org-hugo))
+  (should (equal "https://www.mcgeq.com/" mcg-org-hugo-url))
+  (should (equal "posts" mcg-org-hugo-section))
+  (should (equal "content/posts" mcg-org-hugo-easy-hugo-postdir))
+  (should (equal ".md" mcg-org-hugo-default-ext)))
 
 (ert-deftest mcg-generated-config-example-preserves-utf-8-chinese ()
   (let ((generated-example
@@ -1876,6 +1944,39 @@
                          "(mcg-bind-key \"C-c C-p\" #'mcg/markdown-preview \"writing/markdown\" map)"))
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
+
+(ert-deftest mcg-markdown-preview-auto-prefers-etaf ()
+  (require 'init-markdown)
+  (let ((mcg-markdown-preview-backend 'auto)
+        (called nil))
+    (cl-letf (((symbol-function 'mcg-markdown-preview--etaf-available-p)
+               (lambda () t))
+              ((symbol-function 'mcg-markdown-preview--open-etaf)
+               (lambda () (setq called 'etaf))))
+      (mcg/markdown-preview))
+    (should (eq called 'etaf))))
+
+(ert-deftest mcg-markdown-preview-auto-falls-back-to-browser ()
+  (require 'init-markdown)
+  (with-temp-buffer
+    (setq buffer-file-name (expand-file-name "preview-test.md" temporary-file-directory))
+    (let ((mcg-markdown-preview-backend 'auto)
+          (called nil))
+      (cl-letf (((symbol-function 'mcg-markdown-preview--etaf-available-p)
+                 (lambda () nil))
+                ((symbol-function 'mcg-markdown-preview--markdown-command-available-p)
+                 (lambda () nil))
+                ((symbol-function 'mcg-markdown-preview--open-browser)
+                 (lambda () (setq called 'browser))))
+        (mcg/markdown-preview))
+      (should (eq called 'browser)))))
+
+(ert-deftest mcg-markdown-renderer-availability-detects-missing-command ()
+  (require 'init-markdown)
+  (let ((markdown-command "definitely-missing-markdown-renderer"))
+    (should-not (mcg-markdown-preview--markdown-command-available-p)))
+  (let ((markdown-command (lambda (&rest _) nil)))
+    (should (mcg-markdown-preview--markdown-command-available-p))))
 
 (ert-deftest mcg-vale-module-is-optional-and-hook-based ()
   (let ((source

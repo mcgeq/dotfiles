@@ -52,6 +52,19 @@
   "Whether to enable `visual-line-mode' in Markdown buffers."
   :type 'boolean
   :group 'mcg)
+
+(defcustom mcg-markdown-preview-backend 'auto
+  "Preferred Markdown preview backend.
+
+`auto' tries the ETAF preview first, then markdown-mode's external
+`markdown-preview' when its renderer command exists, and finally the browser.
+`etaf' requires `etaf-md-preview', `markdown-preview' requires a usable
+`markdown-command', and `browser' opens the visited file directly."
+  :type '(choice (const :tag "Auto (ETAF first)" auto)
+                 (const :tag "ETAF preview" etaf)
+                 (const :tag "markdown-mode preview" markdown-preview)
+                 (const :tag "Browser" browser))
+  :group 'mcg)
 #+end_src
 
 ** Mode Dispatch
@@ -91,29 +104,90 @@
 (add-hook 'gfm-mode-hook #'mcg-markdown-mode-setup)
 #+end_src
 
+** Preview Backend Helpers
+
+#+begin_src emacs-lisp
+(defun mcg-markdown-preview--etaf-available-p ()
+  "Return non-nil when `etaf-md-preview' can be loaded."
+  (and (locate-library "etaf-md-preview")
+       (condition-case nil
+           (progn (require 'etaf-md-preview) t)
+         (error nil))))
+
+(defun mcg-markdown-preview--markdown-command-available-p ()
+  "Return non-nil when markdown-mode's external renderer can be executed."
+  (let ((command (and (boundp 'markdown-command) markdown-command)))
+    (cond
+     ((functionp command) t)
+     ((listp command)
+      (and (stringp (car command))
+           (executable-find (car command))))
+     ((stringp command)
+      (let ((program (car (split-string command "[[:space:]]+" t))))
+        (and program (executable-find program))))
+     (t nil))))
+
+(defun mcg-markdown-preview--open-etaf ()
+  "Open the current Markdown document with `etaf-md-preview'."
+  (unless (mcg-markdown-preview--etaf-available-p)
+    (user-error "etaf-md-preview is not installed; run M-x mcg-etaf-install"))
+  (setq etaf-md-preview-theme 'auto
+        etaf-md-preview-flavor 'gfm
+        etaf-md-preview-width-max 100)
+  (call-interactively #'etaf-md-preview))
+
+(defun mcg-markdown-preview--open-markdown-preview ()
+  "Open markdown-mode's external preview when its renderer exists."
+  (unless (mcg-markdown-preview--markdown-command-available-p)
+    (user-error "No Markdown renderer found; install cmark/pandoc or use ETAF preview"))
+  (call-interactively #'markdown-preview))
+
+(defun mcg-markdown-preview--open-browser ()
+  "Open the current Markdown file in the browser."
+  (unless (and buffer-file-name (fboundp 'browse-url-of-file))
+    (user-error "Current buffer is not visiting a Markdown file"))
+  (browse-url-of-file buffer-file-name))
+#+end_src
+
 ** Commands
 
 #+begin_src emacs-lisp
 ;;;###autoload
 (defun mcg/markdown-preview ()
-  "Preview the current Markdown buffer."
+  "Preview the current Markdown buffer using the configured backend."
   (interactive)
-  (cond
-   ((fboundp 'markdown-preview)
-    (call-interactively #'markdown-preview))
-   ((and buffer-file-name
-         (fboundp 'browse-url-of-file))
-    (browse-url-of-file buffer-file-name))
-   (t
-    (user-error "No Markdown preview command available"))))
+  (pcase mcg-markdown-preview-backend
+    ('etaf
+     (mcg-markdown-preview--open-etaf))
+    ('markdown-preview
+     (mcg-markdown-preview--open-markdown-preview))
+    ('browser
+     (mcg-markdown-preview--open-browser))
+    ('auto
+     (cond
+      ((mcg-markdown-preview--etaf-available-p)
+       (mcg-markdown-preview--open-etaf))
+      ((mcg-markdown-preview--markdown-command-available-p)
+       (mcg-markdown-preview--open-markdown-preview))
+      ((and buffer-file-name (fboundp 'browse-url-of-file))
+       (mcg-markdown-preview--open-browser))
+      (t
+       (user-error "No Markdown preview backend available"))))
+    (_
+     (user-error "Unknown Markdown preview backend: %S"
+                 mcg-markdown-preview-backend))))
 
 ;;;###autoload
 (defun mcg/markdown-export ()
   "Export the current Markdown buffer when markdown-mode provides export."
   (interactive)
-  (if (fboundp 'markdown-export)
-      (call-interactively #'markdown-export)
-    (user-error "No Markdown export command available")))
+  (cond
+   ((not (fboundp 'markdown-export))
+    (user-error "No Markdown export command available"))
+   ((not (mcg-markdown-preview--markdown-command-available-p))
+    (user-error "No Markdown renderer found; install cmark/pandoc first"))
+   (t
+    (call-interactively #'markdown-export))))
 #+end_src
 
 ** Keybindings

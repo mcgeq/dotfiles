@@ -23,6 +23,7 @@ Org Agenda configuration with time grid, lunar calendar support, and custom view
 (require 'core-lib)
 (require 'cl-lib)
 (require 'org-agenda)
+(require 'cal-china)
 (require 'cal-china-x nil t)
 #+end_src
 
@@ -129,8 +130,10 @@ Org Agenda configuration with time grid, lunar calendar support, and custom view
      ((agenda "" ((org-agenda-span 'day)))
       (alltodo "" ((org-agenda-overriding-header "All TODOs")))))
     ("w" "Weekly review"
-     ((agenda "" ((org-agenda-span 'week)))
-      (todo "DONE" ((org-agenda-overriding-header "Completed this week")))
+     ((agenda "" ((org-agenda-span 'week)
+                  (org-agenda-start-day "-6d")
+                  (org-agenda-start-with-log-mode t)
+                  (org-agenda-overriding-header "Past 7 days")))
       (todo "TODO" ((org-agenda-overriding-header "Still to do")))))
     ("p" "Priority tasks"
      ((tags-todo "+PRIORITY=\"A\""

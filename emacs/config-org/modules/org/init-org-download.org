@@ -81,6 +81,34 @@ Signal a user-facing error when there is no saved Org file."
          (relative (file-relative-name image-file (file-name-directory file))))
     (replace-regexp-in-string "\\\\" "/" relative)))
 
+(defun mcg-org-download--unique-file (file)
+  "Return FILE, or a numbered variant when FILE already exists."
+  (let* ((directory (file-name-directory file))
+         (extension (file-name-extension file t))
+         (base (file-name-base file))
+         (candidate file)
+         (index 2))
+    (while (file-exists-p candidate)
+      (setq candidate (expand-file-name
+                       (format "%s-%d%s" base index extension)
+                       directory)
+            index (1+ index)))
+    candidate))
+
+(defun mcg-org-download--capture-screenshot (image-file)
+  "Capture a clipboard image directly to IMAGE-FILE.
+Signal a user error when the platform capture command fails or produces no
+non-empty image."
+  (let* ((command (mcg-org-download-screenshot-method image-file))
+         (exit-code (call-process-shell-command command nil nil nil)))
+    (unless (and (eql 0 exit-code)
+                 (file-exists-p image-file)
+                 (> (or (file-attribute-size (file-attributes image-file)) 0) 0))
+      (when (file-exists-p image-file)
+        (ignore-errors (delete-file image-file)))
+      (user-error "Clipboard screenshot failed (exit %s); command: %s"
+                  exit-code command))))
+
 (defun mcg-org-download-screenshot-method (image-file)
   "Return clipboard screenshot command writing to IMAGE-FILE."
   (let ((quoted-file (shell-quote-argument image-file)))
@@ -105,18 +133,23 @@ Images are saved in a .assets directory named after the Org file."
                          mcg-org-download-default-image-width)
                  nil nil
                  (number-to-string mcg-org-download-default-image-width))))
-  (let* ((width (if (string= width "")
-                    (number-to-string mcg-org-download-default-image-width)
-                  width))
+  (let* ((width-text (if (string-empty-p (string-trim width))
+                         (number-to-string mcg-org-download-default-image-width)
+                       (string-trim width)))
+         (width-number (string-to-number width-text))
+         (width (number-to-string width-number))
          (image-name (concat "img_" (format-time-string "%Y%m%d_%H%M%S") ".png"))
-         (image-file (mcg-org-download-image-file image-name))
+         (image-file (mcg-org-download--unique-file
+                      (mcg-org-download-image-file image-name)))
          (relative-file (mcg-org-download-relative-image-file image-file)))
+
+    (unless (> width-number 0)
+      (user-error "Image width must be a positive number: %s" width-text))
 
     (unless (file-directory-p (file-name-directory image-file))
       (make-directory (file-name-directory image-file) t))
 
-    (setq org-download-screenshot-method
-          (mcg-org-download-screenshot-method image-file))
+    (mcg-org-download--capture-screenshot image-file)
 
     (insert (concat "\n#+DOWNLOADED: screenshot @ "
                     (format-time-string "%Y-%m-%d %a %H:%M:%S" (current-time))
@@ -129,10 +162,7 @@ Images are saved in a .assets directory named after the Org file."
                     "\\linewidth :float nil\n"
                     "#+ATTR_HTML: :width "
                     width
-                    "\n[[file:" relative-file "]]\n"))
-
-    (when (fboundp 'org-download-screenshot)
-      (org-download-screenshot))))
+                    "\n[[file:" relative-file "]]\n"))))
 #+end_src
 
 ** Keybindings

@@ -61,18 +61,39 @@ Hugo 博客相关的配置变量。
   :type 'boolean
   :group 'mcg-org-hugo)
 
-(defcustom mcg-org-hugo-url "https://www.gemc.club"
+(defcustom mcg-org-hugo-url "https://www.mcgeq.com/"
   "Hugo blog URL."
   :type 'string
   :group 'mcg-org-hugo)
 
 (defcustom mcg-org-hugo-postdir "content-org"
-  "Hugo content directory (relative to blog base)."
+  "Org source directory for Hugo posts, relative to `mcg-blog-base-directory'.
+This is the authoring directory; it is not the Hugo output section written
+into new posts.  See `mcg-org-hugo-section' for the exported section."
   :type 'string
   :group 'mcg-org-hugo)
 
-(defcustom mcg-org-hugo-default-ext ".org"
-  "Default file extension for Hugo posts."
+(defcustom mcg-org-hugo-section "posts"
+  "Hugo content section for captured posts.
+This is the directory name under the Hugo site's `content/' directory where
+ox-hugo exports posts, for example \"posts\"."
+  :type 'string
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-hugo-easy-hugo-postdir "content/posts"
+  "Posts directory used by easy-hugo, relative to the blog root.
+It should live under Hugo's content/ directory and is separate from the Org
+source directory `mcg-org-hugo-postdir'."
+  :type 'string
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-hugo-author "mcge"
+  "Author inserted into Hugo front matter for captured posts."
+  :type 'string
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-hugo-default-ext ".md"
+  "Default file extension for easy-hugo posts."
   :type 'string
   :group 'mcg-org-hugo)
 
@@ -111,7 +132,7 @@ easy-hugo 配置，用于管理 Hugo 博客。
   "Set up easy-hugo for blog management."
   (when (and mcg-org-hugo-enable
              (mcg-require-extension "easy-hugo" t))
-    (setq easy-hugo-postdir mcg-org-hugo-postdir
+    (setq easy-hugo-postdir mcg-org-hugo-easy-hugo-postdir
           easy-hugo-default-ext mcg-org-hugo-default-ext
           easy-hugo-url mcg-org-hugo-url
           easy-hugo-basedir (file-name-as-directory mcg-blog-base-directory))
@@ -233,8 +254,9 @@ Hugo 博客的 org-capture 模板。
                        ,(concat "#+date: " date)
                        ,(concat "#+hugo_base_dir: "
                                 (file-name-as-directory mcg-blog-base-directory))
-                       ,(concat "#+hugo_section: "
-                                (file-name-as-directory mcg-org-hugo-postdir))
+                       ,(concat "#+hugo_section: " mcg-org-hugo-section)
+                       ,(concat "#+hugo_auto_set_lastmod: t")
+                       ,(concat "#+hugo_code_fence: nil")
                        ,(concat "#+hugo_slug: " fname)
                        ,(unless (string= description "")
                           (concat "#+description: " description))
@@ -242,7 +264,8 @@ Hugo 博客的 org-capture 模板。
                           (concat "#+hugo_categories: " categories))
                        ,(unless (string= tags "")
                           (concat "#+hugo_tags: " tags))
-                       "#+hugo_custom_front_matter: :image \"\" :hideFromHomePage false"
+                       ,(format "#+hugo_custom_front_matter: :author %S :image \"\" :hideFromHomePage false"
+                                mcg-org-hugo-author)
                        ""
                        "* TODO Draft"
                        "%?\n"))

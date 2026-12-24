@@ -27,7 +27,7 @@ the desktop session (for example Git Bash on Windows), the real
 
 (dolist (relative '("core" "modules/editor" "modules/completion"
                     "modules/tools" "modules/enhance" "modules/org" "modules/ui"
-                    "modules/lang"))
+                    "modules/lang" "modules/writing"))
   (add-to-list 'load-path
                (expand-file-name relative
                                  (expand-file-name "site-lisp/config/" mcg-test-root))))
