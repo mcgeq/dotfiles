@@ -87,8 +87,13 @@ side and keeps the block centred."
   :type 'integer
   :group 'mcg-dashboard)
 
-(defcustom mcg-dashboard-label-width 40
-  "Maximum display width of an entry label before it is truncated."
+(defcustom mcg-dashboard-name-width 24
+  "Maximum display width of an entry's file name.
+
+The name gets the budget first and the parent directory takes whatever is
+left, because a truncated file name tells you nothing about which file a
+row is, while a shortened directory still leaves the tail of the path
+recognisable."
   :type 'integer
   :group 'mcg-dashboard)
 
@@ -139,6 +144,10 @@ face 重名，主题切换时不会被覆盖。
 (defface mcg-dashboard-age
   '((t :foreground "#6b6076"))
   "Face for the right-aligned age column.")
+
+(defface mcg-dashboard-dir
+  '((t :foreground "#544b5e"))
+  "Face for the dimmed parent directory after an entry's name.")
 
 (defface mcg-dashboard-icon
   '((t :foreground "#8a7e94"))
@@ -208,16 +217,31 @@ half-loaded nerd-icons never breaks the page."
       (error ""))))
 
 (defun mcg-dashboard--icon (path)
-  "Return PATH's icon padded so it always occupies exactly two columns."
-  (let* ((icon (mcg-dashboard--raw-icon path))
-         (width (string-width icon)))
-    (concat (propertize icon 'face 'mcg-dashboard-icon)
-            (make-string (max 1 (- 2 width)) ?\s))))
+  "Return PATH's icon padded so it always occupies exactly two columns.
 
-(defun mcg-dashboard--label (path)
-  "Return a display-ready label for PATH, abbreviated and truncated."
-  (truncate-string-to-width (abbreviate-file-name path)
-                            mcg-dashboard-label-width nil nil "\u2026"))
+The colour is layered on with `add-face-text-property' instead of
+`propertize'. `propertize' replaces the whole face property, which throws
+away the `:family \"nerd-icons\"' that makes the glyph resolve at all; the
+fallback then draws two tofu boxes instead of an icon."
+  (let* ((icon (copy-sequence (mcg-dashboard--raw-icon path)))
+         (width (string-width icon)))
+    (when (> (length icon) 0)
+      (add-face-text-property 0 (length icon) 'mcg-dashboard-icon nil icon))
+    (concat icon (make-string (max 1 (- 2 width)) ?\s))))
+
+(defun mcg-dashboard--tail (string width)
+  "Return STRING cut to WIDTH columns, keeping its tail and marking the cut."
+  (if (<= (string-width string) width)
+      string
+    (let ((budget (max 1 (1- width)))
+          (chars (reverse (string-to-list string)))
+          (acc nil)
+          (used 0))
+      (while (and chars (<= (+ used (char-width (car chars))) budget))
+        (setq used (+ used (char-width (car chars))))
+        (push (car chars) acc)
+        (setq chars (cdr chars)))
+      (concat "\u2026" (apply #'string acc)))))
 
 (defun mcg-dashboard--recent ()
   "Return up to `mcg-dashboard-recent-count' usable recent files.
@@ -309,20 +333,44 @@ drawing a rule: RECENT reads as a label, not as another row."
            'face 'mcg-dashboard-section))
   (insert "\n"))
 
-(defun mcg-dashboard--entry (label path)
-  "Insert one row for PATH: indent, icon, LABEL button, right-aligned age."
+(defun mcg-dashboard--entry (path)
+  "Insert one row for PATH: icon, file name, dimmed parent, age on the right.
+
+The name is the button and the directory is decoration, not a prefix.
+A row that starts with `f:/mcgeq/cpps/pans/pans/include/pans/ma...' tells
+you nothing — the one column that identifies the file is the one that got
+cut — so the tail of the path is kept and the head is elided instead."
   (let* ((icon (mcg-dashboard--icon path))
+         (file (directory-file-name path))
+         (name (truncate-string-to-width
+                (file-name-nondirectory file)
+                mcg-dashboard-name-width nil nil "\u2026"))
+         (namew (max 1 (- mcg-dashboard-name-width (string-width name))))
          (age (mcg-dashboard--age path))
-         (used (+ 2 (string-width icon) (string-width label)
-                  (if age (string-width age) 0)))
+         (agew (if age (string-width age) 0))
+         (dirbudget (max 0 (- mcg-dashboard-width
+                             4                 ; lead + icon columns
+                             mcg-dashboard-name-width
+                             agew
+                             3)))              ; separators around the dir
+         (dir (mcg-dashboard--tail (or (file-name-directory file) "")
+                                   dirbudget))
+         (dirw (string-width dir))
+         (dirfill (make-string (max 0 (- dirbudget dirw)) ?\s))
+         (used (+ 4 mcg-dashboard-name-width
+                  (if (> dirw 0) (+ 3 dirbudget) 0) ; space + dir + fill + two
+                  agew))
          (fill (if age (mcg-dashboard--pad used) "")))
     (insert (mcg-dashboard--lead) "  " icon)
     (unless mcg-dashboard--first-entry
       (setq mcg-dashboard--first-entry (point)))
-    (insert-text-button label
+    (insert-text-button name
                         'follow-link t
                         'face 'mcg-dashboard-entry
                         'action (lambda (_) (find-file path)))
+    (insert (make-string namew ?\s))
+    (when (> dirw 0)
+      (insert " " (propertize dir 'face 'mcg-dashboard-dir) dirfill "  "))
     (when age
       (insert fill (propertize age 'face 'mcg-dashboard-age)))
     (insert "\n")))
@@ -398,7 +446,7 @@ axis, while the lists below stay left-aligned."
         (mcg-dashboard--heading "RECENT")
         (insert "\n")
         (dolist (path files)
-          (mcg-dashboard--entry (mcg-dashboard--label path) path))
+          (mcg-dashboard--entry path))
         (insert "\n")))
 
     (let ((roots (mcg-dashboard--projects)))
@@ -406,9 +454,7 @@ axis, while the lists below stay left-aligned."
         (mcg-dashboard--heading "PROJECTS")
         (insert "\n")
         (dolist (root roots)
-          (mcg-dashboard--entry
-           (file-name-nondirectory (directory-file-name root))
-           root))
+          (mcg-dashboard--entry root))
         (insert "\n")))
 
     (mcg-dashboard--heading "NOW")
