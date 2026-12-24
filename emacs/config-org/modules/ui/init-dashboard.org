@@ -470,11 +470,17 @@ hints included — is then centred as one unit."
                         'face 'mcg-dashboard-hint-label))))
 
 (defun mcg-dashboard--centre-vertically ()
-  "Push the block down so it sits in the middle of the window.
+  "Push the block down so it sits in the window without hugging the edge.
 
 Without this every row hugs the top edge and the page reads as a buffer
 that ran out of content, not as a screen. The block is measured after it
-is built, so the padding adapts to whether PROJECTS has anything in it."
+is built, so the padding adapts to whether PROJECTS has anything in it.
+
+The split is one third above and two below, not an even half. Dead-equal
+margins put the whole surplus under the logotype, and a wide empty band
+directly above a centred block reads as a page that has not finished
+loading; weighting the space downward gives the block a floor to stand
+on and pulls it into the upper part of the window where the eye enters."
   (let* ((rows (count-lines (point-min) (point-max)))
          ;; `window-body-height' counts rows the window would like to have;
          ;; a tab-line and the extra line spacing mean a few of them are
@@ -482,9 +488,15 @@ is built, so the padding adapts to whether PROJECTS has anything in it."
          ;; inside the visible area instead of pushing the last row under
          ;; the mode-line.
          (avail (max 10 (- (window-body-height) 4)))
-         (pad (max 1 (/ (- avail rows) 2))))
+         (pad (max 2 (/ (- avail rows) 3))))
     (goto-char (point-min))
-    (insert (make-string pad ?\n))))
+    (insert (make-string pad ?\n))
+    ;; 在 window-start 处插入文本，Emacs 会把 window-start 一起往后挪，
+    ;; 好让屏幕上看到的内容保持不动——于是刚插进去的 padding 整段被滚出
+    ;; 视野，"居中"退化成了随缘：实测 window-start 停在 773，二十行留白
+    ;; 一行都没显示。显式回到 buffer 开头，padding 才真的落在窗口顶部，
+    ;; 顶部留白也才等于 pad 的行数。
+    (set-window-start nil (point-min))))
 
 (defun mcg-dashboard-revert (&rest _)
   "Rebuild the dashboard buffer from scratch."
@@ -513,9 +525,11 @@ is built, so the padding adapts to whether PROJECTS has anything in it."
           (mcg-dashboard--entry root))
         (insert "\n")))
 
-    (mcg-dashboard--heading "NOW")
-    (insert "\n")
-    (insert (mcg-dashboard--lead)
+    ;; 时间单独收尾，不再带 "NOW" 标题：它是页面上唯一一条实时信息，
+    ;; 一个全大写的分区标题反而把它降成第三组列表，读者会先找它的条目
+    ;; 再发现那行只是个时钟。
+    (insert "\n"
+            (mcg-dashboard--lead)
             (propertize (let ((system-time-locale "C"))
                           (format-time-string "%a %d %b   %H:%M"))
                         'face 'mcg-dashboard-entry))
@@ -598,6 +612,15 @@ down with it."
   ;; 也正是这一步让整行不再抢走 logo 的注意力。
   (face-remap-add-relative 'hl-line '(:background "#2d2833"))
   (face-remap-add-relative 'mcg-dashboard-hl '(:background "#2d2833"))
+  ;; 隐藏 tab-line。`global-tab-line-mode' 会给每个 buffer 顶部画一条标签
+  ;; 栏，dashboard 只有一个 buffer，那条 `*dashboard*' 既无用又把标题区往
+  ;; 下压一行。正确开关是 `tab-line-exclude'：`tab-line-mode--turn-on' 挂在
+  ;; `after-change-major-mode-hook' 上，每次换 major mode 都会重跑，只有它
+  ;; 会先检查这个 buffer-local 变量再决定要不要开。改 `tab-line-format' 是
+  ;; 错的路子——`tab-line-mode' 认为有人在旁边改它的变量，只发一条告警，
+  ;; 然后下一轮 turn-on 又把格式填回去。
+  (setq-local tab-line-exclude t)
+  (when (bound-and-true-p tab-line-mode) (tab-line-mode -1))
   (setq-local mode-line-format '("%e" (:eval (mcg-dashboard--mode-line))))
   ;; `hl-line-mode' builds its overlay only on an off→on transition. A
   ;; buffer that was already highlighted — by `global-hl-line-mode' or by
