@@ -3,6 +3,24 @@
 (require 'ert)
 (require 'cl-lib)
 
+(defun mcg-test-package-initialize ()
+  "Initialize package.el, also honoring elpa dirs outside `~'.
+When Emacs is launched from a shell that sets HOME differently from
+the desktop session (for example Git Bash on Windows), the real
+`package-user-dir' lives under APPDATA instead of `~/.emacs.d'."
+  (require 'package)
+  (unless package--initialized
+    (dolist (base (delq nil (list (getenv "APPDATA")
+                                  (getenv "LOCALAPPDATA")
+                                  (getenv "HOME"))))
+      (let ((dir (expand-file-name ".emacs.d/elpa" base)))
+        (when (and (file-directory-p dir)
+                   (not (equal (file-name-as-directory dir)
+                               (file-name-as-directory
+                                (expand-file-name package-user-dir)))))
+          (add-to-list 'package-directory-list dir))))
+    (package-initialize t)))
+
 (defconst mcg-test-root
   (expand-file-name "../" (file-name-directory (or load-file-name buffer-file-name)))
   "Repository Emacs directory, independent of the calling directory.")

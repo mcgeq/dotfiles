@@ -9,9 +9,7 @@
   "Load the keybinding browser and run BODY, skipping when ETAF is absent."
   (declare (indent 0))
   `(progn
-     (require 'package)
-     (unless package--initialized
-       (package-initialize t))
+     (mcg-test-package-initialize)
      (when (and (not (require 'etaf nil t))
                 (package-activate 'etaf))
        (require 'etaf nil t))
@@ -165,16 +163,17 @@
           (etaf-app-close mcg-keybindings--panel))))))
 
 (ert-deftest mcg-etaf-keys-module-is-idle-and-bound ()
-  (let ((source (expand-file-name "config-org/init.org" mcg-test-root))
-        (entry (cl-find-if (lambda (row) (eq (nth 1 row) 'etaf-keys))
-                           mcg-module-command-bindings)))
-    (should (with-temp-buffer
-              (insert-file-contents source)
-              (goto-char (point-min))
-              (search-forward "(etaf-keys :load idle)" nil t)))
-    (should (equal (nth 0 entry) :enhance))
-    (should (assoc "C-c k" (nthcdr 3 entry)))
-    (should (commandp (cdr (assoc "C-c k" (nthcdr 3 entry)))))))
+  (mcg-test-etaf-keys
+    (let ((source (expand-file-name "config-org/init.org" mcg-test-root))
+          (entry (cl-find-if (lambda (row) (eq (nth 1 row) 'etaf-keys))
+                             mcg-module-command-bindings)))
+      (should (with-temp-buffer
+                (insert-file-contents source)
+                (goto-char (point-min))
+                (search-forward "(etaf-keys :load idle)" nil t)))
+      (should (equal (nth 0 entry) :enhance))
+      (should (assoc "C-c k" (nthcdr 3 entry)))
+      (should (commandp (cdr (assoc "C-c k" (nthcdr 3 entry))))))))
 
 (ert-deftest mcg-etaf-keys-generated-file-matches-its-org-source ()
   (should (file-exists-p
