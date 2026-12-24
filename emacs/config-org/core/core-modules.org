@@ -742,92 +742,174 @@ FEATURE can be a symbol (feature name) or a module key (CATEGORY . MODULE)."
 
 模块查询和管理命令。
 
+*** Module Snapshot API
+
+模块列表的结构化快照。ETAF 面板和纯文本回退都从这里取数据，避免展示逻辑
+直接读取全局注册表。
+
+#+begin_src emacs-lisp
+(defun mcg--module-snapshot-entry (category module enabled)
+  "Build one snapshot plist for MODULE in CATEGORY.
+ENABLED non-nil means the module is registered in `mcg-modules-alist'."
+  (let* ((mod-key (mcg--module-key category module))
+         (loaded (and enabled (member mod-key mcg-loaded-modules)))
+         (deferred (and enabled (assoc mod-key mcg-deferred-modules)))
+         (error-entry (assoc mod-key mcg-module-load-errors))
+         (status (cond
+                  ((not enabled) 'disabled)
+                  (error-entry 'error)
+                  (loaded 'loaded)
+                  (deferred 'deferred)
+                  (t 'pending))))
+    (list :key mod-key
+          :category category
+          :module (mcg--module-symbol module)
+          :enabled enabled
+          :status status
+          :strategy (and enabled (mcg-module-load-strategy category module))
+          :submodules (and enabled
+                           (mcg-module-submodules category module))
+          :path (mcg-module-path category module)
+          :exists (mcg-module-exists-p category module)
+          :trigger (and deferred (cdr deferred))
+          :error (and error-entry
+                      (or (plist-get (cdr error-entry) :error)
+                          "Unknown error")))))
+
+(defun mcg--module-snapshot ()
+  "Return enabled and disabled modules as a list of snapshot plists.
+Each plist carries :key, :category, :module, :enabled, :status, :strategy,
+:submodules, :path, :exists, :trigger and :error."
+  (let ((entries nil)
+        (seen (make-hash-table :test #'equal)))
+    (dolist (cat-entry mcg-modules-alist)
+      (dolist (module (cdr cat-entry))
+        (let ((mod-key (mcg--module-key (car cat-entry) module)))
+          (puthash mod-key t seen)
+          (push (mcg--module-snapshot-entry (car cat-entry) module t)
+                entries))))
+    (dolist (cat-entry mcg-disabled-modules)
+      (dolist (module (cdr cat-entry))
+        (let ((mod-key (mcg--module-key (car cat-entry) module)))
+          (unless (gethash mod-key seen)
+            (push (mcg--module-snapshot-entry (car cat-entry) module nil)
+                  entries)))))
+    (nreverse entries)))
+
+(defun mcg--module-summary ()
+  "Return summary counts for the module registry as a plist.
+Keys are :enabled, :loaded, :deferred and :errors."
+  (list :enabled (length (mcg-list-enabled-modules))
+        :loaded (length mcg-loaded-modules)
+        :deferred (length mcg-deferred-modules)
+        :errors (length mcg-module-load-errors)))
+
+(defun mcg--module-status-glyph (status)
+  "Return the plain-text status glyph used for STATUS."
+  (pcase status
+    ('loaded "✓")
+    ('deferred "⏳")
+    ('pending "○")
+    ('error "✗")
+    ('disabled "–")
+    (_ "?")))
+#+end_src
+
 *** List Modules Content Function
 
 #+begin_src emacs-lisp
 (defun mcg--list-modules-content ()
   "Generate modules list content string."
-  (with-temp-buffer
-    (insert "\n")
-    (insert "    ╔═══════════════════════════════════════════╗\n")
-    (insert "    ║           MCG 模块列表                    ║\n")
-    (insert "    ╚═══════════════════════════════════════════╝\n\n")
-
-    ;; Summary
-    (let ((total-enabled (length (mcg-list-enabled-modules)))
-          (total-loaded (length mcg-loaded-modules))
-          (total-deferred (length mcg-deferred-modules))
-          (total-errors (length mcg-module-load-errors)))
+  (let* ((entries (mcg--module-snapshot))
+         (summary (mcg--module-summary))
+         (enabled (cl-remove-if-not (lambda (entry) (plist-get entry :enabled))
+                                    entries))
+         (disabled (cl-remove-if-not (lambda (entry) (not (plist-get entry :enabled)))
+                                     entries))
+         (errors (cl-remove-if-not (lambda (entry)
+                                     (eq (plist-get entry :status) 'error))
+                                   entries)))
+    (with-temp-buffer
+      (insert "\n")
+      (insert "    ╔═══════════════════════════════════════════╗\n")
+      (insert "    ║           MCG 模块列表                    ║\n")
+      (insert "    ╚═══════════════════════════════════════════╝\n\n")
       (insert (format "    已启用: %d | 已加载: %d | 延迟: %d | 错误: %d\n\n"
-                      total-enabled total-loaded total-deferred total-errors)))
-
-    ;; Enabled modules by category
-    (insert "    ─────────── 已启用模块 ───────────\n\n")
-    (if mcg-modules-alist
-        (dolist (cat-entry mcg-modules-alist)
+                      (plist-get summary :enabled)
+                      (plist-get summary :loaded)
+                      (plist-get summary :deferred)
+                      (plist-get summary :errors)))
+      (insert "    ─────────── 已启用模块 ───────────\n\n")
+      (if enabled
+          (dolist (cat-entry mcg-modules-alist)
+            (let* ((category (car cat-entry))
+                  (category-entries
+                   (cl-remove-if-not
+                    (lambda (entry) (eq (plist-get entry :category) category))
+                    enabled)))
+              (when category-entries
+                (insert (format "    【%s】\n"
+                                (substring (symbol-name category) 1)))
+                (dolist (entry category-entries)
+                  (let ((submodules (plist-get entry :submodules)))
+                    (insert (format "      %s %-18s%s\n"
+                                    (mcg--module-status-glyph
+                                     (plist-get entry :status))
+                                    (plist-get entry :module)
+                                    (if submodules
+                                        (format "↳ %d 个子模块: %s"
+                                                (length submodules)
+                                                (mapconcat #'symbol-name
+                                                           submodules " "))
+                                      "")))))
+                (insert "\n"))))
+        (insert "    (无已启用模块)\n\n"))
+      (when disabled
+        (insert "    ─────────── 已禁用模块 ───────────\n\n")
+        (dolist (cat-entry mcg-disabled-modules)
           (let ((category (car cat-entry))
                 (modules (cdr cat-entry)))
-            (insert (format "    【%s】\n" (substring (symbol-name category) 1)))
-            (dolist (module modules)
-              (let* ((mod-key (cons category module))
-                     (loaded (member mod-key mcg-loaded-modules))
-                     (deferred (assoc mod-key mcg-deferred-modules))
-                     (submodules (mcg-module-submodules category module))
-                     (status (cond (loaded "✓")
-                                   (deferred "⏳")
-                                   (t "○"))))
-                (insert (format "      %s %-18s%s\n" status module
-                                (if submodules
-                                    (format "↳ %d 个子模块: %s"
-                                            (length submodules)
-                                            (mapconcat #'symbol-name submodules " "))
-                                  "")))))
-            (insert "\n")))
-      (insert "    (无已启用模块)\n\n"))
-
-    ;; Disabled modules
-    (when mcg-disabled-modules
-      (insert "    ─────────── 已禁用模块 ───────────\n\n")
-      (dolist (cat-entry mcg-disabled-modules)
-        (let ((category (car cat-entry))
-              (modules (cdr cat-entry)))
-          (insert (format "    【%s】 %s\n"
-                          (substring (symbol-name category) 1)
-                          (mapconcat #'symbol-name modules ", ")))))
-      (insert "\n"))
-
-    ;; Load errors
-    (when mcg-module-load-errors
-      (insert "    ─────────── 加载错误 ───────────\n\n")
-      (dolist (err-entry mcg-module-load-errors)
-        (let ((mod-key (car err-entry))
-              (err-info (cdr err-entry)))
-          (insert (format "    ✗ %s/%s\n      %s\n"
-                          (car mod-key) (cdr mod-key)
-                          (or (plist-get err-info :error)
-                              "Unknown error")))))
-      (insert "\n"))
-
-    (insert "    ───────────────────────────────────\n")
-    (insert "    图例: ✓ 已加载  ⏳ 延迟  ○ 待加载\n")
-
-    (buffer-string)))
+            (when modules
+              (insert (format "    【%s】 %s\n"
+                              (substring (symbol-name category) 1)
+                              (mapconcat #'symbol-name modules ", "))))))
+        (insert "\n"))
+      (when errors
+        (insert "    ─────────── 加载错误 ───────────\n\n")
+        (dolist (entry errors)
+          (let ((key (plist-get entry :key)))
+            (insert (format "    ✗ %s/%s\n      %s\n"
+                            (car key) (cdr key)
+                            (plist-get entry :error)))))
+        (insert "\n"))
+      (insert "    ───────────────────────────────────\n")
+      (insert "    图例: ✓ 已加载  ⏳ 延迟  ○ 待加载  ✗ 错误\n")
+      (buffer-string))))
 #+end_src
 
 *** List Modules Command
 
 #+begin_src emacs-lisp
 (defun mcg-list-modules ()
-  "Display all registered modules in posframe popup."
+  "Display all registered modules.
+Uses the ETAF panel when it is available, otherwise falls back to a
+plain text popup or help buffer."
   (interactive)
-  (if (and (display-graphic-p)
-           (require 'posframe nil t)
-           (fboundp 'mcg-popup-show))
-      ;; Use posframe popup
-      (mcg-popup-show "*MCG Modules*" (mcg--list-modules-content) 55 40)
-    ;; Fallback to buffer display
-    (with-help-window "*MCG Modules*"
-      (princ (mcg--list-modules-content)))))
+  (let ((etaf-panel
+         (and (display-graphic-p)
+              (or (fboundp 'mcg-etaf-modules)
+                  (ignore-errors (require 'init-etaf-modules nil t)))
+              (fboundp 'mcg-etaf-modules))))
+    (if etaf-panel
+        (call-interactively #'mcg-etaf-modules)
+      (if (and (display-graphic-p)
+               (require 'posframe nil t)
+               (fboundp 'mcg-popup-show))
+          ;; Legacy text popup when the ETAF module is not available.
+          (mcg-popup-show "*MCG Modules*" (mcg--list-modules-content) 55 40)
+        ;; Fallback to buffer display
+        (with-help-window "*MCG Modules*"
+          (princ (mcg--list-modules-content)))))))
 #+end_src
 
 *** Reload Module Command

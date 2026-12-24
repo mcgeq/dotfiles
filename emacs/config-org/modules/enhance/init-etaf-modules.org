@@ -1,0 +1,828 @@
+#+TITLE: ETAF Module Browser
+#+PROPERTY: header-args:emacs-lisp :tangle init-etaf-modules.el :lexical t
+
+* Module Browser
+
+`mcg-list-modules` 用来查看当前启用了哪些模块、各自是已加载 / 延迟 / 待加载 /
+错误状态，以及模块携带的子模块。旧的文本版把所有内容塞进固定大小的 posframe，
+长行会软换行串行，也不能筛选和点击。
+
+这里是 ETAF 版本：数据来自 `mcg--module-snapshot'，面板本身只是一个响应式
+视图。分类、筛选词、状态过滤和选中行都放在 ref 里，移动选择、切换分类、
+过滤、刷新和重载都是就地重渲染，不关闭重建 buffer。
+
+约束与 `init-etaf-keys` 相同：
+
+- 渲染函数不能报错，空结果要渲染空状态行，否则响应式 drain 会反复重试；
+- 每行必须占一行，宽度按窗口真实宽度计算并截断，避免列错位；
+- 颜色取自当前主题的 face，换主题时跟随；
+- 依赖 ETAF 包，所以模块用 `:load idle`，不进启动路径；`etaf-define-component`
+  和 `etaf-view` 是宏，必须在编译期（含 JIT 原生编译）就可见。
+
+#+begin_src emacs-lisp
+;;; init-etaf-modules.el --- Module status browser built on ETAF -*- lexical-binding: t; -*-
+
+;;; Commentary:
+
+;; `mcg-list-modules' opens an ETAF panel listing every enabled and disabled
+;; module with its load status, strategy and submodules.  Filtering by category,
+;; query and status is reactive; reloading and refreshing stay in the same
+;; buffer.  Data comes from `mcg--module-snapshot' in core-modules so the plain
+;; text fallback and this panel never drift apart.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'subr-x)
+(require 'core-modules)
+
+(eval-and-compile
+  ;; `etaf-define-component' and `etaf-view' are macros, and their expansion
+  ;; calls internal ETAF functions.  A file compiled without them would turn
+  ;; those into plain runtime calls that fail only when the panel opens, so the
+  ;; dependency is resolved at build time as well as at load time.
+  (require 'package)
+  (unless package--initialized
+    (package-initialize t))
+  (unless (require 'etaf nil t)
+    (package-activate 'etaf)
+    (require 'etaf)))
+
+(defconst mcg-etaf-modules--buffer-name " *MCG Modules*"
+  "Name of the ETAF module browser buffer.")
+
+(defconst mcg-etaf-modules--sidebar-width 18
+  "Width of the category sidebar in character cells.")
+
+(defconst mcg-etaf-modules--gap-width 2
+  "Gap between the sidebar and the module table in character cells.")
+
+(defconst mcg-etaf-modules--header-lines 5
+  "Buffer lines before the first module row.
+One top padding line, the title, the legend/filter line, the key hint line
+and the table header line.")
+
+(defvar mcg-etaf-modules--panel nil
+  "The ETAF application buffer while it is open.")
+
+(defvar mcg-etaf-modules--rows nil
+  "Snapshot entries as returned by `mcg--module-snapshot'.")
+
+(defvar mcg-etaf-modules--query ""
+  "Current filter string.")
+
+(defvar mcg-etaf-modules--category 'all
+  "Selected category keyword, or `all'.")
+
+(defvar mcg-etaf-modules--status-filter 'all
+  "Selected status filter: `all', `unloaded' or `errors'.")
+
+(defvar mcg-etaf-modules--index 0
+  "Index of the selected row among the visible rows.")
+
+(defvar mcg-etaf-modules--columns nil
+  "Width of the panel window in columns, or nil when it is undisplayed.")
+
+(defvar mcg-etaf-modules--height nil
+  "Height of the panel window in lines, or nil when it is undisplayed.")
+
+(defvar mcg-etaf-modules--rows-ref nil
+  "Reactive source holding `mcg-etaf-modules--rows'.")
+(defvar mcg-etaf-modules--query-ref nil
+  "Reactive source holding `mcg-etaf-modules--query'.")
+(defvar mcg-etaf-modules--category-ref nil
+  "Reactive source holding `mcg-etaf-modules--category'.")
+(defvar mcg-etaf-modules--status-filter-ref nil
+  "Reactive source holding `mcg-etaf-modules--status-filter'.")
+(defvar mcg-etaf-modules--index-ref nil
+  "Reactive source holding `mcg-etaf-modules--index'.")
+
+;;;; Filtering and formatting
+
+(defun mcg-etaf-modules--color (face attribute fallback)
+  "Return FACE's ATTRIBUTE colour, or FALLBACK when the theme leaves it unset."
+  (let ((value (ignore-errors (face-attribute face attribute nil t))))
+    (if (and (stringp value) (not (string-empty-p value)))
+        value
+      fallback)))
+
+(defun mcg-etaf-modules--pad (string width)
+  "Return STRING padded or cut to WIDTH columns."
+  (truncate-string-to-width (or string "") (max 0 width) nil ?\s))
+
+(defun mcg-etaf-modules--truncate (string width)
+  "Return STRING cut to at most WIDTH columns with an ellipsis."
+  (truncate-string-to-width (or string "") (max 0 width) nil ?\s "…"))
+
+(defun mcg-etaf-modules--category-name (category)
+  "Return the display name for CATEGORY."
+  (if (eq category 'all)
+      "全部"
+    (substring (symbol-name category) 1)))
+
+(defun mcg-etaf-modules--status-filter-name (filter)
+  "Return the display name for status FILTER."
+  (pcase filter
+    ('all "全部")
+    ('unloaded "未加载")
+    ('errors "仅错误")
+    (_ "全部")))
+
+(defun mcg-etaf-modules--next-status-filter (filter)
+  "Return the status filter after FILTER in the cycle."
+  (pcase filter
+    ('all 'unloaded)
+    ('unloaded 'errors)
+    (_ 'all)))
+
+(defun mcg-etaf-modules--status-info (status)
+  "Return (GLYPH STATUS-NAME COLOR) for module STATUS."
+  (pcase status
+    ('loaded
+     (list "●" "已加载"
+           (mcg-etaf-modules--color 'success :foreground "#A3BE8C")))
+    ('deferred
+     (list "◐" "延迟"
+           (mcg-etaf-modules--color 'warning :foreground "#EBCB8B")))
+    ('pending
+     (list "○" "待加载"
+           (mcg-etaf-modules--color 'shadow :foreground "#7F8C8D")))
+    ('error
+     (list "✕" "错误"
+           (mcg-etaf-modules--color 'error :foreground "#BF616A")))
+    ('disabled
+     (list "–" "已禁用"
+           (mcg-etaf-modules--color 'shadow :foreground "#7F8C8D")))
+    (_
+     (list "?" "未知"
+           (mcg-etaf-modules--color 'shadow :foreground "#7F8C8D")))))
+
+(defun mcg-etaf-modules--unloaded-p (entry)
+  "Return non-nil when enabled ENTRY has not finished loading."
+  (and (plist-get entry :enabled)
+       (not (eq (plist-get entry :status) 'loaded))))
+
+(defun mcg-etaf-modules--status-match-p (entry status-filter)
+  "Return non-nil when ENTRY passes STATUS-FILTER."
+  (pcase status-filter
+    ('all t)
+    ('unloaded (mcg-etaf-modules--unloaded-p entry))
+    ('errors (eq (plist-get entry :status) 'error))
+    (_ t)))
+
+(defun mcg-etaf-modules--entry-matches-query-p (entry query)
+  "Return non-nil when ENTRY matches filter QUERY."
+  (let ((query (string-trim (or query ""))))
+    (if (string-empty-p query)
+        t
+      (let ((needle (regexp-quote query))
+            (case-fold-search t))
+        (cl-some (lambda (text) (string-match-p needle text))
+                 (list (mcg-etaf-modules--category-name
+                        (plist-get entry :category))
+                       ":"
+                       (symbol-name (plist-get entry :module))
+                       (symbol-name (or (plist-get entry :strategy) 'none))
+                       (symbol-name (plist-get entry :status))
+                       (mapconcat #'symbol-name
+                                  (plist-get entry :submodules) " ")
+                       (or (plist-get entry :error) "")
+                       (let ((trigger (plist-get entry :trigger)))
+                         (if trigger
+                             (format "%s %s" (car trigger) (cdr trigger))
+                           ""))))))))
+
+(defun mcg-etaf-modules--filtered (rows category query status-filter)
+  "Return ROWS filtered by CATEGORY, QUERY and STATUS-FILTER."
+  (cl-remove-if-not
+   (lambda (entry)
+     (and (or (eq category 'all)
+              (eq category (plist-get entry :category)))
+          (mcg-etaf-modules--status-match-p entry status-filter)
+          (mcg-etaf-modules--entry-matches-query-p entry query)))
+   rows))
+
+(defun mcg-etaf-modules--categories (rows)
+  "Return ordered (CATEGORY . COUNT) pairs for ROWS, starting with `all'."
+  (let ((counts (list (cons 'all (length rows)))))
+    (dolist (entry rows)
+      (let* ((category (plist-get entry :category))
+             (cell (assoc category counts)))
+        (if cell
+            (setcdr cell (1+ (cdr cell)))
+          (setq counts (append counts (list (cons category 1)))))))
+    counts))
+
+(defun mcg-etaf-modules--strategy-name (entry)
+  "Return the display strategy string for module ENTRY."
+  (if (plist-get entry :enabled)
+      (symbol-name (or (plist-get entry :strategy) 'immediate))
+    "—"))
+
+(defun mcg-etaf-modules--entry-summary (entry width)
+  "Return the one-line summary of ENTRY cut to WIDTH columns."
+  (let ((status (plist-get entry :status))
+        (submodules (plist-get entry :submodules))
+        (error (plist-get entry :error))
+        (trigger (plist-get entry :trigger)))
+    (mcg-etaf-modules--truncate
+     (cond
+      ((eq status 'error)
+       (format "错误: %s" (or error "Unknown error")))
+      ((eq status 'disabled) "未启用")
+      (submodules
+       (format "↳ %d 个子模块: %s"
+               (length submodules)
+               (mapconcat #'symbol-name submodules " ")))
+      ((eq status 'deferred)
+       (if trigger
+           (format "触发: %s → %s" (car trigger) (cdr trigger))
+         "等待文件触发"))
+      ((eq status 'pending)
+       (if (eq (plist-get entry :strategy) 'idle)
+           "待空闲加载"
+         "待加载"))
+      (t ""))
+     width)))
+
+;;;; View
+
+(defun mcg-etaf-modules--row-node (entry index width columns)
+  "Return the ETAF node for module ENTRY at INDEX.
+WIDTH is the space available for the row's text and COLUMNS is the
+whole panel width, used to keep long summaries from wrapping."
+  (let* ((status (plist-get entry :status))
+         (status-info (mcg-etaf-modules--status-info status))
+         (glyph (nth 0 status-info))
+         (status-color (nth 2 status-info))
+         (selected-p (= index mcg-etaf-modules--index))
+         (module (symbol-name (plist-get entry :module)))
+         (strategy (mcg-etaf-modules--strategy-name entry))
+         (module-width 18)
+         (strategy-width 10)
+         (summary-width (max 8 (- width 2 module-width strategy-width 2)))
+         (summary-color
+          (pcase status
+            ('error (mcg-etaf-modules--color 'error :foreground "#BF616A"))
+            ('disabled (mcg-etaf-modules--color 'shadow :foreground "#7F8C8D"))
+            (_ (mcg-etaf-modules--color 'font-lock-doc-face
+                                        :foreground "#7F8C8D")))))
+    (etaf-node
+     'box
+     (append (list :padding '((lh 0) (px 1))
+                   :wrap-mode 'none
+                   :on-press (lambda () (mcg-etaf-modules--click index)))
+             (when selected-p
+               (list :bgcolor
+                     (mcg-etaf-modules--color 'highlight :background "#3B4252"))))
+     (list
+      (etaf-node 'text
+                 (list :color status-color
+                       :font-weight 'bold)
+                 (list (mcg-etaf-modules--pad glyph 2)))
+      (etaf-node 'text
+                 (list :color
+                       (if (plist-get entry :enabled)
+                           (mcg-etaf-modules--color
+                            'font-lock-function-name-face
+                            :foreground "#EBCB8B")
+                         (mcg-etaf-modules--color
+                          'shadow :foreground "#7F8C8D")))
+                 (list (mcg-etaf-modules--pad module module-width)))
+      (etaf-node 'text
+                 (list :color
+                       (mcg-etaf-modules--color
+                        'font-lock-keyword-face
+                        :foreground "#88C0D0"))
+                 (list (mcg-etaf-modules--pad strategy strategy-width)))
+      (etaf-node 'text
+                 (list :color summary-color)
+                 (list (mcg-etaf-modules--entry-summary entry
+                                                         summary-width)))))))
+
+(defun mcg-etaf-modules--category-handler (category)
+  "Return a click handler selecting CATEGORY."
+  (lambda () (mcg-etaf-modules--set-category category)))
+
+(defun mcg-etaf-modules--blank-cell (width)
+  "Return a single-line blank cell of WIDTH columns."
+  (etaf-node 'box
+             (list :wrap-mode 'none)
+             (list (etaf-node 'text nil (list (make-string (max 1 width) ?\s))))))
+
+(defun mcg-etaf-modules--sidebar-lines (rows category)
+  "Return one single-line sidebar node per category line.
+ROWS supplies the category counts and CATEGORY is the selected keyword."
+  (let* ((label-width (max 4 (- mcg-etaf-modules--sidebar-width 4)))
+         (cell-width (- mcg-etaf-modules--sidebar-width 2))
+         (accent (mcg-etaf-modules--color 'font-lock-keyword-face
+                                          :foreground "#B48EAD"))
+         (muted (mcg-etaf-modules--color 'shadow :foreground "#7F8C8D"))
+         (highlight (mcg-etaf-modules--color 'highlight :background "#3B4252")))
+    (cons
+     (etaf-node
+      'box
+      (list :width (list 'ch cell-width)
+            :min-width (list 'ch cell-width)
+            :flex-shrink 0
+            :padding '((lh 0) (px 1))
+            :wrap-mode 'none)
+      (list
+       (etaf-node 'text
+                  (list :font-weight 'bold
+                        :color accent)
+                  (list (mcg-etaf-modules--pad
+                         "分类"
+                         (max 4 (- mcg-etaf-modules--sidebar-width 4)))))))
+     (cl-loop for (cat . count) in (mcg-etaf-modules--categories rows)
+              for selected-p = (eq cat category)
+              collect
+              (etaf-node
+               'box
+               (append (list :width (list 'ch cell-width)
+                             :min-width (list 'ch cell-width)
+                             :flex-shrink 0
+                             :padding '((lh 0) (px 1))
+                             :wrap-mode 'none
+                             :on-press (mcg-etaf-modules--category-handler cat))
+                       (when selected-p
+                         (list :bgcolor highlight)))
+               (list
+                (etaf-node
+                 'text
+                 (list :color (if selected-p accent muted)
+                       :font-weight (if selected-p 'bold 'normal))
+                 (list (mcg-etaf-modules--pad
+                        (format "%s (%d)"
+                                (mcg-etaf-modules--category-name cat)
+                                count)
+                        label-width)))))))))
+
+(defun mcg-etaf-modules--detail-lines (entry width)
+  "Return two single-line detail entries for ENTRY within WIDTH.
+Each entry is (TEXT COLOR BOLD-P)."
+  (let* ((accent (mcg-etaf-modules--color 'font-lock-keyword-face
+                                          :foreground "#B48EAD"))
+         (muted (mcg-etaf-modules--color 'shadow :foreground "#7F8C8D"))
+         (error-color (mcg-etaf-modules--color 'error :foreground "#BF616A")))
+    (if (null entry)
+        (list (list "  选中: —" accent t)
+              (list "  没有可显示的模块" muted nil))
+      (let* ((status (plist-get entry :status))
+             (status-info (mcg-etaf-modules--status-info status))
+             (key (plist-get entry :key))
+             (submodules (plist-get entry :submodules))
+             (trigger (plist-get entry :trigger))
+             (path (plist-get entry :path))
+             (first-line
+              (format "选中: %s/%s  ·  %s %s  ·  %s  ·  %s"
+                      (substring (symbol-name (car key)) 1)
+                      (cdr key)
+                      (nth 0 status-info)
+                      (nth 1 status-info)
+                      (mcg-etaf-modules--strategy-name entry)
+                      path))
+             (second-line
+              (cond
+               ((eq status 'error)
+                (format "错误: %s" (or (plist-get entry :error) "Unknown error")))
+               (submodules
+                (format "子模块(%d): %s"
+                        (length submodules)
+                        (mapconcat #'symbol-name submodules " ")))
+               ((eq status 'deferred)
+                (if trigger
+                    (format "触发: %s → %s" (car trigger) (cdr trigger))
+                  "等待文件触发"))
+               ((not (plist-get entry :enabled))
+                (format "路径: %s" path))
+               (t
+                (format "路径: %s%s" path
+                        (if (plist-get entry :exists) "" "  (文件不存在)"))))))
+        (list
+         (list (mcg-etaf-modules--truncate (concat "   " first-line) width) accent t)
+         (list (mcg-etaf-modules--truncate (concat "   " second-line) width)
+               (if (eq status 'error) error-color muted)
+               nil))))))
+
+(defun mcg-etaf-modules--render-columns ()
+  "Return the column budget the panel currently has to fit rows into."
+  (or (when (buffer-live-p mcg-etaf-modules--panel)
+        (when-let* ((window (get-buffer-window mcg-etaf-modules--panel t)))
+          (window-body-width window)))
+      mcg-etaf-modules--columns
+      80))
+
+(defun mcg-etaf-modules--render-height ()
+  "Return the line budget the panel currently has to fit rows into."
+  (or (when (buffer-live-p mcg-etaf-modules--panel)
+        (when-let* ((window (get-buffer-window mcg-etaf-modules--panel t)))
+          (window-body-height window)))
+      mcg-etaf-modules--height
+      24))
+
+(defun mcg-etaf-modules--viewport-rows (height)
+  "Return how many module rows fit in a window of HEIGHT lines.
+Five lines are kept at the top for padding, title, legend, key hint and
+table header; three more for the two detail lines and bottom padding."
+  (max 1 (- height mcg-etaf-modules--header-lines 3)))
+
+(defun mcg-etaf-modules--scroll-window (total index count)
+  "Return (TOP . COUNT) for TOTAL rows showing INDEX in COUNT rows.
+The selected row stays near the middle so the table scrolls internally
+while the header and sidebar remain pinned to the top of the buffer."
+  (if (zerop total)
+      (cons 0 0)
+    (let* ((count (min (max 1 count) total))
+           (top (if (<= total count)
+                    0
+                  (max 0 (min (- total count)
+                              (- index (/ count 2)))))))
+      (cons top count))))
+
+(etaf-define-component mcg-etaf-modules-panel (&key rows query category status-filter index)
+  "Render the module browser from the ROWS, QUERY, CATEGORY, STATUS-FILTER and INDEX sources."
+  :bindings
+  ((visible (etaf-computed
+             (lambda ()
+               (mcg-etaf-modules--filtered
+                (etaf-value rows)
+                (etaf-value category)
+                (etaf-value query)
+                (etaf-value status-filter)))
+             :name 'mcg-etaf-modules-visible)))
+  :render
+  (let* ((all-rows (etaf-value rows))
+         (items (etaf-value visible))
+         (current (etaf-value index))
+         (columns (mcg-etaf-modules--render-columns))
+         (height (mcg-etaf-modules--render-height))
+         (viewport-rows (mcg-etaf-modules--viewport-rows height))
+         (total (length items))
+         (scroll (mcg-etaf-modules--scroll-window total current viewport-rows))
+         (scroll-top (car scroll))
+         (visible-items (if (or (zerop total)
+                                (<= total viewport-rows))
+                            items
+                          (cl-subseq items scroll-top
+                                     (min total (+ scroll-top viewport-rows)))))
+         (summary (mcg--module-summary))
+         (main-width (max 40 (- columns
+                                mcg-etaf-modules--sidebar-width
+                                mcg-etaf-modules--gap-width
+                                8)))
+         (selected-entry (and items
+                              (nth (min (max current 0) (1- (length items)))
+                                   items)))
+         (accent (mcg-etaf-modules--color 'font-lock-keyword-face
+                                          :foreground "#B48EAD"))
+         (muted (mcg-etaf-modules--color 'shadow :foreground "#7F8C8D"))
+         (title (format "MCG Modules    已启用 %d · 已加载 %d · 延迟 %d · 错误 %d"
+                        (plist-get summary :enabled)
+                        (plist-get summary :loaded)
+                        (plist-get summary :deferred)
+                        (plist-get summary :errors)))
+         (content-width (max 20 (- columns 4)))
+         (legend (format "● 已加载  ◐ 延迟  ○ 待加载  ✕ 错误  – 已禁用  筛选: %s  状态: %s"
+                         (if (string-empty-p (etaf-value query))
+                             "none"
+                           (format "%S" (etaf-value query)))
+                         (mcg-etaf-modules--status-filter-name
+                          (etaf-value status-filter))))
+         (footer "n/p/j/k 移动  TAB 分类  s 筛选  f 状态  r 重载  g 刷新  c 清除  q 关闭")
+         (table-header (concat "   "
+                               (mcg-etaf-modules--pad "模块" 18)
+                               (mcg-etaf-modules--pad "策略" 10)
+                               "说明"))
+         (all-sidebar-lines (mcg-etaf-modules--sidebar-lines
+                             all-rows (etaf-value category)))
+         (sidebar-lines (cl-subseq all-sidebar-lines 0
+                                   (min (length all-sidebar-lines)
+                                        (+ viewport-rows 3))))
+         (main-lines
+          (append
+           (list
+            (etaf-node 'text
+                       (list :font-weight 'bold
+                             :color muted)
+                       (list table-header)))
+           (if items
+               (cl-loop for entry in visible-items
+                        for i from scroll-top
+                        collect (mcg-etaf-modules--row-node
+                                 entry i main-width columns))
+             (list
+              (etaf-node
+               'text
+               (list :color muted
+                     :font-style 'italic)
+               (list (mcg-etaf-modules--truncate
+                      "   （没有匹配的模块，按 s 修改过滤条件或 c 清除筛选）"
+                      main-width)))))
+           (cl-loop for (text color bold) in (mcg-etaf-modules--detail-lines
+                                              selected-entry main-width)
+                    collect
+                    (etaf-node
+                     'text
+                     (if bold
+                         (list :color color :font-weight 'bold)
+                       (list :color color))
+                     (list text)))))
+         (body-lines
+          (cl-loop for i from 0 below (max (length sidebar-lines)
+                                           (length main-lines))
+                   for side = (or (nth i sidebar-lines)
+                                  (mcg-etaf-modules--blank-cell
+                                   (- mcg-etaf-modules--sidebar-width
+                                      mcg-etaf-modules--gap-width)))
+                   for main = (or (nth i main-lines)
+                                  (mcg-etaf-modules--blank-cell main-width))
+                   collect
+                   (etaf-node
+                    'row
+                    (list :item-gap (list 'ch mcg-etaf-modules--gap-width)
+                          :width 'stretch
+                          :wrap-mode 'none)
+                    (list side main)))))
+    (etaf-node
+     'column
+     (list :padding '((lh 1) (px 2))
+           :width 'stretch
+           :wrap-mode 'none)
+     (append
+      (list
+       (etaf-node 'text
+                  (list :font-weight 'bold
+                        :color accent)
+                  (list (mcg-etaf-modules--truncate title content-width)))
+       (etaf-node 'text
+                  (list :color muted)
+                  (list (mcg-etaf-modules--truncate legend content-width)))
+       (etaf-node 'text
+                  (list :color muted)
+                  (list (mcg-etaf-modules--truncate footer content-width))))
+      body-lines))))
+
+;;;; Application lifecycle
+
+(defun mcg-etaf-modules--current-rows ()
+  "Return the snapshot rows matching the current filters."
+  (mcg-etaf-modules--filtered mcg-etaf-modules--rows
+                              mcg-etaf-modules--category
+                              mcg-etaf-modules--query
+                              mcg-etaf-modules--status-filter))
+
+(defun mcg-etaf-modules--publish ()
+  "Push the plain state into the reactive sources."
+  (when mcg-etaf-modules--rows-ref
+    (etaf-update-value mcg-etaf-modules--rows-ref
+                       (lambda (_) mcg-etaf-modules--rows)))
+  (when mcg-etaf-modules--query-ref
+    (etaf-update-value mcg-etaf-modules--query-ref
+                       (lambda (_) mcg-etaf-modules--query)))
+  (when mcg-etaf-modules--category-ref
+    (etaf-update-value mcg-etaf-modules--category-ref
+                       (lambda (_) mcg-etaf-modules--category)))
+  (when mcg-etaf-modules--status-filter-ref
+    (etaf-update-value mcg-etaf-modules--status-filter-ref
+                       (lambda (_) mcg-etaf-modules--status-filter)))
+  (when mcg-etaf-modules--index-ref
+    (etaf-update-value mcg-etaf-modules--index-ref
+                       (lambda (_) mcg-etaf-modules--index))))
+
+(defun mcg-etaf-modules--install-tab-keys ()
+  "Route Tab and S-Tab to category cycling in the current ETAF buffer.
+ETAF installs its own emulation keymap with framework focus navigation on
+Tab, which shadows the minor mode map and signals `No Ebox focus stop' for
+a canvas without focus stops.  Replace just those entries on the runtime
+keymap so Tab cycles categories as advertised in the hint line."
+  (when-let* ((runtime (and (fboundp 'etaf-runtime-for-buffer)
+                            (etaf-runtime-for-buffer (current-buffer))))
+              (map (and runtime (etaf-runtime-keymap runtime))))
+    (dolist (event (list (vconcat (kbd "TAB")) (vconcat (kbd "<tab>"))))
+      (define-key map event #'mcg-etaf-modules-next-category))
+    (dolist (event (list (vconcat (kbd "S-TAB")) (vconcat (kbd "<backtab>"))))
+      (define-key map event #'mcg-etaf-modules-previous-category))))
+
+(defun mcg-etaf-modules--open (&optional display)
+  "Open the module browser, showing it through DISPLAY.
+DISPLAY t selects the buffer in the selected window; nil leaves it
+undisplayed."
+  (setq mcg-etaf-modules--rows (mcg--module-snapshot)
+        mcg-etaf-modules--query ""
+        mcg-etaf-modules--category 'all
+        mcg-etaf-modules--status-filter 'all
+        mcg-etaf-modules--index 0)
+  (setq mcg-etaf-modules--rows-ref
+        (etaf-ref mcg-etaf-modules--rows :name 'mcg-etaf-modules-rows)
+        mcg-etaf-modules--query-ref
+        (etaf-ref "" :name 'mcg-etaf-modules-query)
+        mcg-etaf-modules--category-ref
+        (etaf-ref 'all :name 'mcg-etaf-modules-category)
+        mcg-etaf-modules--status-filter-ref
+        (etaf-ref 'all :name 'mcg-etaf-modules-status-filter)
+        mcg-etaf-modules--index-ref
+        (etaf-ref 0 :name 'mcg-etaf-modules-index))
+  (setq mcg-etaf-modules--panel
+        (etaf-app-open mcg-etaf-modules--buffer-name
+                       (etaf-view
+                        (mcg-etaf-modules-panel
+                         :rows mcg-etaf-modules--rows-ref
+                         :query mcg-etaf-modules--query-ref
+                         :category mcg-etaf-modules--category-ref
+                         :status-filter mcg-etaf-modules--status-filter-ref
+                         :index mcg-etaf-modules--index-ref))
+                       :display display
+                       :mode-line nil
+                       :on-fit (lambda (window)
+                                 (setq mcg-etaf-modules--columns
+                                       (and window (window-body-width window))
+                                       mcg-etaf-modules--height
+                                       (and window (window-body-height window))))
+                       :on-close (lambda ()
+                                   (setq mcg-etaf-modules--panel nil))))
+  (when (buffer-live-p mcg-etaf-modules--panel)
+    (with-current-buffer mcg-etaf-modules--panel
+      (setq buffer-read-only t)
+      (mcg-etaf-modules--install-tab-keys)
+      (mcg-etaf-modules-mode 1)))
+  mcg-etaf-modules--panel)
+
+(defun mcg-etaf-modules--reveal ()
+  "Keep the panel pinned to its header instead of scrolling the window."
+  (when (buffer-live-p mcg-etaf-modules--panel)
+    (when-let* ((window (get-buffer-window mcg-etaf-modules--panel t)))
+      (with-current-buffer mcg-etaf-modules--panel
+        (ignore-errors
+          (set-window-start window (point-min) t))))))
+
+(defun mcg-etaf-modules--move (delta)
+  "Move the selection by DELTA rows, wrapping around."
+  (let ((total (length (mcg-etaf-modules--current-rows))))
+    (if (zerop total)
+        (user-error "No module matches the current filters")
+      (setq mcg-etaf-modules--index
+            (mod (+ mcg-etaf-modules--index delta) total))
+      (mcg-etaf-modules--publish)
+      (mcg-etaf-modules--reveal))))
+
+(defun mcg-etaf-modules--set-category (category)
+  "Select CATEGORY and reset the selected row."
+  (setq mcg-etaf-modules--category category
+        mcg-etaf-modules--index 0)
+  (mcg-etaf-modules--publish)
+  (mcg-etaf-modules--reveal))
+
+(defun mcg-etaf-modules--click (index)
+  "Select row INDEX from a mouse click."
+  (setq mcg-etaf-modules--index index)
+  (mcg-etaf-modules--publish))
+
+(defun mcg-etaf-modules--reload ()
+  "Reload the selected module and refresh the snapshot."
+  (let* ((rows (mcg-etaf-modules--current-rows))
+         (index (min (max mcg-etaf-modules--index 0)
+                     (max 0 (1- (length rows)))))
+         (entry (nth index rows)))
+    (unless entry
+      (user-error "No module selected"))
+    (unless (plist-get entry :enabled)
+      (user-error "Module %s/%s is disabled"
+                  (plist-get entry :category)
+                  (plist-get entry :module)))
+    (let ((category (plist-get entry :category))
+          (module (plist-get entry :module)))
+      (mcg/reload-module category module)
+      (setq mcg-etaf-modules--rows (mcg--module-snapshot))
+      (let ((total (length (mcg-etaf-modules--current-rows))))
+        (setq mcg-etaf-modules--index
+              (if (zerop total) 0
+                (min mcg-etaf-modules--index (1- total)))))
+      (mcg-etaf-modules--publish)
+      (mcg-etaf-modules--reveal)
+      (message "Reloaded module %s/%s" category module))))
+
+;;;; Commands
+
+(defun mcg-etaf-modules ()
+  "Browse MCG modules and their load status."
+  (interactive)
+  (mcg-etaf-modules--open t))
+
+(defun mcg-etaf-modules-next (&optional arg)
+  "Select ARG rows forward."
+  (interactive "p")
+  (mcg-etaf-modules--move (or arg 1)))
+
+(defun mcg-etaf-modules-previous (&optional arg)
+  "Select ARG rows backward."
+  (interactive "p")
+  (mcg-etaf-modules--move (- (or arg 1))))
+
+(defun mcg-etaf-modules-search ()
+  "Set the filter of the module browser."
+  (interactive)
+  (let ((query (read-string "Filter modules (empty clears): "
+                            mcg-etaf-modules--query)))
+    (setq mcg-etaf-modules--query (string-trim query)
+          mcg-etaf-modules--index 0)
+    (mcg-etaf-modules--publish)
+    (mcg-etaf-modules--reveal)
+    (message "%d of %d modules match %S"
+             (length (mcg-etaf-modules--current-rows))
+             (length mcg-etaf-modules--rows)
+             mcg-etaf-modules--query)))
+
+(defun mcg-etaf-modules-cycle-status ()
+  "Cycle the status filter between all, unloaded and errors."
+  (interactive)
+  (setq mcg-etaf-modules--status-filter
+        (mcg-etaf-modules--next-status-filter
+         mcg-etaf-modules--status-filter)
+        mcg-etaf-modules--index 0)
+  (mcg-etaf-modules--publish)
+  (mcg-etaf-modules--reveal)
+  (message "Status filter: %s"
+           (mcg-etaf-modules--status-filter-name
+            mcg-etaf-modules--status-filter)))
+
+(defun mcg-etaf-modules-next-category (&optional arg)
+  "Cycle the category filter ARG steps forward."
+  (interactive "p")
+  (let* ((categories (mapcar #'car
+                             (mcg-etaf-modules--categories
+                              mcg-etaf-modules--rows)))
+         (current (or (cl-position mcg-etaf-modules--category categories)
+                      -1))
+         (next (nth (mod (+ current (or arg 1)) (length categories))
+                    categories)))
+    (mcg-etaf-modules--set-category next)
+    (message "Category: %s"
+             (mcg-etaf-modules--category-name next))))
+
+(defun mcg-etaf-modules-previous-category ()
+  "Cycle the category filter one step backward."
+  (interactive)
+  (mcg-etaf-modules-next-category -1))
+
+(defun mcg-etaf-modules-clear-filters ()
+  "Clear query, category and status filters."
+  (interactive)
+  (setq mcg-etaf-modules--query ""
+        mcg-etaf-modules--category 'all
+        mcg-etaf-modules--status-filter 'all
+        mcg-etaf-modules--index 0)
+  (mcg-etaf-modules--publish)
+  (mcg-etaf-modules--reveal)
+  (message "Filters cleared"))
+
+(defun mcg-etaf-modules-refresh ()
+  "Recollect the module snapshot and redraw the panel."
+  (interactive)
+  (setq mcg-etaf-modules--rows (mcg--module-snapshot))
+  (let ((total (length (mcg-etaf-modules--current-rows))))
+    (setq mcg-etaf-modules--index
+          (if (zerop total) 0
+            (min mcg-etaf-modules--index (1- total)))))
+  (mcg-etaf-modules--publish)
+  (mcg-etaf-modules--reveal)
+  (message "Refreshed %d modules" (length mcg-etaf-modules--rows)))
+
+(defun mcg-etaf-modules-reload ()
+  "Reload the selected module."
+  (interactive)
+  (mcg-etaf-modules--reload))
+
+(defun mcg-etaf-modules-quit ()
+  "Close the module browser."
+  (interactive)
+  (when (buffer-live-p mcg-etaf-modules--panel)
+    (etaf-app-close mcg-etaf-modules--panel)))
+
+(defvar mcg-etaf-modules-mode-map
+  (let ((map (make-sparse-keymap)))
+    (keymap-set map "n" #'mcg-etaf-modules-next)
+    (keymap-set map "p" #'mcg-etaf-modules-previous)
+    (keymap-set map "j" #'mcg-etaf-modules-next)
+    (keymap-set map "k" #'mcg-etaf-modules-previous)
+    (keymap-set map "<down>" #'mcg-etaf-modules-next)
+    (keymap-set map "<up>" #'mcg-etaf-modules-previous)
+    (keymap-set map "TAB" #'mcg-etaf-modules-next-category)
+    (keymap-set map "<backtab>" #'mcg-etaf-modules-previous-category)
+    (keymap-set map "s" #'mcg-etaf-modules-search)
+    (keymap-set map "f" #'mcg-etaf-modules-cycle-status)
+    (keymap-set map "c" #'mcg-etaf-modules-clear-filters)
+    (keymap-set map "g" #'mcg-etaf-modules-refresh)
+    (keymap-set map "r" #'mcg-etaf-modules-reload)
+    (keymap-set map "q" #'mcg-etaf-modules-quit)
+    map)
+  "Keymap for `mcg-etaf-modules-mode'.")
+
+(define-minor-mode mcg-etaf-modules-mode
+  "Navigate the MCG module browser."
+  :lighter " Modules"
+  :keymap mcg-etaf-modules-mode-map)
+
+(provide 'init-etaf-modules)
+;;; init-etaf-modules.el ends here
+#+end_src

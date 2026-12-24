@@ -174,6 +174,7 @@
    help
    recentf
    (etaf-keys :load idle)
+   (etaf-modules :load idle)
 
    ;; Writing
    :writing
