@@ -283,3 +283,21 @@
 [submodule "emacs-avy"]
 	path = emacs/site-lisp/extensions/completion/avy
 	url = https://github.com/abo-abo/avy.git
+[submodule "emacs-dash"]
+	path = emacs/site-lisp/extensions/utils/dash
+	url = https://github.com/magnars/dash.el.git
+[submodule "emacs-s"]
+	path = emacs/site-lisp/extensions/utils/s
+	url = https://github.com/magnars/s.el.git
+[submodule "emacs-f"]
+	path = emacs/site-lisp/extensions/utils/f
+	url = https://github.com/rejeep/f.el.git
+[submodule "emacs-elisp-refs"]
+	path = emacs/site-lisp/extensions/utils/elisp-refs
+	url = https://github.com/Wilfred/elisp-refs.git
+[submodule "emacs-helpful"]
+	path = emacs/site-lisp/extensions/utils/helpful
+	url = https://github.com/Wilfred/helpful.git
+[submodule "emacs-diff-hl"]
+	path = emacs/site-lisp/extensions/git/diff-hl
+	url = https://github.com/dgutov/diff-hl.git
