@@ -57,6 +57,7 @@
 (require 'winner)
 (require 'so-long)
 (require 'smerge-mode)
+(require 'pixel-scroll)
 #+end_src
 
 ** Basic Settings
@@ -341,6 +342,22 @@ Git 冲突解决配置：打开含冲突标记（`<<<<<<< `）的文件时自动
   "Enable automatic `smerge-mode' detection on file visit."
   (add-hook 'find-file-hook #'mcg-editor-smerge-maybe-enable t)
   (mcg-log "Enabled smerge-mode auto-detection"))
+#+end_src
+
+** Pixel Scroll Configuration
+
+像素级平滑滚轮滚动配置，仅在图形界面下启用。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Pixel Scroll Configuration
+;;; ============================================================
+
+(defun mcg-editor-setup-pixel-scroll ()
+  "Enable pixel-level smooth scrolling on graphical displays."
+  (when (and mcg-is-gui (fboundp 'pixel-scroll-precision-mode))
+    (pixel-scroll-precision-mode 1)
+    (mcg-log "Enabled pixel-scroll-precision-mode")))
 #+end_src
 
 ** Whitespace Configuration
@@ -760,6 +777,7 @@ prefer it can turn it on from their private config."
 (mcg-editor-setup-winner)
 (mcg-editor-setup-so-long)
 (mcg-editor-setup-smerge)
+(mcg-editor-setup-pixel-scroll)
 (mcg-editor-setup-whitespace)
 (mcg-editor-setup-autorevert)
 (mcg-editor-setup-hideshow)

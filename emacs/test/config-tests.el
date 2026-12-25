@@ -3756,4 +3756,15 @@ extension tree, and loading the cache resolves relative autoload paths."
   (should (eq 'avy-goto-word-1
               (lookup-key global-map (kbd "M-g w")))))
 
+(ert-deftest mcg-pixel-scroll-only-enables-in-gui ()
+  (require 'init-defaults)
+  (let ((mcg-is-gui nil))
+    (mcg-editor-setup-pixel-scroll))
+  (should-not (default-value 'pixel-scroll-precision-mode))
+  (let ((mcg-is-gui t))
+    (mcg-editor-setup-pixel-scroll))
+  (should (default-value 'pixel-scroll-precision-mode))
+  (pixel-scroll-precision-mode -1)
+  (should-not (default-value 'pixel-scroll-precision-mode)))
+
 ;;; config-tests.el ends here
