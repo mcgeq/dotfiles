@@ -1,0 +1,64 @@
+#+TITLE: Diff-HL Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-diff-hl.el :lexical t
+
+* Diff-HL Module
+
+配置 diff-hl 在窗口边缘显示 Git 未提交改动标记。
+
+由于 MCG 主题把 fringe 设成与 frame 背景同色，fringe 位图不可见，
+默认改用 margin 模式显示标记；margin 模式同时兼容终端。
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-diff-hl.el --- diff-hl configuration -*- lexical-binding: t; -*-
+
+;;; Commentary:
+;; Configure diff-hl from:
+;; emacs/site-lisp/extensions/git/diff-hl
+
+;;; Code:
+
+(require 'core-lib)
+
+(declare-function global-diff-hl-mode "diff-hl" (&optional arg))
+(declare-function diff-hl-margin-mode "diff-hl-margin" (&optional arg))
+#+end_src
+
+** Options
+
+#+begin_src emacs-lisp
+(defcustom mcg-diff-hl-use-margin t
+  "Whether to draw diff-hl indicators in the margin instead of the fringe.
+MCG themes paint the fringe with the frame background, which hides
+fringe bitmaps; the margin stays visible in both GUI and terminal frames."
+  :type 'boolean
+  :group 'mcg)
+#+end_src
+
+** Setup
+
+#+begin_src emacs-lisp
+(defun mcg--setup-diff-hl ()
+  "Setup diff-hl Git gutter indicators."
+  (when (mcg-require-extension "diff-hl")
+    (global-diff-hl-mode 1)
+    (when (and mcg-diff-hl-use-margin
+               (require 'diff-hl-margin nil t))
+      (diff-hl-margin-mode 1))
+    (mcg-log "diff-hl configured")))
+#+end_src
+
+** Initialize
+
+#+begin_src emacs-lisp
+(mcg--setup-diff-hl)
+#+end_src
+
+** Provide
+
+#+begin_src emacs-lisp
+(provide 'init-diff-hl)
+;;; init-diff-hl.el ends here
+#+end_src

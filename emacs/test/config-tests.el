@@ -3767,4 +3767,24 @@ extension tree, and loading the cache resolves relative autoload paths."
   (pixel-scroll-precision-mode -1)
   (should-not (default-value 'pixel-scroll-precision-mode)))
 
+(ert-deftest mcg-help-prefers-helpful-when-installed ()
+  ;; The ERT helper does not scan extension directories, so put helpful and
+  ;; its dependency chain on `load-path' the way startup does.
+  (dolist (ext '("dash" "s" "f" "elisp-refs" "helpful"))
+    (should (mcg-require-extension ext)))
+  (require 'init-help)
+  (should (mcg-help--helpful-available-p))
+  (let (called)
+    (cl-letf (((symbol-function 'call-interactively)
+               (lambda (fn &rest _args) (setq called fn))))
+      (mcg-help-describe-function)
+      (should (eq called 'helpful-callable)))))
+
+(ert-deftest mcg-diff-hl-margin-mode-enabled ()
+  (require 'init-diff-hl)
+  (should (featurep 'diff-hl))
+  (should (featurep 'diff-hl-margin))
+  (should (bound-and-true-p global-diff-hl-mode))
+  (should (default-value 'diff-hl-margin-mode)))
+
 ;;; config-tests.el ends here

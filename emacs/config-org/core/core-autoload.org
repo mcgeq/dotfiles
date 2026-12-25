@@ -66,7 +66,7 @@ Set during initialization based on mcg-cache-dir.")
 Used to record when autoloads were last generated.")
 
 (defvar mcg-autoload-excluded-dirs
-  '(".git" ".github" "test" "tests" "doc" "docs" "examples" "snippets" "data")
+  '(".git" ".github" "test" "tests" "doc" "docs" "examples" "snippets" "data" "dev")
   "List of directory names to exclude when scanning for autoloads.")
 
 (defvar mcg-autoload-excluded-files
