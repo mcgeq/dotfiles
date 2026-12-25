@@ -29,8 +29,8 @@ and generated configuration can be rebuilt from this repo.
    Written in Org Mode for easy documentation and maintenance
 
 ** Performance Optimized
-   Startup work is split between immediate, idle, and trigger-based module
-   loading to keep the first frame responsive.
+   Startup work is split between immediate, idle, trigger-based, and
+   command-triggered module loading to keep the first frame responsive.
 
 * 🎯 Features
 
@@ -460,8 +460,8 @@ buffer can appear early while heavier or on-demand tools finish loading later:
 | Loading Type | When Loaded | Modules |
 |--------------+-------------+---------|
 | Immediate    | At startup  | first-frame essentials: font, ef-themes, mode-line, nerd-icons, editor defaults, minibuffer basics, project/diagnostics basics |
-| Idle         | After 2s idle, drained in budgeted slices | visual chrome and heavy tools: pulsar, holo-layer, hl-todo, vundo, yasnippet, compile, blink-search, dirvish, tramp, org, lsp-bridge, color-rg, vale, embark, pyim |
-| Deferred     | On matching file trigger | trigger-backed language and writing modules such as python, cpp, zig, web, and markdown |
+| Idle         | After 2s idle, drained in budgeted slices | visual chrome and heavy tools: pulsar, holo-layer, hl-todo, vundo, yasnippet, compile, blink-search, dirvish, tramp, lsp-bridge, color-rg, vale, embark, pyim |
+| Deferred     | On matching file trigger | trigger-backed org, language, and writing modules such as org, python, cpp, zig, web, and markdown |
 | Lazy         | On first bound command | command-triggered tools: magit, clutch, majutsu |
 
 Within one =mcg!= declaration, repeated category/module pairs retain their first
@@ -494,10 +494,11 @@ track Elisp filenames, so removal of the last =lisp/= source invalidates the
 cache even when directory timestamps coincide. =mcg-extension-direct-path= remains
 a compatible entry into this index; =M-x mcg-show-extensions= forces a refresh.
 
-One idle choice is intentional:
+One deferred choice is intentional:
 
 - =org= is one of the heaviest Windows startup modules, so agenda/capture
-  support is loaded after the first frame unless you change its =:load= metadata.
+  support stays out of startup and loads on the first =.org= file or the first
+  invocation of its lazy commands (=C-c n c=, =C-c n a=).
 
 Use =make profile-startup= when changing this list. It prints module timings and
 the current idle queue without mixing third-party warnings into the report.
@@ -533,9 +534,11 @@ configurable from =site-lisp/config/private/config.el=:
 (mcg-add-idle-load-category :enhance)  ; Add entire category
 #+end_src
 
-Repeated idle setup replaces the previous timer. Each callback handles one
-queued module, and the timer handle is cleared when the queue drains. Failures
-remain recorded; explicitly adding the failed module again allows a retry.
+Repeated idle setup replaces the previous timer. Each callback processes queued
+modules within `mcg-idle-load-batch-budget`, reschedules after
+`mcg-idle-load-continue-delay` while the queue is non-empty, and clears the timer
+handle when the queue drains. Failures remain recorded; explicitly adding the
+failed module again allows a retry.
 
 ** Deferred Loading
 

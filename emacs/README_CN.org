@@ -374,8 +374,8 @@ make st
 | 加载类型 | 加载时机 | 模块 |
 |----------+----------+------|
 | Immediate | 启动时 | 首屏必需项：font、ef-themes、mode-line、nerd-icons、编辑默认值、minibuffer 基础、project/diagnostics 基础 |
-| Idle | 空闲 2 秒后，按预算分批加载 | 视觉外壳和重工具：pulsar、holo-layer、hl-todo、vundo、yasnippet、compile、blink-search、dirvish、tramp、org、lsp-bridge、color-rg、vale、embark、pyim |
-| Deferred | 按文件触发器 | 有文件类型触发器的语言与写作模块，例如 python、cpp、zig、web 和 markdown |
+| Idle | 空闲 2 秒后，按预算分批加载 | 视觉外壳和重工具：pulsar、holo-layer、hl-todo、vundo、yasnippet、compile、blink-search、dirvish、tramp、lsp-bridge、color-rg、vale、embark、pyim |
+| Deferred | 按文件触发器 | 有文件类型触发器的 org、语言与写作模块，例如 org、python、cpp、zig、web 和 markdown |
 | Lazy | 首次调用绑定命令时 | 命令触发的工具：magit、clutch、majutsu |
 
 Idle、Deferred 和 Lazy 模块都会在模块加载前暴露轻量 lazy command entry。按键入口启动后立即可用，
@@ -398,9 +398,9 @@ blink-search、color-rg、dirvish、org capture、clutch、majutsu、embark、hl
 同名包按排序后的遍历顺序选择首个路径并发出警告。=mcg-extension-direct-path= 保留为
 索引的兼容入口；=M-x mcg-show-extensions= 可以强制刷新。
 
-其中一个 idle 决策是刻意保留的：
+其中一个 deferred 决策是刻意保留的：
 
-- =org= 是 Windows 启动期最重的模块之一，所以 agenda/capture 支持默认放到首帧之后加载；需要时可以调整它的 =:load= 元数据。
+- =org= 是 Windows 启动期最重的模块之一，所以 agenda/capture 支持不参与启动，首次打开 =.org= 文件或首次调用其懒命令（=C-c n c=、=C-c n a=）时才加载。
 
 调整加载策略后，建议运行 =make profile-startup=。它会输出模块耗时和当前 idle
 队列，并且不会把第三方 warning 混入报告。
