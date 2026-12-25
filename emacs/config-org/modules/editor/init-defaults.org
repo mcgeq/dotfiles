@@ -53,6 +53,8 @@
 (require 'newcomment)
 (require 'delsel)
 (require 'display-line-numbers)
+(require 'elec-pair)
+(require 'winner)
 #+end_src
 
 ** Basic Settings
@@ -176,7 +178,7 @@
 
 (defvar mcg-editor-line-numbers-type 'relative
   "Line number display type.
-Options: t (absolute), 'relative (relative), 'visual (visual), nil (disabled)")
+Options: t (absolute), `relative' (relative), `visual' (visual), nil (disabled).")
 
 (defvar mcg-editor-default-fill-column 100
   "Default fill column for line wrapping.")
@@ -281,6 +283,23 @@ Options: t (absolute), 'relative (relative), 'visual (visual), nil (disabled)")
   (setq save-place-file (expand-file-name "places.el" mcg-cache-dir))
   (save-place-mode 1)
   (mcg-log "Enabled save-place-mode"))
+#+end_src
+
+** Winner Configuration
+
+窗口布局撤销/重做配置。
+
+`winner-mode' 自动记录窗口配置变化，`C-c <left>' 撤销、`C-c <right>' 重做。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Winner Configuration
+;;; ============================================================
+
+(defun mcg-editor-setup-winner ()
+  "Enable winner-mode for undoing window layout changes."
+  (winner-mode 1)
+  (mcg-log "Enabled winner-mode"))
 #+end_src
 
 ** Whitespace Configuration
@@ -697,6 +716,7 @@ prefer it can turn it on from their private config."
 (mcg-editor-setup-savehist)
 (mcg-editor-setup-backups)
 (mcg-editor-setup-saveplace)
+(mcg-editor-setup-winner)
 (mcg-editor-setup-whitespace)
 (mcg-editor-setup-autorevert)
 (mcg-editor-setup-hideshow)

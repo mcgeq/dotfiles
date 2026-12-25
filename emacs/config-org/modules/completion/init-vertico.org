@@ -14,6 +14,8 @@
 ;;; Commentary:
 ;; Configure vertico from:
 ;; emacs/site-lisp/extensions/completion/vertico
+;; Also enables Emacs' built-in `completion-preview-mode' for in-buffer
+;; completion previews outside lsp-bridge buffers.
 
 ;;; Code:
 
@@ -22,6 +24,27 @@
 ;; Vertico's `extensions/' directory (vertico-sort, vertico-directory, ...)
 ;; is added to `load-path' by `mcg-setup-load-path'; resolving it from
 ;; `locate-library' would point at the .cache/ext-elc mirror instead.
+
+;; Compiler declarations: this file must compile cleanly on its own, without
+;; relying on another module having loaded Vertico or completion-preview.
+(defvar vertico-count)
+(defvar vertico-resize)
+(defvar vertico-cycle)
+(defvar vertico-scroll-margin)
+(defvar vertico-sort-function)
+(defvar completion-preview-idle-delay)
+(defvar completion-preview-minimum-symbol-length)
+
+(declare-function vertico-mode "vertico" (&optional arg))
+(declare-function vertico-insert "vertico" ())
+(declare-function vertico-exit "vertico" ())
+(declare-function vertico-next-group "vertico" ())
+(declare-function vertico-previous-group "vertico" ())
+(declare-function vertico-first "vertico" ())
+(declare-function vertico-last "vertico" ())
+(declare-function vertico-directory-delete-char "vertico-directory" ())
+(declare-function vertico-sort-history-length-alpha "vertico-sort" (a b))
+(declare-function completion-preview-mode "completion-preview" (&optional arg))
 #+end_src
 
 ** Setup
@@ -33,6 +56,22 @@
 
 (defvar mcg-completion-vertico-count 15
   "Number of candidates displayed by Vertico.")
+
+(defcustom mcg-completion-preview-enable t
+  "Whether to enable the built-in `completion-preview-mode'."
+  :type 'boolean
+  :group 'mcg)
+
+(defcustom mcg-completion-preview-idle-delay 0.15
+  "Idle seconds before `completion-preview' shows a suggestion.
+Nil shows the preview without waiting for idle time."
+  :type '(choice (const :tag "Immediate" nil) number)
+  :group 'mcg)
+
+(defcustom mcg-completion-preview-minimum-symbol-length 3
+  "Minimum symbol length before `completion-preview' shows a suggestion."
+  :type 'integer
+  :group 'mcg)
 #+end_src
 
 #+begin_src emacs-lisp
@@ -81,11 +120,53 @@
       (mcg-bind-key "DEL" #'vertico-directory-delete-char "completion/vertico" vertico-map))))
 #+end_src
 
+*** Completion Preview
+
+#+begin_src emacs-lisp
+(defun mcg--completion-preview-enable-buffer ()
+  "Enable `completion-preview-mode' in the current buffer when eligible."
+  (when (and mcg-completion-preview-enable
+             (fboundp 'completion-preview-mode)
+             (derived-mode-p 'prog-mode 'text-mode 'org-mode 'markdown-mode)
+             (not (minibufferp))
+             (not (bound-and-true-p lsp-bridge-mode)))
+    (completion-preview-mode 1)))
+
+(defun mcg--completion-preview-sync-lsp-state ()
+  "Keep completion preview off where lsp-bridge already provides one.
+lsp-bridge renders its own inline preview through acm, so showing
+`completion-preview' there would duplicate the suggestion."
+  (if (bound-and-true-p lsp-bridge-mode)
+      (when (bound-and-true-p completion-preview-mode)
+        (completion-preview-mode -1))
+    (mcg--completion-preview-enable-buffer)))
+
+(defun mcg--setup-completion-preview ()
+  "Configure Emacs' built-in in-buffer completion preview."
+  (when (and mcg-completion-preview-enable
+             (fboundp 'completion-preview-mode))
+    (require 'completion-preview nil t)
+    (setq completion-preview-idle-delay mcg-completion-preview-idle-delay)
+    (setq completion-preview-minimum-symbol-length
+          mcg-completion-preview-minimum-symbol-length)
+    (add-hook 'prog-mode-hook #'mcg--completion-preview-enable-buffer)
+    (add-hook 'text-mode-hook #'mcg--completion-preview-enable-buffer)
+    (add-hook 'org-mode-hook #'mcg--completion-preview-enable-buffer)
+    (add-hook 'markdown-mode-hook #'mcg--completion-preview-enable-buffer)
+    (add-hook 'lsp-bridge-mode-hook #'mcg--completion-preview-sync-lsp-state)
+    ;; Buffers that already exist when this module is (re)loaded.
+    (dolist (buffer (buffer-list))
+      (with-current-buffer buffer
+        (mcg--completion-preview-enable-buffer)))
+    (mcg-log "Completion preview configured")))
+#+end_src
+
 ** Initialize
 
 #+begin_src emacs-lisp
   (mcg--setup-vertico)
   (mcg--setup-vertico-keybindings)
+  (mcg--setup-completion-preview)
 #+end_src
 
 ** Provide

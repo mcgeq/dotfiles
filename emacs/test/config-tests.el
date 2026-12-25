@@ -3675,4 +3675,27 @@ extension tree, and loading the cache resolves relative autoload paths."
           (should (equal "  LSP!" (substring-no-properties label)))
           (should (eq 'warning (get-text-property 2 'face label))))))))
 
+(ert-deftest mcg-completion-preview-is-enabled-outside-lsp-buffers ()
+  (require 'init-vertico)
+  (should mcg-completion-preview-enable)
+  (should (equal mcg-completion-preview-idle-delay
+                 completion-preview-idle-delay))
+  (should (equal mcg-completion-preview-minimum-symbol-length
+                 completion-preview-minimum-symbol-length))
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (should completion-preview-mode)
+    ;; lsp-bridge owns its own inline preview through acm.
+    (setq-local lsp-bridge-mode t)
+    (run-hooks 'lsp-bridge-mode-hook)
+    (should-not completion-preview-mode)))
+
+(ert-deftest mcg-winner-mode-enabled-with-default-keys ()
+  (require 'init-defaults)
+  (should winner-mode)
+  (should (eq 'winner-undo
+              (lookup-key winner-mode-map (kbd "C-c <left>"))))
+  (should (eq 'winner-redo
+              (lookup-key winner-mode-map (kbd "C-c <right>")))))
+
 ;;; config-tests.el ends here

@@ -187,13 +187,15 @@ kills Emacs with a non-zero status when anything failed."
           (setq failed (1+ failed))))))
     (princ (format "byte-compile: %d compiled, %d up to date, %d skipped (optional), %d failed, %d warnings\n"
                    compiled skipped optional failed mcg-compile--warnings))
-    (when (and (> compiled 0)
-               (buffer-live-p (get-buffer "*Compile-Log*")))
+    (when (> compiled 0)
       (make-directory (file-name-directory mcg-compile--warning-report) t)
       (with-temp-file mcg-compile--warning-report
         (insert (format "Compiled %d files; warnings: %d\n\n"
                         compiled mcg-compile--warnings))
-        (insert-buffer-substring (get-buffer "*Compile-Log*"))))
+        ;; A clean build may not leave a *Compile-Log* buffer at all; write
+        ;; the report anyway so an older warning report cannot stay behind.
+        (when (buffer-live-p (get-buffer "*Compile-Log*"))
+          (insert-buffer-substring (get-buffer "*Compile-Log*")))))
     (when (and native (not (and (fboundp 'native-comp-available-p)
                                 (native-comp-available-p))))
       (princ "native-compile: unavailable in this Emacs build, skipped\n"))
