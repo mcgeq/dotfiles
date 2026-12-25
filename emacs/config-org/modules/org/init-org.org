@@ -36,6 +36,7 @@
 (require 'org-id)
 (require 'org-refile)
 (require 'org-persist)
+(require 'org-clock)
 (require 'org-indent)
 #+end_src
 
@@ -143,7 +144,8 @@ Org 核心配置。
   (mapc #'mcg-org-ensure-directory
         (list mcg-org-directory
               mcg-org-agenda-directory
-              mcg-org-notes-directory))
+              mcg-org-notes-directory
+              mcg-org-archive-directory))
   ;; Blog directory is initialized by init-org-hugo.el
   (mcg-log "Org directories initialized"))
 
@@ -214,6 +216,7 @@ switch does not discard the org-level scale or muted metadata colors."
         org-log-into-drawer t
         org-pretty-entities t
         org-startup-indented t
+        org-startup-folded 'content
         org-hide-leading-stars t
         org-hide-emphasis-markers t
         org-image-actual-width '(800)
@@ -252,6 +255,12 @@ switch does not discard the org-level scale or muted metadata colors."
   (let ((persist-dir (expand-file-name "org-persist" mcg-cache-dir)))
     (make-directory persist-dir t)
     (setq org-persist-directory persist-dir))
+
+  ;; Keep the running clock and clock history across Emacs restarts.
+  (setq org-clock-persist t
+        org-clock-persist-file (expand-file-name "org-clock-save.el" mcg-cache-dir)
+        org-clock-persist-query-resume nil)
+  (org-clock-persistence-insinuate)
 
   (mcg-log "Org core configured"))
 #+end_src

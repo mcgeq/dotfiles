@@ -31,6 +31,12 @@ Storage options are available to private configuration before Org loads.
   :type 'directory
   :group 'mcg-org)
 
+(defcustom mcg-org-archive-directory
+  (expand-file-name "archive" mcg-org-directory)
+  "Directory for archived Org subtrees."
+  :type 'directory
+  :group 'mcg-org)
+
 (defcustom mcg-org-default-notes-file
   (expand-file-name "notes.org" mcg-org-notes-directory)
   "Default notes file."
@@ -97,6 +103,7 @@ Storage options are available to private configuration before Org loads.
 (defvar org-default-notes-file)
 (defvar org-agenda-files)
 (defvar org-agenda-diary-file)
+(defvar org-archive-location)
 (defvar diary-file)
 (defvar org-capture-templates)
 
@@ -106,6 +113,9 @@ Storage options are available to private configuration before Org loads.
         org-default-notes-file mcg-org-default-notes-file
         org-agenda-files mcg-org-agenda-files
         org-agenda-diary-file mcg-org-agenda-diary-file
+        org-archive-location
+        (concat (file-name-as-directory mcg-org-archive-directory)
+                "%s_archive::* Archived")
         diary-file mcg-org-agenda-diary-file))
 
 (defun mcg-org-register-capture-templates (templates)
@@ -119,10 +129,12 @@ Storage options are available to private configuration before Org loads.
   "Set Org storage ROOT and refresh all derived Org capture paths."
   (let* ((root-dir (file-name-as-directory (expand-file-name root)))
          (agenda-dir (expand-file-name "agenda" root-dir))
-         (notes-dir (expand-file-name "notes" root-dir)))
+         (notes-dir (expand-file-name "notes" root-dir))
+         (archive-dir (expand-file-name "archive" root-dir)))
     (setq mcg-org-directory root-dir
           mcg-org-agenda-directory agenda-dir
           mcg-org-notes-directory notes-dir
+          mcg-org-archive-directory archive-dir
           mcg-org-default-notes-file (expand-file-name "notes.org" notes-dir)
           mcg-org-task-file (expand-file-name "tasks.org" agenda-dir)
           mcg-org-diary-file (expand-file-name "diary.org" agenda-dir)
@@ -137,7 +149,7 @@ Storage options are available to private configuration before Org loads.
     (mapc (lambda (dir)
             (unless (file-directory-p dir)
               (make-directory dir t)))
-          (list root-dir agenda-dir notes-dir
+          (list root-dir agenda-dir notes-dir archive-dir
                 mcg-org-capture-notes-directory
                 mcg-org-capture-journal-directory))
     root-dir))
