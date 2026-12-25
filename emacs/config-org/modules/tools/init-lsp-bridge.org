@@ -38,8 +38,32 @@
 ** Custom Options
 
 #+begin_src emacs-lisp
-  (defcustom mcg-lsp-enable-with-tramp t
-    "Whether lsp-bridge should be enabled for TRAMP buffers."
+  (defcustom mcg-lsp-enable-with-tramp nil
+    "Whether lsp-bridge should be enabled for TRAMP buffers.
+  When non-nil, lsp_bridge.py must already be deployed and started on
+  the remote host."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-completion-in-string nil
+    "Whether lsp-bridge completion pops up inside all string literals.
+  When nil, file types in `lsp-bridge-completion-in-string-file-types'
+  and string interpolation still allow completion."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-completion-in-minibuffer nil
+    "Whether lsp-bridge completion is enabled in minibuffers."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-document-highlight t
+    "Whether lsp-bridge highlights the same symbol in the current document."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-breadcrumb t
+    "Whether lsp-bridge shows a symbol breadcrumb in the header line."
     :type 'boolean
     :group 'mcg)
 
@@ -96,6 +120,7 @@ Can be overridden in private/config.el."
       ("C-c r r" . lsp-bridge-rename)
       ("C-c r a" . lsp-bridge-code-action)
       ("C-c r f" . mcg-format-buffer)
+      ("C-c r h" . lsp-bridge-toggle-document-highlight)
 
       ;; Diagnostics (M-g prefix - standard Emacs "goto" prefix)
       ("M-g n" . lsp-bridge-diagnostic-jump-next)
@@ -112,6 +137,7 @@ Can be overridden in private/config.el."
   - M-? Find references
   - C-c r r Rename
   - C-c r f Format
+  - C-c r h Toggle document highlight
   - C-c f H LSP Help")
 
 #+end_src
@@ -143,6 +169,48 @@ Can be overridden in private/config.el."
 
 #+end_src
 
+** UI Helpers
+
+#+begin_src emacs-lisp
+  (defun mcg-lsp--try-enable-breadcrumb (buffer attempts)
+    "Enable breadcrumb in BUFFER once its bridge is ready.
+  Retry at most ATTEMPTS times while `lsp-bridge-mode' stays active."
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (when (and mcg-lsp-enable-breadcrumb
+                   lsp-bridge-mode
+                   (not lsp-bridge-breadcrumb-mode)
+                   (not (minibufferp))
+                   (fboundp 'lsp-bridge-breadcrumb-mode))
+          (if (and (fboundp 'lsp-bridge-call-file-api-p)
+                   (lsp-bridge-call-file-api-p))
+              (lsp-bridge-breadcrumb-mode 1)
+            (when (> attempts 0)
+              (run-with-idle-timer
+               0.5 nil #'mcg-lsp--try-enable-breadcrumb
+               buffer (1- attempts))))))))
+
+  (defun mcg-lsp-setup-breadcrumb ()
+    "Schedule lsp-bridge breadcrumb UI in programming buffers.
+  Breadcrumb activation is delayed until the bridge process and language
+  server are ready, because `lsp-bridge-mode-hook' runs before startup."
+    (when (and mcg-lsp-enable-breadcrumb
+               (not (minibufferp))
+               (not (derived-mode-p 'org-mode 'markdown-mode 'text-mode))
+               (fboundp 'lsp-bridge-breadcrumb-mode))
+      (mcg-lsp--try-enable-breadcrumb (current-buffer) 20)))
+
+  (defun mcg--lsp-apply-theme-faces (&rest _)
+    "Re-apply MCG's lsp-bridge face overrides after a theme changes."
+    (when (facep 'lsp-bridge-document-highlight-face)
+      ;; The upstream face hardcodes a dark gray background; inherit the
+      ;; theme's `highlight' face instead so the overlay follows light/dark themes.
+      (set-face-attribute 'lsp-bridge-document-highlight-face nil
+                          :inherit 'highlight
+                          :background 'unspecified)))
+
+#+end_src
+
 ** Setup
 
 #+begin_src emacs-lisp
@@ -160,33 +228,63 @@ Can be overridden in private/config.el."
           (add-to-list 'load-path acm-path)))
       ;; lsp-bridge has a hard dependency on markdown-mode.
       (mcg-require-extension "markdown-mode")
+      ;; The custom mode line renders lsp-bridge status itself, so opt out of
+      ;; upstream's generic mode-line entry before it is added at load time.
+      (setq lsp-bridge-enable-mode-line nil)
       (if (require 'lsp-bridge nil t)
           (progn
             ;; Load acm-terminal in terminal (non-graphical environment)
             (unless (display-graphic-p)
               (mcg-require-extension 'acm-terminal t))
 
+            ;; ===== Basic Options =====
             (setq lsp-bridge-enable-with-tramp mcg-lsp-enable-with-tramp)
             (setq lsp-bridge-enable-inlay-hint mcg-lsp-enable-inlay-hint)
+            (setq lsp-bridge-enable-completion-in-string mcg-lsp-enable-completion-in-string)
+            (setq lsp-bridge-enable-completion-in-minibuffer mcg-lsp-enable-completion-in-minibuffer)
+            (setq lsp-bridge-enable-org-babel mcg-lsp-enable-org-babel)
+            (setq lsp-bridge-enable-auto-format-code mcg-lsp-enable-auto-format-code)
+
             ;; Optional snippet backend - only enable if yasnippet is already loaded
             ;; (init-yasnippet.el handles the initial configuration)
             (when (featurep 'yasnippet)
               (yas-global-mode 1))
+
             ;; Zig uses its own deferred startup path so opening .zig files
             ;; can render first and attach zls shortly after idle.
             (setq lsp-bridge-default-mode-hooks
                   (delq 'zig-mode-hook
                         (delq 'zig-ts-mode-hook
                               lsp-bridge-default-mode-hooks)))
-            (global-lsp-bridge-mode)
+
             ;; Set custom server directories
             (when mcg-lsp-user-langserver-dir
               (setq lsp-bridge-user-langserver-dir mcg-lsp-user-langserver-dir))
             (when mcg-lsp-user-multiserver-dir
               (setq lsp-bridge-user-multiserver-dir mcg-lsp-user-multiserver-dir))
-            (setq lsp-bridge-enable-completion-in-minibuffer t)
-            (setq lsp-bridge-enable-org-babel mcg-lsp-enable-org-babel)
-            (setq lsp-bridge-enable-auto-format-code mcg-lsp-enable-auto-format-code)
+
+            ;; ===== Diagnostics Settings =====
+            (setq lsp-bridge-enable-diagnostics t)
+            (setq lsp-bridge-enable-hover-diagnostic t)
+            (setq lsp-bridge-code-action-enable-popup-tip t)
+
+            ;; ===== Completion Settings =====
+            (setq lsp-bridge-enable-search-words t)
+            (setq acm-backend-lsp-enable-auto-import t)
+            (setq acm-enable-lsp-workspace-symbol t)
+            (setq acm-backend-lsp-match-mode "fuzzy")
+            (setq acm-enable-preview t)
+            ;; Disable ACM backends that are unused or unavailable in this setup.
+            (setq acm-enable-tabnine nil)
+            (setq acm-enable-ctags nil)
+            (setq acm-enable-telega nil)
+
+            ;; ===== New UI Features =====
+            (setq lsp-bridge-enable-document-highlight mcg-lsp-enable-document-highlight)
+            (setq lsp-bridge-breadcrumb-separator
+                  (propertize " › " 'face 'shadow))
+            (mcg--lsp-apply-theme-faces)
+            (add-hook 'enable-theme-functions #'mcg--lsp-apply-theme-faces)
 
             ;; 方案C: 格式化后自动保存 (兼容 auto-save 插件)
             ;; 在格式化完成后自动保存 buffer
@@ -198,17 +296,7 @@ Can be overridden in private/config.el."
                                      'lsp-bridge-format--update)
                 (advice-remove 'lsp-bridge-format--update
                                #'mcg-lsp-format-and-save-after-format)))
-            ;; ===== Diagnostics Settings =====
-            (setq lsp-bridge-enable-diagnostics t)
-            (setq lsp-bridge-enable-hover-diagnostic t)
-            (setq lsp-bridge-code-action-enable-popup-tip t)
-            ;; ===== Completion Settings =====
-            (setq lsp-bridge-enable-search-words t)
-            (setq lsp-bridge-enable-auto-import t)
-            (setq lsp-bridge-enable-completion-in-string t)
-            (setq acm-enable-lsp-workspace-symbol t)
-            (setq acm-candidate-match-function 'orderless-regexp)
-            (setq acm-enable-preview t)
+
             ;; Multi-server configuration for TypeScript/JavaScript
             (when mcg-lsp-enable-biome
               (setq lsp-bridge-multi-lang-server-extension-list
@@ -230,8 +318,12 @@ Can be overridden in private/config.el."
                            (cons "py" (concat mcg-lsp-python-server "_ruff")))
               (add-to-list 'lsp-bridge-multi-lang-server-extension-list
                            (cons "pyw" (concat mcg-lsp-python-server "_ruff"))))
-            ;; Setup keybindings hook
+
+            ;; Setup keybindings and UI hooks before starting global mode.
             (add-hook 'lsp-bridge-mode-hook #'mcg-lsp-setup-keybindings)
+            (add-hook 'lsp-bridge-mode-hook #'mcg-lsp-setup-breadcrumb)
+
+            (global-lsp-bridge-mode)
             (mcg-log "lsp-bridge configured"))
         (error "Failed to load lsp-bridge from %s" lsp-bridge-path)))))
 #+end_src

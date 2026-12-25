@@ -96,8 +96,23 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;; (setq mcg-lsp-enable-biome t)
 
 ;; Enable lsp-bridge in TRAMP buffers
+;; Default: nil
+;; When enabled, lsp_bridge.py must already be deployed and started on the
+;; remote host.
+;; (setq mcg-lsp-enable-with-tramp t)
+
+;; Completion inside strings and minibuffers
+;; Default: nil
+;; String file-type whitelist and interpolation completion still work when nil.
+;; (setq mcg-lsp-enable-completion-in-string t)
+;; (setq mcg-lsp-enable-completion-in-minibuffer t)
+
+;; LSP Bridge UI enhancements
 ;; Default: t
-;; (setq mcg-lsp-enable-with-tramp nil)
+;; Document highlight uses the theme's highlight face; breadcrumb is shown
+;; in programming buffers only (skipped in Org/Markdown/text modes).
+;; (setq mcg-lsp-enable-document-highlight nil)
+;; (setq mcg-lsp-enable-breadcrumb nil)
 
 ;; Enable inlay hints
 ;; Default: nil

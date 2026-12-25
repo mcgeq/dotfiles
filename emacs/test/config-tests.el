@@ -2341,6 +2341,54 @@
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
 
+(ert-deftest mcg-lsp-bridge-v2-ui-and-safety-defaults ()
+  (let ((lsp-source
+         (expand-file-name "config-org/modules/tools/init-lsp-bridge.org" mcg-emacs-dir))
+        (mode-line-source
+         (expand-file-name "config-org/modules/ui/init-mode-line.org" mcg-emacs-dir))
+        (example-source
+         (expand-file-name "config-org/private/config-example.org" mcg-emacs-dir)))
+    (with-temp-buffer
+      (insert-file-contents lsp-source)
+      (dolist (snippet '("(defcustom mcg-lsp-enable-with-tramp nil"
+                         "(defcustom mcg-lsp-enable-completion-in-string nil"
+                         "(defcustom mcg-lsp-enable-completion-in-minibuffer nil"
+                         "(defcustom mcg-lsp-enable-document-highlight t"
+                         "(defcustom mcg-lsp-enable-breadcrumb t"
+                         "(setq lsp-bridge-enable-mode-line nil)"
+                         "(setq lsp-bridge-enable-document-highlight mcg-lsp-enable-document-highlight)"
+                         "(setq acm-backend-lsp-enable-auto-import t)"
+                         "(setq acm-enable-tabnine nil)"
+                         "(setq acm-enable-ctags nil)"
+                         "(setq acm-enable-telega nil)"
+                         "(add-hook 'lsp-bridge-mode-hook #'mcg-lsp-setup-breadcrumb)"
+                         "lsp-bridge-toggle-document-highlight"
+                         "enable-theme-functions"))
+        (goto-char (point-min))
+        (should (search-forward snippet nil t)))
+      (goto-char (point-min))
+      (should-not (search-forward
+                   "(setq lsp-bridge-enable-auto-import t)" nil t))
+      (goto-char (point-min))
+      (should (search-forward
+               "(add-hook 'lsp-bridge-mode-hook #'mcg-lsp-setup-breadcrumb)" nil t))
+      (let ((hook-end (point)))
+        (should (search-forward "(global-lsp-bridge-mode)" nil t))
+        (should (> (point) hook-end))))
+    (with-temp-buffer
+      (insert-file-contents mode-line-source)
+      (dolist (snippet '("(defun mcg--mode-line-lsp"
+                         "(:eval (mcg--mode-line-lsp))"))
+        (goto-char (point-min))
+        (should (search-forward snippet nil t))))
+    (with-temp-buffer
+      (insert-file-contents example-source)
+      (dolist (snippet '("(setq mcg-lsp-enable-with-tramp t)"
+                         "(setq mcg-lsp-enable-document-highlight nil)"
+                         "(setq mcg-lsp-enable-breadcrumb nil)"))
+        (goto-char (point-min))
+        (should (search-forward snippet nil t))))))
+
 (ert-deftest mcg-format-web-detects-antfu-eslint-before-prettier ()
   (require 'init-format)
   (let ((root (make-temp-file "mcg-web-antfu-format" t)))
@@ -3592,5 +3640,21 @@ extension tree, and loading the cache resolves relative autoload paths."
           (should (eq 'vc-edited-state (get-text-property 2 'face label))))))
     (let ((vc-mode nil))
       (should-not (mcg--mode-line-vc)))))
+
+(ert-deftest mcg-mode-line-lsp-shows-active-state-and-progress ()
+  (require 'init-mode-line)
+  (let ((mcg-mode-line-separator "  "))
+    (with-temp-buffer
+      (should-not (mcg--mode-line-lsp))
+      (setq-local lsp-bridge-mode t)
+      (setq-local lsp-bridge--work-done-progress "indexing")
+      (cl-letf (((symbol-function 'lsp-bridge-process-live-p) (lambda () t)))
+        (let ((label (mcg--mode-line-lsp)))
+          (should (equal "  LSP:indexing" (substring-no-properties label)))
+          (should (eq 'success (get-text-property 2 'face label)))))
+      (cl-letf (((symbol-function 'lsp-bridge-process-live-p) (lambda () nil)))
+        (let ((label (mcg--mode-line-lsp)))
+          (should (equal "  LSP!" (substring-no-properties label)))
+          (should (eq 'warning (get-text-property 2 'face label))))))))
 
 ;;; config-tests.el ends here

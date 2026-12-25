@@ -46,6 +46,8 @@ mule-info 在中文 Windows 上永远是同几个字符，`(3,0)` 用括号包�
 (defvar project-mode-line)
 (defvar vc-mode nil)
 (defvar flymake-mode)
+(defvar lsp-bridge-mode)
+(defvar lsp-bridge--work-done-progress)
 #+end_src
 
 ** Variables
@@ -144,6 +146,29 @@ constant reminder of a non-event."
         (propertize (format "⚠%d" n) 'face 'warning
                     'help-echo (format "%d Flymake diagnostics in this buffer" n))))))
 
+(defun mcg--mode-line-lsp ()
+  "Return a compact lsp-bridge indicator, or nil when it is inactive.
+
+An alive bridge shows `LSP' in the success face, appending work-done
+progress when present.  A dead bridge process uses the warning face so
+the state stays visible without a permanent generic `lsp-bridge' label."
+  (when (bound-and-true-p lsp-bridge-mode)
+    (let* ((alive (and (fboundp 'lsp-bridge-process-live-p)
+                       (funcall 'lsp-bridge-process-live-p)))
+           (raw-progress (and alive
+                              (bound-and-true-p lsp-bridge--work-done-progress)))
+           (progress (and raw-progress
+                          (string-trim (format "%s" raw-progress))))
+           (label (concat (if alive "LSP" "LSP!")
+                          (when (and progress (not (string-empty-p progress)))
+                            (concat ":" progress)))))
+      (concat mcg-mode-line-separator
+              (propertize label
+                          'face (if alive 'success 'warning)
+                          'help-echo (if alive
+                                         "lsp-bridge is running"
+                                       "lsp-bridge process is not running"))))))
+
 (defun mcg--mode-line-vc ()
   "Return the current VC branch label with backend prefix removed.
 
@@ -191,6 +216,7 @@ Show only the branch name while preserving its face and help text."
     ("   " project-mode-line project-mode-line-format)
     (:eval (mcg--mode-line-vc))
     (:eval (mcg--mode-line-flymake))
+    (:eval (mcg--mode-line-lsp))
     "  "
     mode-line-misc-info
     ;; 右对齐必须是格式列表里的符号 `mode-line-format-right-align' 本身：
@@ -204,7 +230,9 @@ Show only the branch name while preserving its face and help text."
   "MCG mode line: status dot, identity, project and VCS, right-aligned tail.
 
 `mode-line-misc-info' is kept so that `global-mode-string' still works:
-optional display items such as `which-func' and `org-clock' ride on it.")
+optional display items such as `which-func' and `org-clock' ride on it.
+The `lsp-bridge' indicator is rendered by `mcg--mode-line-lsp' only while
+lsp-bridge is active in the current buffer.")
 #+end_src
 
 ** Initialize
