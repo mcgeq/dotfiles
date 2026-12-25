@@ -189,12 +189,12 @@ switch does not discard the org-level scale or muted metadata colors."
                         :foreground muted :weight 'normal)
     ;; Code blocks: keep syntax colors and corner markers, but drop the heavy
     ;; theme fill so a long block does not read as a giant gray rectangle.
-    (set-face-attribute 'org-block nil :background nil)
+    (set-face-attribute 'org-block nil :background 'unspecified)
     (set-face-attribute 'org-block-begin-line nil
-                        :background nil :foreground muted
+                        :background 'unspecified :foreground muted
                         :weight 'normal :height 0.85)
     (set-face-attribute 'org-block-end-line nil
-                        :background nil :foreground muted
+                        :background 'unspecified :foreground muted
                         :weight 'normal :height 0.85)
     (set-face-attribute 'org-ellipsis nil :foreground muted)
     (set-face-attribute 'org-date nil :foreground accent)
