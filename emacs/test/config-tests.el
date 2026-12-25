@@ -3582,4 +3582,15 @@ extension tree, and loading the cache resolves relative autoload paths."
       (ignore-errors (delete-directory tmp t))
       (fmakunbound 'mcg-test-autoload-cmd))))
 
+(ert-deftest mcg-mode-line-vc-shows-branch-without-backend ()
+  (require 'init-mode-line)
+  (let ((mcg-mode-line-separator "  "))
+    (dolist (raw '("Git:main" "Git-main"))
+      (let ((vc-mode (propertize raw 'face 'vc-edited-state)))
+        (let ((label (mcg--mode-line-vc)))
+          (should (equal "  main" (substring-no-properties label)))
+          (should (eq 'vc-edited-state (get-text-property 2 'face label))))))
+    (let ((vc-mode nil))
+      (should-not (mcg--mode-line-vc)))))
+
 ;;; config-tests.el ends here
