@@ -3258,11 +3258,14 @@ generated config in its own process instead of trusting the compiler."
     (cl-letf (((symbol-function 'savehist-mode) #'ignore)
               ((symbol-function 'save-place-mode) #'ignore))
       (mcg-editor-setup-savehist)
-      (mcg-editor-setup-saveplace))
+      (mcg-editor-setup-saveplace)
+      (mcg-editor-setup-bookmark))
     (should (equal (expand-file-name "savehist.el" root)
                    savehist-file))
     (should (equal (expand-file-name "places.el" root)
-                   save-place-file))))
+                   save-place-file))
+    (should (equal (expand-file-name "bookmarks.eld" root)
+                   bookmark-default-file))))
 
 (ert-deftest mcg-editor-backup-state-files-live-under-mcg-cache-directory ()
   (require 'init-defaults)
@@ -3786,5 +3789,13 @@ extension tree, and loading the cache resolves relative autoload paths."
   (should (featurep 'diff-hl-margin))
   (should (bound-and-true-p global-diff-hl-mode))
   (should (default-value 'diff-hl-margin-mode)))
+
+(ert-deftest mcg-show-paren-tuned ()
+  (require 'init-defaults)
+  (should (bound-and-true-p show-paren-mode))
+  (should (eq 'mixed show-paren-style))
+  (should show-paren-when-point-inside-paren)
+  (should show-paren-when-point-in-periphery)
+  (should (eq 'child-frame show-paren-context-when-offscreen)))
 
 ;;; config-tests.el ends here
