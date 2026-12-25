@@ -3798,4 +3798,21 @@ extension tree, and loading the cache resolves relative autoload paths."
   (should show-paren-when-point-in-periphery)
   (should (eq 'child-frame show-paren-context-when-offscreen)))
 
+(ert-deftest mcg-org-refile-id-and-persist-configured ()
+  (cl-letf (((symbol-function 'mcg-require-extension)
+             (lambda (&rest _args) nil)))
+    (require 'init-org))
+  (mcg--setup-org-core)
+  (should (equal '((org-agenda-files :maxlevel . 3)) org-refile-targets))
+  (should (eq 'file org-refile-use-outline-path))
+  (should-not org-outline-path-complete-in-steps)
+  (should (eq 'confirm org-refile-allow-creating-parent-nodes))
+  (should (equal (expand-file-name "org-id-locations.el" mcg-cache-dir)
+                 org-id-locations-file))
+  (should (eq 'create-if-interactive-and-no-custom-id
+              org-id-link-to-org-use-id))
+  (should (equal (expand-file-name "org-persist" mcg-cache-dir)
+                 org-persist-directory))
+  (should (file-directory-p org-persist-directory)))
+
 ;;; config-tests.el ends here

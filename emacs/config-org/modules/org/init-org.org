@@ -33,6 +33,10 @@
 (require 'core-lib)
 (require 'core-modules)  ; mcg-require-module，用于加载 org 子模块
 (require 'org)
+(require 'org-id)
+(require 'org-refile)
+(require 'org-persist)
+(require 'org-indent)
 #+end_src
 
 ** Variables
@@ -232,6 +236,22 @@ switch does not discard the org-level scale or muted metadata colors."
   (setq org-time-stamp-custom-formats
         '("<%Y-%m-%d %A %H:%M:%S>" . "<%Y-%m-%d %A %H:%M:%S>"))
   (setq org-display-custom-times t)
+
+  ;; Refile across agenda files with full outline paths.
+  (setq org-refile-targets '((org-agenda-files :maxlevel . 3))
+        org-refile-use-outline-path 'file
+        org-outline-path-complete-in-steps nil
+        org-refile-allow-creating-parent-nodes 'confirm)
+
+  ;; Keep org-id and org-persist state alongside the other cache files.
+  (unless mcg-cache-dir
+    (mcg-init-paths))
+  (make-directory mcg-cache-dir t)
+  (setq org-id-locations-file (expand-file-name "org-id-locations.el" mcg-cache-dir)
+        org-id-link-to-org-use-id 'create-if-interactive-and-no-custom-id)
+  (let ((persist-dir (expand-file-name "org-persist" mcg-cache-dir)))
+    (make-directory persist-dir t)
+    (setq org-persist-directory persist-dir))
 
   (mcg-log "Org core configured"))
 #+end_src
