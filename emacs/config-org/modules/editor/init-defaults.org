@@ -55,6 +55,7 @@
 (require 'display-line-numbers)
 (require 'elec-pair)
 (require 'winner)
+(require 'windmove)
 (require 'so-long)
 (require 'smerge-mode)
 (require 'pixel-scroll)
@@ -327,6 +328,41 @@ Options: t (absolute), `relative' (relative), `visual' (visual), nil (disabled).
   "Enable winner-mode for undoing window layout changes."
   (winner-mode 1)
   (mcg-log "Enabled winner-mode"))
+#+end_src
+
+** Window Configuration
+
+窗口切换与布局操作，统一挂在 `C-c w' 前缀下。`winner-mode' 的默认键
+`C-c <left>/<right>' 保留不动，这里只是提供同一前缀下的字母别名。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Window Configuration
+;;; ============================================================
+
+(defvar mcg-window-map (make-sparse-keymap)
+  "Prefix keymap for `C-c w' window commands.")
+
+(defun mcg-editor--setup-window-keybindings ()
+  "Bind window navigation and layout commands under `C-c w'."
+  (mcg-ensure-prefix-map "C-c w" 'mcg-window-map "editor/defaults")
+
+  ;; 方向切换
+  (mcg-bind-key "h" #'windmove-left  "editor/defaults" mcg-window-map)
+  (mcg-bind-key "j" #'windmove-down  "editor/defaults" mcg-window-map)
+  (mcg-bind-key "k" #'windmove-up    "editor/defaults" mcg-window-map)
+  (mcg-bind-key "l" #'windmove-right "editor/defaults" mcg-window-map)
+  (mcg-bind-key "o" #'other-window   "editor/defaults" mcg-window-map)
+
+  ;; 布局调整
+  (mcg-bind-key "=" #'balance-windows      "editor/defaults" mcg-window-map)
+  (mcg-bind-key "d" #'delete-window        "editor/defaults" mcg-window-map)
+  (mcg-bind-key "m" #'delete-other-windows "editor/defaults" mcg-window-map)
+
+  ;; winner 撤销/重做
+  (mcg-bind-key "u" #'winner-undo "editor/defaults" mcg-window-map)
+  (mcg-bind-key "r" #'winner-redo "editor/defaults" mcg-window-map)
+  (mcg-log "Configured window keybindings"))
 #+end_src
 
 ** So Long Configuration
@@ -800,6 +836,7 @@ prefer it can turn it on from their private config."
 (mcg-editor-setup-saveplace)
 (mcg-editor-setup-bookmark)
 (mcg-editor-setup-winner)
+(mcg-editor--setup-window-keybindings)
 (mcg-editor-setup-so-long)
 (mcg-editor-setup-smerge)
 (mcg-editor-setup-pixel-scroll)

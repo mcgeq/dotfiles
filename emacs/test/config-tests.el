@@ -3837,4 +3837,31 @@ extension tree, and loading the cache resolves relative autoload paths."
                          "%s_archive::* Archived")
                  org-archive-location)))
 
+(ert-deftest mcg-early-init-configures-shell-on-windows ()
+  (let ((early-init-source
+         (expand-file-name "config-org/early-init.org" mcg-emacs-dir)))
+    (with-temp-buffer
+      (insert-file-contents early-init-source)
+      (dolist (setting '("mcg--early-init-shell-program"
+                         "(executable-find \"pwsh\")"
+                         "explicit-shell-file-name"
+                         "shell-command-switch \"-Command\""))
+        (goto-char (point-min))
+        (should (search-forward setting nil t))))))
+
+(ert-deftest mcg-window-keybindings-configured ()
+  (require 'init-defaults)
+  (let ((map (lookup-key global-map (kbd "C-c w"))))
+    (should (keymapp map))
+    (should (eq 'windmove-left (lookup-key map (kbd "h"))))
+    (should (eq 'windmove-down (lookup-key map (kbd "j"))))
+    (should (eq 'windmove-up (lookup-key map (kbd "k"))))
+    (should (eq 'windmove-right (lookup-key map (kbd "l"))))
+    (should (eq 'other-window (lookup-key map (kbd "o"))))
+    (should (eq 'balance-windows (lookup-key map (kbd "="))))
+    (should (eq 'delete-window (lookup-key map (kbd "d"))))
+    (should (eq 'delete-other-windows (lookup-key map (kbd "m"))))
+    (should (eq 'winner-undo (lookup-key map (kbd "u"))))
+    (should (eq 'winner-redo (lookup-key map (kbd "r"))))))
+
 ;;; config-tests.el ends here

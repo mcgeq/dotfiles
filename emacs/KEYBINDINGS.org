@@ -22,6 +22,7 @@ Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.
 | <home> | mwim-beginning-of-line-or-code | editor/mwim |
 | <remap> <comment-dwim> | mcg/comment-or-uncomment | editor/defaults |
 | C-a | mwim-beginning | editor/mwim |
+| C-c w | mcg-window-map | editor/defaults |
 | C-e | mwim-end | editor/mwim |
 | M-k | kill-whole-line | editor/defaults |
 
@@ -197,6 +198,13 @@ Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.
 | C-c n l | org-store-link | org/capture |
 | C-c n t | org-todo-list | org/capture |
 
+** Other
+| Key | Command | Source |
+|-----+---------+--------|
+| M-g c | avy-goto-char | completion/avy |
+| M-g t | avy-goto-char-timer | completion/avy |
+| M-g w | avy-goto-word-1 | completion/avy |
+
 * Mode-local Bindings
 
 ** C/C++
@@ -260,6 +268,7 @@ Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.
 |-----+---------+--------|
 | C-c r a | lsp-bridge-code-action | tools/lsp-bridge |
 | C-c r f | mcg-format-buffer | tools/lsp-bridge |
+| C-c r h | lsp-bridge-toggle-document-highlight | tools/lsp-bridge |
 | C-c r r | lsp-bridge-rename | tools/lsp-bridge |
 | C-c r s | lsp-bridge-workspace-list-symbols | tools/lsp-bridge |
 | C-h , | lsp-bridge-show-signature | tools/lsp-bridge |
@@ -319,6 +328,7 @@ Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.
 | <tab> | vertico-insert | completion/vertico |
 | C-M-n | vertico-next-group | completion/vertico |
 | C-M-p | vertico-previous-group | completion/vertico |
+| DEL | vertico-directory-delete-char | completion/vertico |
 | M-< | vertico-first | completion/vertico |
 | M-> | vertico-last | completion/vertico |
 | RET | vertico-exit | completion/vertico |
@@ -362,3 +372,17 @@ Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.
 | C-c C-f | mcg-format-buffer | lang/zig |
 | C-c C-r | mcg/zig-run | lang/zig |
 | C-c C-t | mcg/zig-test | lang/zig |
+
+** mcg-window-map (C-c w)
+| Key | Command | Source |
+|-----+---------+--------|
+| = | balance-windows | editor/defaults |
+| d | delete-window | editor/defaults |
+| h | windmove-left | editor/defaults |
+| j | windmove-down | editor/defaults |
+| k | windmove-up | editor/defaults |
+| l | windmove-right | editor/defaults |
+| m | delete-other-windows | editor/defaults |
+| o | other-window | editor/defaults |
+| r | winner-redo | editor/defaults |
+| u | winner-undo | editor/defaults |

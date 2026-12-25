@@ -69,6 +69,34 @@ simply finds nothing there and the platform default stays untouched."
 (mcg--early-init-use-gnu-ls)
 #+end_src
 
+** Shell
+
+Windows 下 `shell-file-name' 默认指向 Emacs 自带的 `cmdproxy.exe'（cmd 语义），
+`M-x shell'、`M-x shell-command'、`M-x compile' 以及依赖 shell 的包都会走它。
+这里优先切到 PowerShell 7（`pwsh'），没有时退回系统自带的 Windows PowerShell，
+都没有则保持默认不动。
+
+#+begin_src emacs-lisp
+;;; Shell
+
+(defun mcg--early-init-shell-program ()
+  "Return the preferred shell executable on Windows, or nil to keep default."
+  (when (eq system-type 'windows-nt)
+    (or (executable-find "pwsh")
+        (executable-find "powershell"))))
+
+;; `shell.el' is not loaded yet during early-init; declare the variable to
+;; avoid a byte-compiler warning about assigning a free variable.
+(defvar explicit-shell-file-name)
+
+(let ((shell (mcg--early-init-shell-program)))
+  (when shell
+    (setq shell-file-name shell
+          explicit-shell-file-name shell
+          ;; pwsh 不接受 cmd 的 /c，-Command 同时适用于 shell-command 与 compile。
+          shell-command-switch "-Command")))
+#+end_src
+
 ** Performance Optimization
 
 启动期间设置高 GC 阈值以防止 GC 暂停，这将在 core-bootstrap 中恢复为正常值。

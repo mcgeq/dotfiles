@@ -48,6 +48,25 @@ simply finds nothing there and the platform default stays untouched."
 
 (mcg--early-init-use-gnu-ls)
 
+;;; Shell
+
+(defun mcg--early-init-shell-program ()
+  "Return the preferred shell executable on Windows, or nil to keep default."
+  (when (eq system-type 'windows-nt)
+    (or (executable-find "pwsh")
+        (executable-find "powershell"))))
+
+;; `shell.el' is not loaded yet during early-init; declare the variable to
+;; avoid a byte-compiler warning about assigning a free variable.
+(defvar explicit-shell-file-name)
+
+(let ((shell (mcg--early-init-shell-program)))
+  (when shell
+    (setq shell-file-name shell
+          explicit-shell-file-name shell
+          ;; pwsh 不接受 cmd 的 /c，-Command 同时适用于 shell-command 与 compile。
+          shell-command-switch "-Command")))
+
 ;;; Performance Optimization
 
 ;; Save original values for restoration after startup
