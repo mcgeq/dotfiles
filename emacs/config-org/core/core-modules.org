@@ -32,6 +32,8 @@
 (require 'core-bootstrap)
 (require 'core-lib)
 (require 'subr-x)
+
+(declare-function mcg-etaf-modules "init-etaf-modules" ())
 #+end_src
 
 ** Module Registry Variables
@@ -70,7 +72,7 @@ Populated by mcg! macro based on declaration order.")
   "Alist of per-module metadata.
 Structure: (((CATEGORY . MODULE) . PLIST) ...).
 Supported metadata keys include:
-  :load - one of `immediate', `idle', or `deferred'.")
+  :load - one of `immediate', `idle', `deferred', or `lazy'.")
 #+end_src
 
 ** Deferred Loading Variables
@@ -213,11 +215,12 @@ Returns non-nil if the module is in mcg-disabled-modules."
 
 (defun mcg-module-load-strategy (category module)
   "Return loading strategy for MODULE in CATEGORY.
-The strategy is one of `immediate', `idle', or `deferred'."
+The strategy is one of `immediate', `idle', `deferred', or `lazy'.
+`lazy' modules are loaded only when one of their bound commands is invoked."
   (or (plist-get (mcg-module-metadata category module) :load)
       'immediate))
 
-(defun mcg-module-submodules (category module)
+(defun mcg-module-submodules (_category module)
   "Return the sibling modules that MODULE pulls in as a bundle.
 A hub module owns a private dependency list in the variable
 `mcg-<MODULE>-submodules'.  Those siblings are deliberately not
@@ -225,7 +228,7 @@ registry entries: they have no load strategy of their own, are never
 scheduled independently, and are loaded through `mcg-require-module'
 by the hub.  Reading the list here keeps `mcg-list-modules' and
 `mcg-doctor' honest about what a module really brings in without
-adding a fourth scheduling strategy that would have to lie."
+adding another scheduling strategy that would have to lie."
   (let ((variable (intern (format "mcg-%s-submodules"
                                   (mcg--module-symbol module)))))
     (and (boundp variable) (symbol-value variable))))
@@ -292,7 +295,7 @@ Repeated modules retain their first position and use the last declaration."
   (let ((metadata (copy-sequence metadata)))
     (unless (plist-member metadata :load)
       (setq metadata (plist-put metadata :load 'immediate)))
-    (unless (memq (plist-get metadata :load) '(immediate idle deferred))
+    (unless (memq (plist-get metadata :load) '(immediate idle deferred lazy))
       (setq metadata (plist-put metadata :load 'immediate)))
     metadata))
 #+end_src
@@ -538,7 +541,8 @@ SOURCE and KEYMAP are passed to `mcg-bind-key'."
 (defun mcg-load-module-with-trace (category module)
   "Load MODULE from CATEGORY with detailed error tracing.
 Returns t if successful, nil if failed.
-Errors are recorded with full trace in `mcg-module-error-traces' and `mcg-module-load-errors'."
+Errors are recorded with full trace in `mcg-module-error-traces' and
+`mcg-module-load-errors'."
   (mcg--load-module-internal category module t))
 #+end_src
 

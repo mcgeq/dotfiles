@@ -333,7 +333,7 @@ Returns t if the autoload file exists and is newer than all source files."
              (nth 1 parts))))))
 
 (defun mcg-autoload-wrap-lazy-module-commands ()
-  "Wrap autoloaded commands of enabled idle/deferred modules.
+  "Wrap autoloaded commands of enabled idle/deferred/lazy modules.
 Call after immediate modules are loaded: what is still an autoload then
 belongs to a lazy module, and invoking it should load that module's setup
 before running the command instead of jumping straight into the package."
@@ -355,7 +355,7 @@ before running the command instead of jumping straight into the package."
                (when (and owner
                           (mcg-module-enabled-p (car owner) (cdr owner))
                           (memq (mcg-module-load-strategy (car owner) (cdr owner))
-                                '(idle deferred))
+                                '(idle deferred lazy))
                           (not (mcg-module-loaded-p (car owner) (cdr owner))))
                  (mcg-define-lazy-module-command (car owner) (cdr owner) sym)
                  (setq count (1+ count))))))))

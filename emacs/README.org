@@ -402,11 +402,11 @@ Use =mcg!= macro in =init.org= to declare enabled modules:
       project (compile :load idle) diagnostics posframe (pyim :load idle) sort-tab auto-save
       (tramp :load idle)
       (blink-search :load idle)
-      (magit :load idle)
-      (clutch :load idle)
+      (magit :load lazy)
+      (clutch :load lazy)
       (lsp-bridge :load idle)
       (color-rg :load idle)
-      (majutsu :load idle)
+      (majutsu :load lazy)
       
       :enhance
       help recentf
@@ -454,24 +454,27 @@ example above; the module system does not rewrite old module names.
 
 ** Module Loading Strategy
 
-The configuration uses a three-tier loading strategy so the default =*scratch*=
+The configuration uses a four-tier loading strategy so the default =*scratch*=
 buffer can appear early while heavier or on-demand tools finish loading later:
 
 | Loading Type | When Loaded | Modules |
 |--------------+-------------+---------|
 | Immediate    | At startup  | first-frame essentials: font, ef-themes, mode-line, nerd-icons, editor defaults, minibuffer basics, project/diagnostics basics |
-| Idle         | After 2s idle, drained in budgeted slices | visual chrome and heavy/on-demand tools: pulsar, holo-layer, hl-todo, vundo, yasnippet, compile, blink-search, dirvish, tramp, org, magit, clutch, lsp-bridge, color-rg, majutsu, vale, embark, pyim |
-| Deferred     | On demand   | trigger-backed language and writing modules such as python, cpp, zig, web, and markdown |
+| Idle         | After 2s idle, drained in budgeted slices | visual chrome and heavy tools: pulsar, holo-layer, hl-todo, vundo, yasnippet, compile, blink-search, dirvish, tramp, org, lsp-bridge, color-rg, vale, embark, pyim |
+| Deferred     | On matching file trigger | trigger-backed language and writing modules such as python, cpp, zig, web, and markdown |
+| Lazy         | On first bound command | command-triggered tools: magit, clutch, majutsu |
 
 Within one =mcg!= declaration, repeated category/module pairs retain their first
 position and use the last entry's enabled state and loading metadata. A final
 =-module= removes that module from the enabled order and metadata registry.
 
-Some idle modules expose lightweight lazy command entries before the module is
-loaded. The command keys are available immediately, but the backing module is
-loaded on first use. This keeps startup fast while avoiding an early keybinding
-gap for compile, magit, vundo, blink-search, color-rg, dirvish, org capture,
-clutch, majutsu, embark, hl-todo, and pyim.
+Idle, deferred, and lazy modules expose lightweight lazy command entries before
+the module is loaded. The command keys are available immediately, but the
+backing module is loaded on first use. This keeps startup fast while avoiding an
+early keybinding gap for compile, magit, vundo, blink-search, color-rg, dirvish,
+org capture, clutch, majutsu, embark, hl-todo, and pyim. For lazy modules the
+command entry is the only load trigger; they are never queued on idle nor bound
+to a file pattern.
 
 These nine groups share their declarations in =config-org/core/core-bindings.org=.
 Both lazy entry points and initialized modules use =mcg-bind-module-commands=;
@@ -511,13 +514,14 @@ module declaration in =config-org/init.org=:
 #+begin_src emacs-lisp
 (mcg!
  :tools
- (magit :load idle)
+ (color-rg :load idle)
  :lang
  (python :load deferred))
 #+end_src
 
 Use =immediate= for startup modules, =idle= for first-frame-safe background
-loading, and =deferred= for trigger-backed file modes. The idle delay remains
+loading, =deferred= for trigger-backed file modes, and =lazy= for modules that
+should load only when one of their commands is invoked. The idle delay remains
 configurable from =site-lisp/config/private/config.el=:
 
 #+begin_src emacs-lisp
@@ -539,6 +543,11 @@ remain recorded; explicitly adding the failed module again allows a retry.
 optional category list. The startup wrapper uses the same implementation.
 Each selected deferred module needs an entry in =mcg-module-triggers=;
 missing entries report the category and module instead of silently skipping it.
+
+Modules declared with =:load lazy= are command-triggered: they are neither
+idle-loaded nor tied to a file trigger, and the module setup runs the first
+time one of their bound commands is invoked (=magit=, =clutch=, and =majutsu=
+are configured this way).
 
 Language and writing modules are loaded on-demand when you open a matching
 file. C/C++, Zig, Python, and Web modules use file triggers; Markdown is
@@ -667,7 +676,7 @@ See =KEYBINDINGS.org= for the standalone global and mode-local keybinding
 reference. It is generated from the keybinding registry; run =make keybindings=
 after changing bindings instead of editing it by hand.
 
-High-frequency idle modules use lazy command entries: compile, magit, vundo,
+High-frequency idle, deferred, and lazy modules use lazy command entries: compile, magit, vundo,
 blink-search, color-rg, dirvish, org capture, clutch, and majutsu keys are
 available immediately, and their modules are loaded on first use.
 
@@ -851,7 +860,7 @@ Edit =site-lisp/config/private/config.el= for machine-local settings:
 This file is loaded once after core initialization and before feature modules.
 Theme, font, and idle-delay options therefore apply on the first initialization.
 Move existing calls that require initialized immediate modules into
-=mcg-after-init-hook=. For idle/deferred modules, use =with-eval-after-load=:
+=mcg-after-init-hook=. For idle/deferred/lazy modules, use =with-eval-after-load=:
 
 #+begin_src emacs-lisp
 (add-hook 'mcg-after-init-hook

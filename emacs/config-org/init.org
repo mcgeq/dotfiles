@@ -173,12 +173,12 @@
    auto-save
    (tramp :load idle)
    (blink-search :load idle)
-   (magit :load idle)
+   (magit :load lazy)
    diff-hl
-   (clutch :load idle)
+   (clutch :load lazy)
    (lsp-bridge :load idle)
    (color-rg :load idle)
-   (majutsu :load idle)
+   (majutsu :load lazy)
 
    ;; Enhance
    :enhance
@@ -212,7 +212,7 @@
 ;; `mcg-<MODULE>-submodules' and loads them via `mcg-require-module', which is
 ;; what `mcg-list-modules' and `mcg-doctor' read to show what a module really
 ;; pulls in.  Declaring a bundle member here would force it into one of the
-;; three strategies above and either load it eagerly or lie about its trigger.
+;; load strategies above and either load it eagerly or lie about its trigger.
 #+end_src
 
 ** Setup Lazy Command Entries
@@ -220,14 +220,15 @@
 #+begin_src emacs-lisp
 (defun mcg-setup-idle-module-command-entries ()
   "Expose declared commands from enabled lazy modules immediately.
-Idle modules and deferred modules both keep their shared keys usable
+Idle, deferred, and lazy modules all keep their shared keys usable
 before the module file itself loads: invoking the key loads the module
-through `mcg-define-lazy-module-command' first."
+through `mcg-define-lazy-module-command' first.  For `lazy' modules this
+command invocation is the only load trigger."
   (dolist (entry mcg-module-command-bindings)
     (let ((category (nth 0 entry)) (module (nth 1 entry)))
       (when (and (mcg-module-enabled-p category module)
                  (memq (mcg-module-load-strategy category module)
-                       '(idle deferred)))
+                       '(idle deferred lazy)))
         (mcg-bind-module-commands category module t)))))
 #+end_src
 

@@ -1085,20 +1085,21 @@
       (setq inhibit-redisplay original-inhibit-redisplay)
       (setq inhibit-message original-inhibit-message))))
 
-(ert-deftest mcg-startup-heavy-modules-are-idle-by-default ()
+(ert-deftest mcg-startup-heavy-modules-use-intended-load-strategies ()
   (let ((init-source
          (expand-file-name "config-org/init.org" mcg-emacs-dir)))
     (with-temp-buffer
       (insert-file-contents init-source)
-      (dolist (setting '("(magit :load idle)"
+      (dolist (setting '("(magit :load lazy)"
                          "(dirvish :load idle)"
-                         "(clutch :load idle)"
+                         "(clutch :load lazy)"
                          "(holo-layer :load idle)"
                          "(org :load deferred)"
                          "(vundo :load idle)"
                          "(yasnippet :load idle)"
                          "(compile :load idle)"
-                         "(blink-search :load idle)"))
+                         "(blink-search :load idle)"
+                         "(majutsu :load lazy)"))
         (goto-char (point-min))
         (should (search-forward setting nil t)))
       (goto-char (point-min))
@@ -1125,6 +1126,22 @@
                        ("C-x M-j" . majutsu)
                        ("C-c n c" . org-capture)
                        ("C-x u" . vundo)))
+      (should (eq (lookup-key global-map (kbd (car binding))) (cdr binding))))))
+
+(ert-deftest mcg-startup-exposes-lazy-module-command-entries ()
+  (require 'core-bindings)
+  (mcg-test-round-one-init-functions)
+  (let ((global-map (make-sparse-keymap))
+        (mcg-tools-majutsu-prefix "C-x M-j")
+        (mcg-keybinding-registry nil)
+        (mcg-keybinding-conflicts nil))
+    (cl-letf (((symbol-function 'mcg-module-enabled-p) (lambda (&rest _) t))
+              ((symbol-function 'mcg-module-load-strategy) (lambda (&rest _) 'lazy))
+              ((symbol-function 'mcg-define-lazy-module-command) #'ignore))
+      (mcg-setup-idle-module-command-entries))
+    (dolist (binding '(("C-x g" . magit-status)
+                       ("C-c q c" . clutch-query-console)
+                       ("C-x M-j" . majutsu)))
       (should (eq (lookup-key global-map (kbd (car binding))) (cdr binding))))))
 
 (ert-deftest mcg-consult-integrates-completion-in-region-and-minibuffer-history ()
@@ -2608,6 +2625,7 @@
         (dolist (snippet '("Immediate"
                            "Idle"
                            "Deferred"
+                           "Lazy"
                            "holo-layer"
                            "org"
                            "scratch"
@@ -3142,6 +3160,19 @@ generated config in its own process instead of trusting the compiler."
                    '((:tools . magit))))
     (should (equal (mcg-list-modules-by-load-strategy 'deferred)
                    '((:writing . markdown))))))
+
+(ert-deftest mcg-module-declaration-records-lazy-load-strategy ()
+  (let ((mcg-modules-alist nil)
+        (mcg-disabled-modules nil)
+        (mcg-module-load-order nil)
+        (mcg-module-metadata-alist nil))
+    (mcg! :tools (magit :load lazy) (clutch :load lazy)
+          :lang (python :load deferred))
+    (should (eq (mcg-module-load-strategy :tools 'magit) 'lazy))
+    (should (equal (mcg-list-modules-by-load-strategy 'lazy)
+                   '((:tools . magit)
+                     (:tools . clutch))))
+    (should-not (mcg-list-modules-by-load-strategy 'idle))))
 
 (ert-deftest mcg-load-module-loads-module-file-and-records-status ()
   (let* ((root (make-temp-file "mcg-module-test" t))

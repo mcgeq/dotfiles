@@ -26,7 +26,7 @@
    使用 Org Mode 编写，便于文档化和维护
 
 ** 性能优化
-   启动工作被拆分为立即加载、空闲加载和按触发器加载，以保持首帧响应速度。
+   启动工作被拆分为立即加载、空闲加载、按触发器加载和按命令加载，以保持首帧响应速度。
 
 * 🎯 功能特性
 
@@ -368,18 +368,20 @@ make st
 
 ** 模块加载策略
 
-本配置使用三层加载策略，让默认 =*scratch*= buffer 尽早出现，同时把较重或按需工具放到
+本配置使用四层加载策略，让默认 =*scratch*= buffer 尽早出现，同时把较重或按需工具放到
 首屏之后：
 
 | 加载类型 | 加载时机 | 模块 |
 |----------+----------+------|
 | Immediate | 启动时 | 首屏必需项：font、ef-themes、mode-line、nerd-icons、编辑默认值、minibuffer 基础、project/diagnostics 基础 |
-| Idle | 空闲 2 秒后，按预算分批加载 | 视觉外壳和重/按需工具：pulsar、holo-layer、hl-todo、vundo、yasnippet、compile、blink-search、dirvish、tramp、org、magit、clutch、lsp-bridge、color-rg、majutsu、vale、embark、pyim |
-| Deferred | 按需触发 | 有文件类型触发器的语言与写作模块，例如 python、cpp、zig、web 和 markdown |
+| Idle | 空闲 2 秒后，按预算分批加载 | 视觉外壳和重工具：pulsar、holo-layer、hl-todo、vundo、yasnippet、compile、blink-search、dirvish、tramp、org、lsp-bridge、color-rg、vale、embark、pyim |
+| Deferred | 按文件触发器 | 有文件类型触发器的语言与写作模块，例如 python、cpp、zig、web 和 markdown |
+| Lazy | 首次调用绑定命令时 | 命令触发的工具：magit、clutch、majutsu |
 
-部分 idle 模块会在模块加载前暴露轻量 lazy command entry。按键入口启动后立即可用，
+Idle、Deferred 和 Lazy 模块都会在模块加载前暴露轻量 lazy command entry。按键入口启动后立即可用，
 但背后的模块会在首次调用时加载。这样既保留启动速度，也避免 compile、magit、vundo、
 blink-search、color-rg、dirvish、org capture、clutch、majutsu、embark、hl-todo、pyim 这些高频入口在启动初期出现按键空窗。
+对 lazy 模块来说，命令入口就是唯一的加载触发器：既不进入 idle 队列，也没有文件模式触发器。
 
 这九组快捷键统一声明在 =config-org/core/core-bindings.org= 中。延迟入口和模块正式初始化
 都通过 =mcg-bind-module-commands= 安装绑定，修改这些按键时只需维护共享声明。
@@ -411,12 +413,13 @@ blink-search、color-rg、dirvish、org capture、clutch、majutsu、embark、hl
 #+begin_src emacs-lisp
 (mcg!
  :tools
- (magit :load idle)
+ (color-rg :load idle)
  :lang
  (python :load deferred))
 #+end_src
 
-=immediate= 表示启动加载，=idle= 表示首帧之后空闲加载，=deferred= 表示按文件触发。
+=immediate= 表示启动加载，=idle= 表示首帧之后空闲加载，=deferred= 表示按文件触发，
+=lazy= 表示只在首次调用其命令时加载。
 idle 延迟仍可在 =site-lisp/config/private/config.el= 中配置：
 
 #+begin_src emacs-lisp
@@ -433,6 +436,9 @@ idle 延迟仍可在 =site-lisp/config/private/config.el= 中配置：
 =mcg-setup-deferred-loading= 按 =:load deferred= 元数据选择模块，并支持可选的
 类别列表；启动入口复用同一实现。每个选中的 deferred 模块都需要在
 =mcg-module-triggers= 中配置文件触发器，缺失时会明确报告类别和模块名。
+
+声明为 =:load lazy= 的模块由命令触发：既不进入 idle 队列，也不绑定文件触发器，
+只在首次调用其绑定命令时执行模块初始化（当前 magit、clutch、majutsu 采用该策略）。
 
 语言和写作模块在打开匹配文件时按需加载。C/C++、Zig、Python 和 Web 模块使用文件触发器；
 Markdown 按需加载，所以普通启动不会提前付出 Markdown mode 的成本。Vale 默认关闭：模块会在 idle 阶段加载，
@@ -489,11 +495,11 @@ M-x mcg-list-modules
       project (compile :load idle) diagnostics posframe (pyim :load idle) sort-tab auto-save
       (tramp :load idle)
       (blink-search :load idle)
-      (magit :load idle)
-      (clutch :load idle)
+      (magit :load lazy)
+      (clutch :load lazy)
       (lsp-bridge :load idle)
       (color-rg :load idle)
-      (majutsu :load idle)
+      (majutsu :load lazy)
       
       :enhance
       help recentf
@@ -555,7 +561,7 @@ M-x mcg-list-modules
 完整的全局与 mode-local 快捷键参考见 =KEYBINDINGS.org=。该文件由快捷键注册表
 自动生成，改动键位后运行 =make keybindings= 重新生成即可，不要手工编辑。
 
-高频 idle 模块使用 lazy command entry：compile、magit、vundo、blink-search、color-rg、
+高频 idle、deferred 和 lazy 模块使用 lazy command entry：compile、magit、vundo、blink-search、color-rg、
 dirvish、org capture、clutch、majutsu 的按键启动后立即可用，对应模块在首次调用时加载。
 
 注册表实现位于 =config-org/core/core-keybindings.org=，仍可通过 =core-lib= 使用。
@@ -665,7 +671,7 @@ Org Babel LSP 支持都需要显式开启，分别由 =mcg-lsp-enable-inlay-hint
 
 该文件在核心初始化之后、功能模块加载之前执行一次，主题、字体与 idle 延迟等
 选项可以在首次初始化时生效。已有配置中需要调用已初始化 immediate 模块的代码，
-请移入 =mcg-after-init-hook=；idle/deferred 模块使用 =with-eval-after-load=：
+请移入 =mcg-after-init-hook=；idle/deferred/lazy 模块使用 =with-eval-after-load=：
 
 #+begin_src emacs-lisp
 (add-hook 'mcg-after-init-hook
