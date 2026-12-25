@@ -135,10 +135,10 @@ Jupyter adds `jupyter-python' when enabled and available."
         org-src-fontify-natively t
         org-src-tab-acts-natively t
         org-src-preserve-indentation t
-        org-edit-src-content-indentation 0)
+        org-src-content-indentation 0)
   (setq org-src-window-setup 'current-window)
-  (setq org-export-use-babel t
-        org-export-babel-evaluate mcg-org-export-babel-evaluate)
+  ;; `org-export-babel-evaluate' is an obsolete alias of this variable.
+  (setq org-export-use-babel mcg-org-export-babel-evaluate)
   (mcg-log "Configured org-babel basic settings"))
 #+end_src
 

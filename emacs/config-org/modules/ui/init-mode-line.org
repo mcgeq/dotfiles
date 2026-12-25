@@ -208,7 +208,7 @@ Show only the branch name while preserving its face and help text."
 
 #+begin_src emacs-lisp
 (defvar mcg-mode-line-format
-  '("%e"
+  `("%e"
     mode-line-front-space
     (:eval (mcg--mode-line-status-dot))
     mode-line-buffer-identification
@@ -224,7 +224,9 @@ Show only the branch name while preserving its face and help text."
     ;; `(:eval (mode--line-format-right-align))'），不是开关；把它 setq 成
     ;; t 反而会毁掉这个构造。也不要自己用 `(space :align-to ...)' 算宽度：
     ;; 那样会让 redisplay 在窗口宽度尚未确定时卡住不动。
-    mode-line-format-right-align
+    ;; Emacs 31 之前没有这个构造，右侧段退化为紧跟中段显示。
+    ,@(when (bound-and-true-p mcg-emacs-31+)
+        '(mode-line-format-right-align))
     (:eval (mcg--mode-line-right-text))
     " ")
   "MCG mode line: status dot, identity, project and VCS, right-aligned tail.

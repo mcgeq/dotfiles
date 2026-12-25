@@ -412,7 +412,7 @@ Use =mcg!= macro in =init.org= to declare enabled modules:
       help recentf
       
       :org
-      (org :load idle)
+      (org :load deferred)
       
       :writing
       (markdown :load deferred)

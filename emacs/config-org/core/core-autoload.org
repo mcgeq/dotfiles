@@ -163,6 +163,86 @@ would dirty the extension submodules."
   (let ((all (and (file-directory-p mcg-extensions-dir)
                   (directory-files-recursively mcg-extensions-dir "\\.el\\'"))))
     (cl-set-difference all files :test #'equal)))
+
+(defun mcg-autoload--collect-extension-names (form acc)
+  "Collect extension names referenced in FORM into ACC.
+Matches calls to any `mcg-*extension*' helper with a string or symbol
+argument, without scanning docstrings or comments."
+  (cond
+   ((not (consp form)) acc)
+   ((and (symbolp (car form)) (memq (car form) '(quote function)))
+    acc)
+   (t
+    (let ((head (car form)))
+      (when (and (symbolp head)
+                 (string-prefix-p "mcg-" (symbol-name head))
+                 (string-match-p "extension" (symbol-name head)))
+        (let ((arg (cadr form)))
+          (cond
+           ((and (stringp arg) (not (string-empty-p arg)))
+            (push arg acc))
+           ((and (consp arg)
+                 (eq (car arg) 'quote)
+                 (symbolp (cadr arg))
+                 (cadr arg))
+            (push (symbol-name (cadr arg)) acc))))))
+    (let ((rest form))
+      (while (consp rest)
+        (setq acc (mcg-autoload--collect-extension-names (car rest) acc))
+        (setq rest (cdr rest)))
+      (if rest
+          (mcg-autoload--collect-extension-names rest acc)
+        acc)))))
+
+(defun mcg-autoload--module-owner-alist ()
+  "Return ((EXTENSION . (CATEGORY . MODULE)) ...) ownership data.
+An extension is attributed to a module when that module's generated file
+references its name through an extension-loading helper.  Packages
+referenced by more than one module are omitted rather than guessing, so
+their autoloads stay untouched."
+  (let ((modules-dir (and mcg-config-dir
+                          (expand-file-name "modules" mcg-config-dir)))
+        (owners (make-hash-table :test 'equal)))
+    (when (and modules-dir (file-directory-p modules-dir))
+      (dolist (file (sort (directory-files-recursively
+                           modules-dir "\\`init-.*\\.el\\'")
+                          #'string<))
+        (let* ((rel (file-relative-name file modules-dir))
+               (parts (split-string rel "/" t)))
+          (when (= 2 (length parts))
+            (let ((category (intern (concat ":" (car parts))))
+                  (module (intern (string-remove-suffix
+                                   ".el"
+                                   (string-remove-prefix "init-" (cadr parts)))))
+                  (refs nil))
+              (with-temp-buffer
+                (insert-file-contents file)
+                (goto-char (point-min))
+                (condition-case nil
+                    (while t
+                      (setq refs (mcg-autoload--collect-extension-names
+                                  (read (current-buffer)) refs)))
+                  (end-of-file nil)))
+              (dolist (ext (delete-dups refs))
+                (unless (member ext '("t" "nil"))
+                  (push (cons category module) (gethash ext owners)))))))))
+    (let (result)
+      (maphash (lambda (ext entries)
+                 (let ((unique (delete-dups (copy-sequence entries))))
+                   (when (= 1 (length unique))
+                     (push (cons ext (car unique)) result))))
+               owners)
+      (sort result (lambda (a b) (string< (car a) (car b)))))))
+
+(defun mcg-autoload--write-owner-footer ()
+  "Append the extension-to-module ownership table to the autoload file."
+  (let ((owners (mcg-autoload--module-owner-alist))
+        (coding-system-for-write 'utf-8-unix))
+    (write-region
+     (format "\n;;; MCG extension -> module ownership (generated)\n(defconst mcg-autoload-extension-module-owners '%S)\n"
+             owners)
+     nil mcg-autoload-file t 'silent)
+    owners))
 #+end_src
 
 *** Generate Autoloads
@@ -193,6 +273,7 @@ Returns t if autoloads were generated, nil otherwise."
        (format ";; MCG autoloads for %d extension files, generated %s\n"
                (length files) (format-time-string "%Y-%m-%d %H:%M:%S"))
        nil t)
+      (mcg-autoload--write-owner-footer)
       (mcg--update-autoload-timestamp)
       (let ((elapsed (float-time (time-subtract (current-time) start-time))))
         (mcg-log "Generated autoloads for %d files in %.2fs" (length files) elapsed)
@@ -239,6 +320,50 @@ Returns t if the autoload file exists and is newer than all source files."
 加载生成的自动加载文件。
 
 #+begin_src emacs-lisp
+(defun mcg-autoload--extension-name-from-file (file)
+  "Return the extension directory name that autoload FILE belongs to."
+  (let* ((abs (and (stringp file)
+                   (expand-file-name file mcg-autoload-dir)))
+         (root (and abs mcg-extensions-dir
+                    (file-name-as-directory (expand-file-name mcg-extensions-dir))))
+         (rel (and abs root (file-relative-name abs root))))
+    (when (and rel (not (string-prefix-p ".." rel)))
+      (let ((parts (split-string rel "/" t)))
+        (and (>= (length parts) 3)
+             (nth 1 parts))))))
+
+(defun mcg-autoload-wrap-lazy-module-commands ()
+  "Wrap autoloaded commands of enabled idle/deferred modules.
+Call after immediate modules are loaded: what is still an autoload then
+belongs to a lazy module, and invoking it should load that module's setup
+before running the command instead of jumping straight into the package."
+  (interactive)
+  (let ((owners (and (boundp 'mcg-autoload-extension-module-owners)
+                     mcg-autoload-extension-module-owners))
+        (count 0))
+    (when (and owners
+               (fboundp 'mcg-define-lazy-module-command)
+               (fboundp 'mcg-module-enabled-p)
+               (fboundp 'mcg-module-load-strategy)
+               (fboundp 'mcg-module-loaded-p))
+      (mapatoms
+       (lambda (sym)
+         (let ((def (and (fboundp sym) (symbol-function sym))))
+           (when (autoloadp def)
+             (let* ((ext (mcg-autoload--extension-name-from-file (nth 1 def)))
+                    (owner (and ext (cdr (assoc ext owners)))))
+               (when (and owner
+                          (mcg-module-enabled-p (car owner) (cdr owner))
+                          (memq (mcg-module-load-strategy (car owner) (cdr owner))
+                                '(idle deferred))
+                          (not (mcg-module-loaded-p (car owner) (cdr owner))))
+                 (mcg-define-lazy-module-command (car owner) (cdr owner) sym)
+                 (setq count (1+ count))))))))
+      (when (> count 0)
+        (mcg-log "Wrapped %d autoloaded commands in lazy module entry points"
+                 count)))
+    count))
+
 (defun mcg-load-autoloads (&optional regenerate)
   "Load the generated autoloads file.
 When REGENERATE is non-nil, regenerate them first.  Startup calls this

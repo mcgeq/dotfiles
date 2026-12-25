@@ -119,7 +119,9 @@ A hub declares its bundle in `mcg-<MODULE>-submodules'; a member that
 does not exist on disk can only surface as a failed load deeper in the
 hub, so report it here while the name is still visible."
   (let ((missing nil)
-        (checked 0))
+        (trigger-issues nil)
+        (checked 0)
+        (trigger-count 0))
     (dolist (mod-key mcg-module-load-order)
       (let ((submodules (mcg-module-submodules (car mod-key) (cdr mod-key))))
         (when submodules
@@ -129,6 +131,18 @@ hub, so report it here while the name is still visible."
               (push (format "%s/%s" (substring (symbol-name (car mod-key)) 1)
                             submodule)
                     missing))))))
+    ;; Trigger table health: every configured trigger must point at a real,
+    ;; enabled module; every enabled deferred module must have one.
+    (dolist (entry mcg-module-triggers)
+      (setq trigger-count (1+ trigger-count))
+      (let ((key (car entry)))
+        (unless (and (mcg-module-exists-p (car key) (cdr key))
+                     (mcg-module-enabled-p (car key) (cdr key)))
+          (push (format "%s/%s" (car key) (cdr key)) trigger-issues))))
+    (when (fboundp 'mcg-list-modules-by-load-strategy)
+      (dolist (key (mcg-list-modules-by-load-strategy 'deferred))
+        (unless (assoc key mcg-module-triggers)
+          (push (format "%s/%s" (car key) (cdr key)) trigger-issues))))
     (cond
      ((null checked)
       (list :status :ok :message "No hub modules declare submodules"))
@@ -137,9 +151,15 @@ hub, so report it here while the name is still visible."
             :message (format "Declared submodule file(s) missing: %s"
                              (string-join (nreverse missing) ", "))
             :action "Run `make generate`; if the module is gone for good, drop it from the hub's submodule list."))
+     (trigger-issues
+      (list :status :warning
+            :message (format "Module trigger issue(s): %s"
+                             (string-join (nreverse trigger-issues) ", "))
+            :action "Remove triggers for disabled/missing modules and add triggers for every deferred module in `mcg-module-triggers'."))
      (t
       (list :status :ok
-            :message (format "All %d declared submodules exist" checked))))))
+            :message (format "All %d declared submodules and %d triggers resolved"
+                             checked trigger-count))))))
 
 (defun mcg-doctor--check-extensions ()
   "Check extensions directory status."
@@ -474,16 +494,16 @@ even when the default `zig-analyzer' executable was missing."
 (defun mcg-doctor--check-emacs-version ()
   "Check Emacs version compatibility."
   (cond
-   ((>= emacs-major-version 30)
+   ((>= emacs-major-version 31)
     (list :status :ok
           :message (format "Emacs %s (fully supported)" emacs-version)))
    ((>= emacs-major-version 29)
     (list :status :ok
-          :message (format "Emacs %s (supported)" emacs-version)))
+          :message (format "Emacs %s (supported; mode line uses fallback layout)" emacs-version)))
    (t
     (list :status :warning
           :message (format "Emacs %s (version 29+ recommended)" emacs-version)
-          :action "Upgrade to Emacs 29 or newer for the supported configuration baseline."))))
+          :action "Upgrade to Emacs 29 or newer for the supported configuration baseline; 31+ for the full mode line."))))
 #+end_src
 
 ** Rendering

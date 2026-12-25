@@ -53,6 +53,9 @@
 
 (defconst mcg-emacs-30+ (>= emacs-major-version 30)
   "Non-nil if Emacs version is 30 or higher.")
+
+(defconst mcg-emacs-31+ (>= emacs-major-version 31)
+  "Non-nil if Emacs version is 31 or higher.")
 #+end_src
 
 ** Path Variables
@@ -329,6 +332,10 @@ If not provided, it defaults to the parent of site-lisp/config/core/."
     (setq savehist-file (expand-file-name "savehist.el" mcg-cache-dir))
     (setq save-place-file (expand-file-name "places.el" mcg-cache-dir))
     (setq recentf-save-file (expand-file-name "recentf.el" mcg-cache-dir))
+
+    ;; Customize writes `custom-set-variables' here instead of the generated
+    ;; root init.el, which is rebuilt from Org sources on every `make all'.
+    (setq custom-file (expand-file-name "custom.el" base))
     
     (mcg-log "Initialized paths with base: %s" base)
     base))

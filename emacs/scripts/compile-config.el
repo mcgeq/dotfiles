@@ -29,6 +29,10 @@
 (defconst mcg-compile--config-dir (expand-file-name "site-lisp/config" mcg-compile--root))
 (defconst mcg-compile--cache-dir (expand-file-name ".cache/eln-cache" mcg-compile--root))
 
+(defconst mcg-compile--warning-report
+  (expand-file-name ".cache/compile-warnings.log" mcg-compile--root)
+  "File receiving the latest compiler warning report for baseline tracking.")
+
 (defvar mcg-compile--warnings 0
   "Number of compiler warnings seen in the last run.")
 
@@ -93,6 +97,21 @@ that only fail at load time.")
           (goto-char from)
           (how-many "Warning:" (point) (point-max)))))))
 
+(defconst mcg-compile--optional-config-files
+  '(("init-etaf-keys.el" . etaf)
+    ("init-etaf-modules.el" . etaf))
+  "Generated config files that require an optional third-party package.
+When the package is not installed, compiling the file cannot succeed and
+must not fail the whole build; it is reported as skipped instead.")
+
+(defun mcg-compile--optional-missing (file)
+  "Return the missing optional package for FILE, or nil."
+  (let ((entry (cl-find-if (lambda (item)
+                             (string-suffix-p (car item) file))
+                           mcg-compile--optional-config-files)))
+    (and entry (not (locate-library (symbol-name (cdr entry))))
+         (symbol-name (cdr entry)))))
+
 (defconst mcg-compile--stamp
   (or load-file-name buffer-file-name)
   "This script; a .elc older than it may have been built by older rules.")
@@ -144,6 +163,7 @@ kills Emacs with a non-zero status when anything failed."
          (files (mcg-compile--config-files))
          (compiled 0)
          (skipped 0)
+         (optional 0)
          (failed 0))
     (mcg-compile--setup)
     (when mcg-compile--missing-macro-providers
@@ -153,22 +173,37 @@ kills Emacs with a non-zero status when anything failed."
                    (length files) (if native "yes" "no")))
     (let ((inhibit-message (not verbose)))
       (dolist (file files)
-        (if (and (not force) (not (mcg-compile--elc-outdated-p file)))
-            (setq skipped (1+ skipped))
-          (if (mcg-compile--compile-file file force)
-              (setq compiled (1+ compiled))
-            (setq failed (1+ failed))))))
-    (princ (format "byte-compile: %d compiled, %d up to date, %d failed, %d warnings\n"
-                   compiled skipped failed mcg-compile--warnings))
+        (cond
+         ((and (not force) (not (mcg-compile--elc-outdated-p file)))
+          (setq skipped (1+ skipped)))
+         ((mcg-compile--optional-missing file)
+          (setq optional (1+ optional))
+          (princ (format "  SKIP %s (optional package %s not installed)\n"
+                         (file-relative-name file mcg-compile--root)
+                         (mcg-compile--optional-missing file))))
+         ((mcg-compile--compile-file file force)
+          (setq compiled (1+ compiled)))
+         (t
+          (setq failed (1+ failed))))))
+    (princ (format "byte-compile: %d compiled, %d up to date, %d skipped (optional), %d failed, %d warnings\n"
+                   compiled skipped optional failed mcg-compile--warnings))
+    (when (and (> compiled 0)
+               (buffer-live-p (get-buffer "*Compile-Log*")))
+      (make-directory (file-name-directory mcg-compile--warning-report) t)
+      (with-temp-file mcg-compile--warning-report
+        (insert (format "Compiled %d files; warnings: %d\n\n"
+                        compiled mcg-compile--warnings))
+        (insert-buffer-substring (get-buffer "*Compile-Log*"))))
     (when (and native (not (and (fboundp 'native-comp-available-p)
                                 (native-comp-available-p))))
       (princ "native-compile: unavailable in this Emacs build, skipped\n"))
     (when (and native (fboundp 'native-comp-available-p) (native-comp-available-p))
       (let ((ok 0) (nfail 0))
         (dolist (file files)
-          (if (mcg-compile--native-compile-file file)
-              (setq ok (1+ ok))
-            (setq nfail (1+ nfail))))
+          (unless (mcg-compile--optional-missing file)
+            (if (mcg-compile--native-compile-file file)
+                (setq ok (1+ ok))
+              (setq nfail (1+ nfail)))))
         (setq failed (+ failed nfail))
         (princ (format "native-compile: %d ok, %d failed -> %s\n"
                        ok nfail mcg-compile--cache-dir))))

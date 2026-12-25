@@ -25,6 +25,14 @@ Each inner table maps strings to (command . source) pairs.")
   "List of detected keybinding conflicts.
 Each entry is (key old-binding new-binding keymap prefix-info).
 Bindings are (command . source); PREFIX-INFO is nil for an exact-key conflict.")
+
+(defvar mcg-keybinding-shadows nil
+  "List of bindings that shadow a pre-existing command outside the registry.
+Each entry is (key existing-command new-binding keymap source).
+This covers overrides such as `C-s' replacing `isearch-forward' or `C-x b'
+replacing `switch-to-buffer'.  Shadowing is allowed; it is recorded
+separately so intentional overrides stay visible without being treated as
+two modules fighting over the same key.")
 #+end_src
 
 *** Registry Initialization
@@ -159,12 +167,29 @@ KEYMAP is the keymap to bind in (defaults to global-map).
 Returns t if binding was installed, nil if it was rejected due to conflict."
   (mcg-keybinding-init)
   (let* ((normalized-key (mcg-normalize-key key))
+         (key-vector (mcg--key-vector normalized-key))
          (keymap (or keymap global-map))
          (bindings (mcg--keybinding-table keymap))
          (existing (and bindings (gethash normalized-key bindings)))
+         (current (lookup-key keymap key-vector))
          (new-binding (cons command source))
          (prefix-conflict (mcg--registered-prefix-conflict normalized-key command keymap))
          (has-conflict nil))
+
+    ;; Detect shadowing of commands installed outside the registry (built-ins
+    ;; or third-party packages).  This is reported, never rejected: replacing
+    ;; `isearch-forward' with `consult-line' is an intentional design choice.
+    (when (and (symbolp current)
+               current
+               (not (eq current command))
+               (not (and (> (length key-vector) 0)
+                         (eq (aref key-vector 0) 'remap)))
+               (not (mcg--keymap-command-p current))
+               (not (and existing (eq (car existing) current))))
+      (cl-pushnew (list normalized-key current new-binding keymap source)
+                  mcg-keybinding-shadows :test #'equal)
+      (mcg-log "Binding %s shadows %s (from %s)"
+               normalized-key current source))
 
     (when (and existing
                (not (eq (car existing) command)))
@@ -271,6 +296,22 @@ Each entry is (key command source)."
         (insert (format "  Prefix: %s at %s\n" (car prefix-info) (nth 1 prefix-info))))
       (insert "\n"))))
 
+(defun mcg--insert-keybinding-shadows (labels)
+  "Insert built-in shadow details using map LABELS into current buffer."
+  (dolist (shadow mcg-keybinding-shadows)
+    (let ((key (nth 0 shadow))
+          (current (nth 1 shadow))
+          (new (nth 2 shadow))
+          (keymap (nth 3 shadow)))
+      (insert (format "Key: %s [%s]\n" key (cdr (assq keymap labels))))
+      (insert (format "  Shadows: %s\n" current))
+      (insert (format "  Replaced by: %s (from %s)\n" (car new) (cdr new)))
+      (insert "\n"))))
+
+(defun mcg-list-keybinding-shadows ()
+  "Return recorded bindings that shadow pre-existing commands."
+  (copy-sequence mcg-keybinding-shadows))
+
 (defun mcg-show-keybindings ()
   "Display all registered keybindings grouped by keymap."
   (interactive)
@@ -284,6 +325,8 @@ Each entry is (key command source)."
       (insert (format "Total bindings: %d\n" total))
       (when mcg-keybinding-conflicts
         (insert (format "Conflicts detected: %d\n" (length mcg-keybinding-conflicts))))
+      (when mcg-keybinding-shadows
+        (insert (format "Built-in shadowing: %d\n" (length mcg-keybinding-shadows))))
       (dolist (entry labels)
         (let ((bindings (mcg-list-keybindings (car entry))))
           (when bindings
@@ -297,8 +340,25 @@ Each entry is (key command source)."
       ;; Show conflicts if any
       (when mcg-keybinding-conflicts
         (insert "\n\n=== Keybinding Conflicts ===\n\n")
-        (mcg--insert-keybinding-conflicts labels)))
+        (mcg--insert-keybinding-conflicts labels))
+      (when mcg-keybinding-shadows
+        (insert "\n\n=== Built-in Shadowing ===\n\n")
+        (mcg--insert-keybinding-shadows labels)))
     (display-buffer buf)))
+
+(defun mcg-show-keybinding-shadows ()
+  "Display bindings that override commands outside the registry."
+  (interactive)
+  (if (null mcg-keybinding-shadows)
+      (message "No built-in shadowing recorded.")
+    (let ((buf (get-buffer-create "*MCG Keybinding Shadows*")))
+      (with-current-buffer buf
+        (erase-buffer)
+        (insert "=== MCG Built-in Shadowing ===\n\n")
+        (insert (format "Total shadowed keys: %d\n\n"
+                        (length mcg-keybinding-shadows)))
+        (mcg--insert-keybinding-shadows (mcg--keybinding-map-labels)))
+      (display-buffer buf))))
 
 (defun mcg-show-keybinding-conflicts ()
   "Display keybinding conflicts in a buffer."

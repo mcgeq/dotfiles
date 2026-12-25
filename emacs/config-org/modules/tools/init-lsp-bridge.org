@@ -95,6 +95,16 @@ Can be overridden in private/config.el."
     :type 'string
     :group 'mcg)
 
+  (defcustom mcg-lsp-backfill-idle-delay 0.8
+    "Idle delay before attaching lsp-bridge to already-open buffers.
+
+  lsp-bridge loads idly.  Buffers opened before it loads (for example
+  the file passed on the command line) already ran their major mode hook,
+  so `global-lsp-bridge-mode' never sees them.  After loading finishes,
+  matching buffers are revisited after this idle delay."
+    :type 'number
+    :group 'mcg)
+
 #+end_src
 
 ** Unified Keybindings
@@ -199,6 +209,43 @@ Can be overridden in private/config.el."
                (not (derived-mode-p 'org-mode 'markdown-mode 'text-mode))
                (fboundp 'lsp-bridge-breadcrumb-mode))
       (mcg-lsp--try-enable-breadcrumb (current-buffer) 20)))
+
+  (defun mcg-lsp--hook-mode (hook)
+    "Return the mode symbol for mode HOOK, or nil."
+    (let ((name (symbol-name hook)))
+      (when (string-suffix-p "-hook" name)
+        (intern (string-remove-suffix "-hook" name)))))
+
+  (defun mcg-lsp--buffer-lsp-capable-p ()
+    "Return non-nil when the current buffer's major mode has an LSP hook."
+    (let ((modes (delq nil
+                       (mapcar #'mcg-lsp--hook-mode
+                               (append lsp-bridge-default-mode-hooks
+                                       acm-backend-capf-mode-hooks)))))
+      (and modes (apply #'derived-mode-p modes))))
+
+  (defun mcg-lsp--backfill-buffer (buffer)
+    "Enable lsp-bridge in BUFFER when it was opened before loading."
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (when (and (not (minibufferp))
+                   (not (bound-and-true-p lsp-bridge-mode))
+                   (fboundp 'lsp-bridge-mode)
+                   (mcg-lsp--buffer-lsp-capable-p)
+                   (cl-every
+                    (lambda (pred)
+                      (lsp-bridge-check-predicate pred "mcg-lsp-backfill"))
+                    lsp-bridge-enable-predicates))
+          (lsp-bridge-mode 1)
+          (mcg-log "Backfilled lsp-bridge in %s" (buffer-name))))))
+
+  (defun mcg-lsp--schedule-open-buffers ()
+    "Schedule lsp-bridge attachment for already-open matching buffers."
+    (run-with-idle-timer
+     mcg-lsp-backfill-idle-delay nil
+     (lambda ()
+       (dolist (buffer (buffer-list))
+         (mcg-lsp--backfill-buffer buffer)))))
 
   (defun mcg--lsp-apply-theme-faces (&rest _)
     "Re-apply MCG's lsp-bridge face overrides after a theme changes."
@@ -324,6 +371,8 @@ Can be overridden in private/config.el."
             (add-hook 'lsp-bridge-mode-hook #'mcg-lsp-setup-breadcrumb)
 
             (global-lsp-bridge-mode)
+            ;; Catch buffers whose mode hook ran before this module loaded.
+            (mcg-lsp--schedule-open-buffers)
             (mcg-log "lsp-bridge configured"))
         (error "Failed to load lsp-bridge from %s" lsp-bridge-path)))))
 #+end_src

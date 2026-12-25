@@ -30,6 +30,17 @@
 (defvar mcg-compile-ext--warnings 0
   "Number of compiler warnings seen in the last run.")
 
+(defconst mcg-compile-ext--optional-dependency-pattern
+  (concat "Cannot open load file.*\\(avy\\|dash\\|deferred\\)\\|"
+          "Symbol's value as variable is void: zmq-")
+  "Errors caused by optional third-party packages that are not bundled.
+Such failures are reported as SKIP, not as compile failures.")
+
+(defun mcg-compile-ext--optional-failure-p (message)
+  "Return non-nil when MESSAGE is a missing optional dependency."
+  (and (stringp message)
+       (string-match-p mcg-compile-ext--optional-dependency-pattern message)))
+
 (defun mcg-compile-ext--setup ()
   "Prepare the runtime load-path, then drop cached .elc entries from it.
 Compiling against previously cached .elc would hide stale macro
@@ -45,6 +56,13 @@ definitions in the very files being rebuilt."
   (require 'core-lib)
   (mcg-init-paths mcg-compile-ext--root)
   (mcg-setup-load-path)
+  ;; lsp-bridge adds its acm/ subdirectory to load-path at runtime; compile
+  ;; must see the same path or every acm file fails on missing macros/vars.
+  ;; `locate-library' may resolve to the cached .elc mirror, so use the
+  ;; source tree explicitly.
+  (let ((acm (expand-file-name "lsp/lsp-bridge/acm/" mcg-extensions-dir)))
+    (when (file-directory-p acm)
+      (add-to-list 'load-path (file-name-as-directory acm))))
   (let ((elc-root (file-name-as-directory (expand-file-name mcg-ext-elc-dir))))
     (setq load-path
           (seq-remove (lambda (dir)
@@ -131,7 +149,9 @@ definitions in the very files being rebuilt."
             (nreverse errors)))))))
 
 (defun mcg-compile-ext--compile-file (file)
-  "Byte-compile FILE into its cache path, returning non-nil on success."
+  "Byte-compile FILE into its cache path.
+Return `optional' when the only errors are missing optional
+dependencies, non-nil on success, nil on a real failure."
   (let ((target (mcg-compile-ext--elc-name file))
         (log-before 0))
     (when (get-buffer "*Compile-Log*")
@@ -146,24 +166,40 @@ definitions in the very files being rebuilt."
                    (mcg-compile-ext--count-warnings log-before)))
           (when (and ok (not (file-exists-p target)))
             (setq ok nil))
-          (unless ok
+          (if ok
+              t
             ;; Drop any older .elc so runtime falls back to the source.
             (when (file-exists-p target)
               (delete-file target))
-            (let ((errors (mcg-compile-ext--log-errors log-before)))
-              (princ (format "  FAILED %s%s\n"
-                             (file-relative-name file mcg-compile-ext--root)
-                             (if errors
-                                 (format ": %s" (car errors))
-                               "")))))
-          (and ok t))
+            (let* ((errors (mcg-compile-ext--log-errors log-before))
+                   (optional-only
+                    (and errors
+                         (cl-every #'mcg-compile-ext--optional-failure-p
+                                   errors))))
+              (if optional-only
+                  (progn
+                    (princ (format "  SKIP %s (optional dependency unavailable)\n"
+                                   (file-relative-name file mcg-compile-ext--root)))
+                    'optional)
+                (princ (format "  FAILED %s%s\n"
+                               (file-relative-name file mcg-compile-ext--root)
+                               (if errors
+                                   (format ": %s" (car errors))
+                                 "")))
+                nil))))
       (error
        (when (file-exists-p target)
          (delete-file target))
-       (princ (format "  FAILED %s: %s\n"
-                      (file-relative-name file mcg-compile-ext--root)
-                      (error-message-string err)))
-       nil))))
+       (let ((message (error-message-string err)))
+         (if (mcg-compile-ext--optional-failure-p message)
+             (progn
+               (princ (format "  SKIP %s (optional dependency unavailable)\n"
+                              (file-relative-name file mcg-compile-ext--root)))
+               'optional)
+           (princ (format "  FAILED %s: %s\n"
+                          (file-relative-name file mcg-compile-ext--root)
+                          message))
+           nil))))))
 
 (defun mcg-compile-extensions (&rest args)
   "Compile extensions into `.cache/ext-elc'.
@@ -175,6 +211,7 @@ current; `:strict' exits non-zero when any file failed to compile."
          (compiled 0)
          (skipped 0)
          (ignored 0)
+         (optional 0)
          (failed 0)
          (all-files (progn (mcg-compile-ext--setup)
                            (mcg-compile-ext--files)))
@@ -190,11 +227,12 @@ current; `:strict' exits non-zero when any file failed to compile."
       (dolist (file files)
         (if (and (not force) (not (mcg-compile-ext--outdated-p file)))
             (setq skipped (1+ skipped))
-          (if (mcg-compile-ext--compile-file file)
-              (setq compiled (1+ compiled))
-            (setq failed (1+ failed))))))
-    (princ (format "extension byte-compile: %d compiled, %d up to date, %d failed, %d warnings\n"
-                   compiled skipped failed mcg-compile-ext--warnings))
+          (let ((result (mcg-compile-ext--compile-file file)))
+            (cond ((eq result 'optional) (setq optional (1+ optional)))
+                  (result (setq compiled (1+ compiled)))
+                  (t (setq failed (1+ failed))))))))
+    (princ (format "extension byte-compile: %d compiled, %d up to date, %d skipped (optional), %d failed, %d warnings\n"
+                   compiled skipped optional failed mcg-compile-ext--warnings))
     (kill-emacs (if (and strict (> failed 0)) 1 0))))
 
 (provide 'compile-ext)

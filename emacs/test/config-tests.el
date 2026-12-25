@@ -1088,7 +1088,7 @@
                          "(dirvish :load idle)"
                          "(clutch :load idle)"
                          "(holo-layer :load idle)"
-                         "(org :load idle)"
+                         "(org :load deferred)"
                          "(vundo :load idle)"
                          "(yasnippet :load idle)"
                          "(compile :load idle)"
@@ -2801,7 +2801,9 @@
     (should (equal (expand-file-name ".cache/places.el" expected)
                    (symbol-value 'save-place-file)))
     (should (equal (expand-file-name ".cache/recentf.el" expected)
-                   (symbol-value 'recentf-save-file)))))
+                   (symbol-value 'recentf-save-file)))
+    (should (equal (expand-file-name "custom.el" expected)
+                   (symbol-value 'custom-file)))))
 
 (ert-deftest mcg-init-paths-redirects-eln-cache-into-config-cache ()
   (skip-unless (boundp 'native-comp-eln-load-path))
@@ -3496,6 +3498,22 @@ generated config in its own process instead of trusting the compiler."
                    (cons #'ignore "first")))
     (should (eq (lookup-key keymap (kbd "C-c t")) #'ignore))
     (should (= 1 (length mcg-keybinding-conflicts)))))
+
+(ert-deftest mcg-bind-key-records-builtin-shadowing-without-rejecting ()
+  (let ((mcg-keybinding-registry (make-hash-table :test 'eq))
+        (mcg-keybinding-shadows nil)
+        (mcg-keybinding-conflicts nil)
+        (mcg-keybinding-conflict-policy 'reject)
+        (keymap (make-sparse-keymap)))
+    (keymap-set keymap "C-c z" #'ignore)
+    (should (mcg-bind-key "C-c z" #'identity "test/shadow" keymap))
+    (should (eq (lookup-key keymap (kbd "C-c z")) #'identity))
+    (should-not mcg-keybinding-conflicts)
+    (should (= 1 (length mcg-keybinding-shadows)))
+    (should (equal (nth 1 (car mcg-keybinding-shadows)) #'ignore))
+    ;; Repeating the same binding must not append another shadow entry.
+    (should (mcg-bind-key "C-c z" #'identity "test/shadow" keymap))
+    (should (= 1 (length mcg-keybinding-shadows)))))
 
 (ert-deftest mcg-dired-dirvish-settings-are-declared-and-portable ()
   "Dired/Dirvish settings must not rely on dead paths or missing tools."

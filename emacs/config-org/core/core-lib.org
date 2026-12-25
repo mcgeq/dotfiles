@@ -408,52 +408,45 @@ Keywords:
   :after   - Features to load after (symbols or list)
   :custom  - Custom variables as alist (var . value)"
   (declare (indent 1))
-  (let ((config-code nil)
+  (let ((config-forms nil)
         (bindings nil)
         (hooks nil)
         (after-features nil)
-        (custom-vars nil)
-        (key nil)
-        (val nil))
-    ;; Parse body
+        (custom-vars nil))
+    ;; Parse body: `:config' consumes every following form until the next
+    ;; keyword; the other keywords take exactly one value.
     (while body
-      (setq key (car body))
-      (cond
-       ((eq key :config)
-        (setq config-code (cadr body))
-        (setq body (cddr body)))
-       ((eq key :bind)
-        (setq bindings (cadr body))
-        (setq body (cddr body)))
-       ((eq key :hook)
-        (setq hooks (cadr body))
-        (setq body (cddr body)))
-       ((eq key :after)
-        (setq after-features (cadr body))
-        (setq body (cddr body)))
-       ((eq key :custom)
-        (setq custom-vars (cadr body))
-        (setq body (cddr body)))
-       (t
-        (setq body (cdr body)))))
+      (let ((key (pop body)))
+        (pcase key
+          (:config
+           (let (forms)
+             (while (and body (not (keywordp (car body))))
+               (push (pop body) forms))
+             (setq config-forms (nreverse forms))))
+          (:bind (setq bindings (pop body)))
+          (:hook (setq hooks (pop body)))
+          (:after (setq after-features (pop body)))
+          (:custom (setq custom-vars (pop body)))
+          (_ (error "Unknown mcg-defmodule keyword: %S" key)))))
+    (setq after-features
+          (cond ((null after-features) nil)
+                ((listp after-features) after-features)
+                (t (list after-features))))
     `(progn
-       ;; Set custom variables
+       ;; Set custom variables (values are data, not evaluated expressions)
        ,@(mapcar (lambda (cv)
-                   `(setq ,(car cv) ,(cdr cv)))
+                   `(setq ,(car cv) ',(cdr cv)))
                  custom-vars)
        ;; Setup hooks
        ,@(mapcar (lambda (h)
                    `(add-hook ',(car h) #',(cdr h)))
                  hooks)
        ;; Execute configuration
-       ,(if config-code
-            `(progn
-               ,config-code
-               (mcg-log "Module '%s' configured" ',name))
-          `(mcg-log "Module '%s' configured" ',name))
+       (progn ,@config-forms)
+       (mcg-log "Module '%s' configured" ',name)
        ;; Setup keybindings
        ,@(mapcar (lambda (b)
-                   `(mcg-bind-key ,(car b) ,(cdr b) ,(format "%s" name)))
+                   `(mcg-bind-key ,(car b) ',(cdr b) ,(format "%s" name)))
                  bindings)
        ;; Load after features
        ,@(mapcar (lambda (f)

@@ -499,7 +499,7 @@ M-x mcg-list-modules
       help recentf
       
       :org
-      (org :load idle)
+      (org :load deferred)
       
       :writing
       (markdown :load deferred)

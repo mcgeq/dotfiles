@@ -141,24 +141,26 @@ endif
 	@echo [OK] Tangled $(FILE)
 
 # Clean generated files
+# `private/' holds machine-local configuration and is never generated, so
+# cleaning generated files must leave it alone instead of deleting secrets.
 clean:
 	@echo Cleaning generated files in $(DST_DIR)/...
 ifeq ($(IS_UNIX),1)
-	@find $(DST_DIR) -name '*.el' -type f -delete 2>/dev/null || true
+	@find $(DST_DIR) -path '$(DST_DIR)/private' -prune -o -name '*.el' -type f -delete 2>/dev/null || true
 else
-	@powershell -Command "Get-ChildItem -Path '$(DST_DIR)' -Filter '*.el' -Recurse | Remove-Item -Force"
+	@powershell -Command "if (Test-Path '$(DST_DIR)') { Get-ChildItem -Path '$(DST_DIR)' -Filter '*.el' -Recurse | Where-Object FullName -notlike '*\\private\\*' | Remove-Item -Force }"
 endif
-	@echo [OK] Generated .el files cleaned!
+	@echo "[OK] Generated .el files cleaned (private/ preserved)!"
 
-# Clean all generated files
+# Clean all generated files, preserving the user's private/ directory.
 clean-all:
 	@echo Cleaning all generated files...
 ifeq ($(IS_UNIX),1)
-	@rm -rf $(DST_DIR)
+	@if [ -d "$(DST_DIR)" ]; then find "$(DST_DIR)" -mindepth 1 -maxdepth 1 ! -name private -exec rm -rf {} +; fi
 else
-	@powershell -Command "if (Test-Path '$(DST_DIR)') { Remove-Item -Recurse -Force '$(DST_DIR)' }"
+	@powershell -Command "if (Test-Path '$(DST_DIR)') { Get-ChildItem -Path '$(DST_DIR)' -Force | Where-Object Name -ne 'private' | Remove-Item -Recurse -Force }"
 endif
-	@echo [OK] All files cleaned!
+	@echo "[OK] All generated files cleaned (private/ preserved)!"
 
 # Show file list
 list:

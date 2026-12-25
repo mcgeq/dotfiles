@@ -83,6 +83,11 @@ Supported metadata keys include:
 Structure: (((CATEGORY . MODULE) . (PATTERN . MODE)) ...)
 PATTERN is a file pattern, MODE is the major mode.")
 
+(defvar mcg-deferred-mode-functions nil
+  "Alist mapping deferred module keys to the wrapper put in `auto-mode-alist'.
+Kept so a successful load can replace the wrapper with the real major mode
+symbol, restoring normal `auto-mode-alist' semantics.")
+
 (defvar mcg-idle-load-modules nil
   "List of modules to load during idle time.
 Each entry is (CATEGORY . MODULE).")
@@ -123,18 +128,18 @@ Functions receive (CATEGORY MODULE) as arguments.")
 
 #+begin_src emacs-lisp
 (defvar mcg-module-triggers
-  '(;; Language modules
-    ((:lang . rust) . ("\\.rs\\'" . rust-ts-mode))
+  '(;; Language modules (only modules that actually exist and are enabled)
     ((:lang . python) . ("\\.py\\'" . python-ts-mode))
-    ((:lang . typescript) . ("\\.tsx?\\'" . typescript-ts-mode))
     ((:lang . web) . ("\\.\\(html?\\|css\\|scss\\|less\\|jsx?\\|tsx?\\|vue\\)\\'" . mcg-web-deferred-mode))
-    ((:lang . lua) . ("\\.lua\\'" . lua-mode))
     ((:lang . zig) . ("\\.zig\\'" . mcg-zig-deferred-mode))
     ((:lang . cpp) . ("\\.\\(c\\|h\\|cc\\|cpp\\|cxx\\|hpp\\|hh\\|hxx\\)\\'" . mcg-cpp-deferred-mode))
+    ;; Org module: load before the first .org buffer's major mode runs.
+    ((:org . org) . ("\\.org\\'" . org-mode))
     ;; Writing modules
     ((:writing . markdown) . ("\\.md\\'" . mcg-markdown-deferred-mode)))
   "Alist mapping module keys to their file triggers.
-Structure: (((CATEGORY . MODULE) . (PATTERN . MODE)) ...)")
+Structure: (((CATEGORY . MODULE) . (PATTERN . MODE)) ...)
+Every deferred module declared in `mcg!' needs exactly one entry here.")
 #+end_src
 
 #+RESULTS:
@@ -601,15 +606,15 @@ TRIGGER is (PATTERN . MODE) or looked up from `mcg-module-triggers'."
       (push (cons mod-key trigger) mcg-deferred-modules)
 
       ;; Set up auto-mode-alist entry
-      (let ((pattern (car trigger))
-            (mode (cdr trigger)))
-        (add-to-list 'auto-mode-alist
-                     (cons pattern
-                           (lambda ()
-                             (if (mcg--trigger-deferred-load mod-key)
-                                 (funcall mode)
-                               (user-error "Failed to load module %s/%s"
-                                           category module))))))
+      (let* ((pattern (car trigger))
+             (mode (cdr trigger))
+             (wrapper (lambda ()
+                        (if (mcg--trigger-deferred-load mod-key)
+                            (funcall mode)
+                          (user-error "Failed to load module %s/%s"
+                                      category module)))))
+        (push (cons mod-key wrapper) mcg-deferred-mode-functions)
+        (add-to-list 'auto-mode-alist (cons pattern wrapper)))
 
       (mcg-log "Deferred module %s/%s with trigger %s" category module trigger))))
 
@@ -620,6 +625,16 @@ MOD-KEY is (CATEGORY . MODULE)."
         (module (cdr mod-key)))
     ;; Keep failed triggers available for retry on the next visit.
     (when (mcg-load-module category module)
+      (let* ((entry (assoc mod-key mcg-deferred-modules))
+             (mode (and entry (cddr entry)))
+             (wrapper (cdr (assoc mod-key mcg-deferred-mode-functions)))
+             (cell (and wrapper (rassq wrapper auto-mode-alist))))
+        ;; Replace the dispatch closure with the real mode symbol so later
+        ;; lookups see normal auto-mode-alist data.
+        (when (and cell mode (symbolp mode))
+          (setcdr cell mode))
+        (setq mcg-deferred-mode-functions
+              (assoc-delete-all mod-key mcg-deferred-mode-functions #'equal)))
       (setq mcg-deferred-modules
             (assoc-delete-all mod-key mcg-deferred-modules #'equal))
       t)))
@@ -915,9 +930,16 @@ plain text popup or help buffer."
 *** Reload Module Command
 
 #+begin_src emacs-lisp
+(defun mcg--module-feature (module)
+  "Return the feature symbol provided by MODULE's generated file."
+  (intern (format "init-%s" (mcg--module-symbol module))))
+
 (defun mcg/reload-module (category module)
   "Reload MODULE in CATEGORY.
-Interactively prompts for category and module."
+The feature is unloaded first so its hooks, advice and key bindings are
+removed before the file is evaluated again; state that a module registers
+outside of Emacs' feature bookkeeping (timers kept in global variables,
+for example) still needs a restart to be fully clean."
   (interactive
    (let* ((categories (mapcar #'car mcg-modules-alist))
           (category (intern (completing-read "Category: "
@@ -928,7 +950,8 @@ Interactively prompts for category and module."
                                            (mapcar #'symbol-name modules)
                                            nil t))))
      (list category module)))
-  (let ((mod-key (cons category module)))
+  (let* ((mod-key (cons category module))
+         (feature (mcg--module-feature module)))
     ;; Remove from loaded list to allow reload
     (setq mcg-loaded-modules (delete mod-key mcg-loaded-modules))
     ;; Clear any previous error
@@ -936,6 +959,14 @@ Interactively prompts for category and module."
           (assoc-delete-all mod-key mcg-module-load-errors #'equal))
     (setq mcg-module-error-traces
           (assoc-delete-all mod-key mcg-module-error-traces #'equal))
+    ;; Unload the old feature first: without this, reloading only runs the
+    ;; file again on top of the previous hooks/advice/bindings.
+    (when (featurep feature)
+      (condition-case err
+          (unload-feature feature t)
+        (error
+         (mcg-log-warning "Could not unload feature %s: %s"
+                          feature (error-message-string err)))))
     ;; Reload
     (if (mcg-load-module category module)
         (message "Reloaded module %s/%s" category module)

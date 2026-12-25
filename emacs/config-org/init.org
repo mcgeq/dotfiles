@@ -20,6 +20,9 @@
 ;;
 
 ;;; Code:
+
+;; Prefer freshly tangled sources over stale .elc left by previous builds.
+(setq load-prefer-newer t)
 #+end_src
 
 ** Bootstrap: Load Core Modules
@@ -58,6 +61,11 @@
 
 ;; Setup GC optimization
 (mcg-setup-gc-optimization)
+
+;; Load user customizations saved by Customize.  `custom-file' is directed
+;; at custom.el by `mcg-init-paths', so the file survives regeneration.
+(when (and custom-file (file-exists-p custom-file))
+  (load custom-file nil t))
 #+end_src
 
 *** Load core-lib
@@ -138,7 +146,7 @@
 
    ;; Org
    :org
-   (org :load idle)
+   (org :load deferred)
 
    ;; Completion modules
    :completion
@@ -208,11 +216,15 @@
 
 #+begin_src emacs-lisp
 (defun mcg-setup-idle-module-command-entries ()
-  "Expose declared commands from enabled idle modules immediately."
+  "Expose declared commands from enabled lazy modules immediately.
+Idle modules and deferred modules both keep their shared keys usable
+before the module file itself loads: invoking the key loads the module
+through `mcg-define-lazy-module-command' first."
   (dolist (entry mcg-module-command-bindings)
     (let ((category (nth 0 entry)) (module (nth 1 entry)))
       (when (and (mcg-module-enabled-p category module)
-                 (eq (mcg-module-load-strategy category module) 'idle))
+                 (memq (mcg-module-load-strategy category module)
+                       '(idle deferred)))
         (mcg-bind-module-commands category module t)))))
 #+end_src
 
@@ -300,6 +312,11 @@ Called to set up the complete MCG Emacs configuration."
 
   ;; Load immediate modules (UI, editor, tools, org)
   (mcg-load-immediate-modules)
+
+  ;; Any extension command still autoloaded belongs to an idle/deferred
+  ;; module; make invoking it run that module's setup first.
+  (when (fboundp 'mcg-autoload-wrap-lazy-module-commands)
+    (mcg-autoload-wrap-lazy-module-commands))
 
   ;; Setup idle loading for completion and enhance modules
   (mcg-setup-idle-modules)

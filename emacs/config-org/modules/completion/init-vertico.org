@@ -33,10 +33,6 @@
 
 (defvar mcg-completion-vertico-count 15
   "Number of candidates displayed by Vertico.")
-
-(defvar mcg-completion-preview-key 'any
-  "Consult preview trigger key.
-Options: 'any, nil, or specific key.")
 #+end_src
 
 #+begin_src emacs-lisp
