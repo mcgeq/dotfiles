@@ -55,6 +55,8 @@
 (require 'display-line-numbers)
 (require 'elec-pair)
 (require 'winner)
+(require 'so-long)
+(require 'smerge-mode)
 #+end_src
 
 ** Basic Settings
@@ -300,6 +302,45 @@ Options: t (absolute), `relative' (relative), `visual' (visual), nil (disabled).
   "Enable winner-mode for undoing window layout changes."
   (winner-mode 1)
   (mcg-log "Enabled winner-mode"))
+#+end_src
+
+** So Long Configuration
+
+超长行防护配置。打开包含超长单行（压缩 JS、单行 JSON、巨型日志）的文件时，
+`global-so-long-mode' 会自动切换到 `so-long-mode' 以避免 Emacs 卡顿。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; So Long Configuration
+;;; ============================================================
+
+(defun mcg-editor-setup-so-long ()
+  "Enable global-so-long-mode for long-line protection."
+  (global-so-long-mode 1)
+  (mcg-log "Enabled global-so-long-mode"))
+#+end_src
+
+** Smerge Configuration
+
+Git 冲突解决配置：打开含冲突标记（`<<<<<<< `）的文件时自动启用 `smerge-mode`。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Smerge Configuration
+;;; ============================================================
+
+(defun mcg-editor-smerge-maybe-enable ()
+  "Enable `smerge-mode' when the buffer contains conflict markers."
+  (unless (derived-mode-p 'so-long-mode)
+    (save-excursion
+      (goto-char (point-min))
+      (when (re-search-forward "^<<<<<<< " nil t)
+        (smerge-mode 1)))))
+
+(defun mcg-editor-setup-smerge ()
+  "Enable automatic `smerge-mode' detection on file visit."
+  (add-hook 'find-file-hook #'mcg-editor-smerge-maybe-enable t)
+  (mcg-log "Enabled smerge-mode auto-detection"))
 #+end_src
 
 ** Whitespace Configuration
@@ -717,6 +758,8 @@ prefer it can turn it on from their private config."
 (mcg-editor-setup-backups)
 (mcg-editor-setup-saveplace)
 (mcg-editor-setup-winner)
+(mcg-editor-setup-so-long)
+(mcg-editor-setup-smerge)
 (mcg-editor-setup-whitespace)
 (mcg-editor-setup-autorevert)
 (mcg-editor-setup-hideshow)

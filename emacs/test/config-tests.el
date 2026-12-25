@@ -3698,4 +3698,62 @@ extension tree, and loading the cache resolves relative autoload paths."
   (should (eq 'winner-redo
               (lookup-key winner-mode-map (kbd "C-c <right>")))))
 
+(ert-deftest mcg-so-long-mode-mitigates-long-lines ()
+  (require 'init-defaults)
+  (should (default-value 'global-so-long-mode))
+  (let ((file (make-temp-file "mcg-so-long-" nil ".js")))
+    (unwind-protect
+        (progn
+          (with-temp-file file
+            (insert "var data = ["
+                    (mapconcat #'number-to-string
+                               (number-sequence 1 6000) ",")
+                    "];\n"))
+          (let* ((so-long-invisible-buffer-function nil)
+                 (buffer (find-file-noselect file)))
+            (unwind-protect
+                (with-current-buffer buffer
+                  (should (derived-mode-p 'so-long-mode)))
+              (kill-buffer buffer))))
+      (delete-file file))))
+
+(ert-deftest mcg-smerge-mode-auto-enables-on-conflict-markers ()
+  (require 'init-defaults)
+  (let ((conflict (make-temp-file "mcg-smerge-conflict-" nil ".txt"))
+        (clean (make-temp-file "mcg-smerge-clean-" nil ".txt")))
+    (unwind-protect
+        (progn
+          (with-temp-file conflict
+            (insert "<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> branch\n"))
+          (with-temp-file clean
+            (insert "no conflict here\n"))
+          (let ((conflict-buffer (find-file-noselect conflict))
+                (clean-buffer (find-file-noselect clean)))
+            (unwind-protect
+                (progn
+                  (with-current-buffer conflict-buffer
+                    (should smerge-mode))
+                  (with-current-buffer clean-buffer
+                    (should-not smerge-mode)))
+              (kill-buffer conflict-buffer)
+              (kill-buffer clean-buffer))))
+      (delete-file conflict)
+      (delete-file clean))))
+
+(ert-deftest mcg-which-function-mode-enabled ()
+  (require 'init-mode-line)
+  (should (default-value 'which-function-mode))
+  (should (memq 'mode-line-misc-info mcg-mode-line-format))
+  (should (assq 'which-function-mode mode-line-misc-info)))
+
+(ert-deftest mcg-avy-configured-with-bindings ()
+  (require 'init-avy)
+  (should (featurep 'avy))
+  (should (eq 'avy-goto-char-timer
+              (lookup-key global-map (kbd "M-g t"))))
+  (should (eq 'avy-goto-char
+              (lookup-key global-map (kbd "M-g c"))))
+  (should (eq 'avy-goto-word-1
+              (lookup-key global-map (kbd "M-g w")))))
+
 ;;; config-tests.el ends here

@@ -280,3 +280,6 @@
 [submodule "pyim-basedict"]
 	path = emacs/site-lisp/extensions/input/pyim-basedict
 	url = https://github.com/tumashu/pyim-basedict.git
+[submodule "emacs-avy"]
+	path = emacs/site-lisp/extensions/completion/avy
+	url = https://github.com/abo-abo/avy.git
