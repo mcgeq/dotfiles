@@ -2379,6 +2379,7 @@
                          "(defcustom mcg-lsp-enable-document-highlight t"
                          "(defcustom mcg-lsp-enable-breadcrumb nil"
                          "(setq lsp-bridge-enable-mode-line nil)"
+                         "(setq lsp-bridge-cmake-lsp-server \"neocmakelsp\")"
                          "(setq lsp-bridge-enable-document-highlight mcg-lsp-enable-document-highlight)"
                          "(setq acm-backend-lsp-enable-auto-import t)"
                          "(setq acm-enable-tabnine nil)"

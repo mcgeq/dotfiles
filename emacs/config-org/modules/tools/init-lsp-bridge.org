@@ -294,6 +294,9 @@ Can be overridden in private/config.el."
             (setq lsp-bridge-enable-completion-in-minibuffer mcg-lsp-enable-completion-in-minibuffer)
             (setq lsp-bridge-enable-org-babel mcg-lsp-enable-org-babel)
             (setq lsp-bridge-enable-auto-format-code mcg-lsp-enable-auto-format-code)
+            ;; Use the installed neocmakelsp; the upstream default
+            ;; cmake-language-server is not installed on this system.
+            (setq lsp-bridge-cmake-lsp-server "neocmakelsp")
 
             ;; Optional snippet backend - only enable if yasnippet is already loaded
             ;; (init-yasnippet.el handles the initial configuration)
