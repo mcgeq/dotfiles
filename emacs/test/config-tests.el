@@ -2382,6 +2382,8 @@
                          "(setq lsp-bridge-cmake-lsp-server \"neocmakelsp\")"
                          "(setq lsp-bridge-enable-document-highlight mcg-lsp-enable-document-highlight)"
                          "(setq acm-backend-lsp-enable-auto-import t)"
+                         "(setq acm-enable-lsp-workspace-symbol nil)"
+                         "(define-key acm-mode-map [tab] nil)"
                          "(setq acm-enable-tabnine nil)"
                          "(setq acm-enable-ctags nil)"
                          "(setq acm-enable-telega nil)"
@@ -3895,5 +3897,35 @@ extension tree, and loading the cache resolves relative autoload paths."
     (should (eq 'delete-other-windows (lookup-key map (kbd "m"))))
     (should (eq 'winner-undo (lookup-key map (kbd "u"))))
     (should (eq 'winner-redo (lookup-key map (kbd "r"))))))
+
+(ert-deftest mcg-config-keybindings-open-source-and-generated-paths ()
+  (require 'core-bindings)
+  (dolist (command '(mcg-open-config-entry
+                     mcg-open-early-init-source
+                     mcg-open-config-source-dir
+                     mcg-open-config-dir
+                     mcg-open-private-dir))
+    (should (commandp command)))
+  (let ((global-map (make-sparse-keymap))
+        (mcg-keybinding-registry nil)
+        (mcg-keybinding-conflicts nil))
+    (mcg-setup-config-keybindings)
+    (let ((map (lookup-key global-map (kbd "C-c f"))))
+      (should (keymapp map))
+      (should (eq (lookup-key map (kbd "c")) #'mcg-open-config-entry))
+      (should (eq (lookup-key map (kbd "e")) #'mcg-open-early-init-source))
+      (should (eq (lookup-key map (kbd "d")) #'mcg-open-config-source-dir))
+      (should (eq (lookup-key map (kbd "g")) #'mcg-open-config-dir))
+      (should (eq (lookup-key map (kbd "p")) #'mcg-open-private-dir))))
+  (let (opened)
+    (cl-letf (((symbol-function 'find-file)
+               (lambda (file &rest _) (setq opened file))))
+      (mcg-open-config-entry))
+    (should (equal opened (expand-file-name "config-org/init.org" mcg-emacs-dir)))
+    (setq opened nil)
+    (cl-letf (((symbol-function 'find-file)
+               (lambda (file &rest _) (setq opened file))))
+      (mcg-open-early-init-source))
+    (should (equal opened (expand-file-name "config-org/early-init.org" mcg-emacs-dir)))))
 
 ;;; config-tests.el ends here

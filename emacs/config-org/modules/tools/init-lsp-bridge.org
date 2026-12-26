@@ -324,7 +324,18 @@ Can be overridden in private/config.el."
             ;; ===== Completion Settings =====
             (setq lsp-bridge-enable-search-words t)
             (setq acm-backend-lsp-enable-auto-import t)
-            (setq acm-enable-lsp-workspace-symbol t)
+            ;; Workspace symbols are fetched on every completion request and
+            ;; flood the popup with unrelated project symbols; keep them out
+            ;; of completion and use `C-c r s' (`lsp-bridge-workspace-list-symbols')
+            ;; when searching the workspace is intended.
+            (setq acm-enable-lsp-workspace-symbol nil)
+            ;; Upstream `acm-mode-map' binds both [tab] and TAB to
+            ;; `acm-complete'.  The [tab] event binding shadows yasnippet's
+            ;; overlay keymap in GUI frames, so Tab selects a completion instead
+            ;; of moving to the next snippet field.  Dropping [tab] lets
+            ;; `function-key-map' translate it to TAB: acm-complete outside
+            ;; snippets, `yas-next-field-or-maybe-expand' inside a snippet.
+            (define-key acm-mode-map [tab] nil)
             (setq acm-backend-lsp-match-mode "fuzzy")
             (setq acm-enable-preview t)
             ;; Disable ACM backends that are unused or unavailable in this setup.

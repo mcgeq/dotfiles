@@ -311,6 +311,9 @@ Called to set up the complete MCG Emacs configuration."
   ;; Options must be available before any feature module consumes them.
   (mcg-load-private-config)
 
+  ;; Configuration file entry points under `C-c f', available immediately.
+  (mcg-setup-config-keybindings)
+
   ;; Expose selected idle-module commands without paying their startup cost.
   (mcg-setup-idle-module-command-entries)
 

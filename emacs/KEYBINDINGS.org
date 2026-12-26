@@ -159,6 +159,11 @@ Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.
 | C-h v | mcg-help-describe-variable | enhance/help |
 | M-g f | mcg-diagnostics-list | tools/diagnostics |
 
+** Configuration
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c f | mcg-config-map | core/config |
+
 ** Tabs / Undo
 | Key | Command | Source |
 |-----+---------+--------|
@@ -372,6 +377,15 @@ Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.
 | C-c C-f | mcg-format-buffer | lang/zig |
 | C-c C-r | mcg/zig-run | lang/zig |
 | C-c C-t | mcg/zig-test | lang/zig |
+
+** mcg-config-map (C-c f)
+| Key | Command | Source |
+|-----+---------+--------|
+| c | mcg-open-config-entry | core/config |
+| d | mcg-open-config-source-dir | core/config |
+| e | mcg-open-early-init-source | core/config |
+| g | mcg-open-config-dir | core/config |
+| p | mcg-open-private-dir | core/config |
 
 ** mcg-window-map (C-c w)
 | Key | Command | Source |

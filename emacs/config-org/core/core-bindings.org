@@ -9,6 +9,8 @@ Keys expressed as symbols resolve private options at binding time.
 #+begin_src emacs-lisp
 ;;; core-bindings.el --- Shared module commands -*- lexical-binding: t; -*-
 (require 'core-lib)
+(declare-function mcg-bind-lazy-module-key "core-modules"
+                  (key command source category module &optional keymap))
 
 (defvar mcg-tools-majutsu-prefix "C-x M-j"
   "Key for Majutsu, used by both lazy and initialized bindings.")
@@ -102,6 +104,17 @@ When LAZY is non-nil, commands initialize their module before execution."
           (if lazy
               (mcg-bind-lazy-module-key key command source category module)
             (mcg-bind-key key command source)))))))
+
+(defun mcg-setup-config-keybindings ()
+  "Bind keybindings for opening the MCG configuration files.
+Source files under config-org/ and the generated .el files under
+site-lisp/config/ live in different trees, so the prefix exposes both."
+  (let ((map (mcg-ensure-prefix-map "C-c f" 'mcg-config-map "core/config")))
+    (mcg-bind-key "c" #'mcg-open-config-entry "core/config" map)
+    (mcg-bind-key "e" #'mcg-open-early-init-source "core/config" map)
+    (mcg-bind-key "d" #'mcg-open-config-source-dir "core/config" map)
+    (mcg-bind-key "g" #'mcg-open-config-dir "core/config" map)
+    (mcg-bind-key "p" #'mcg-open-private-dir "core/config" map)))
 
 (provide 'core-bindings)
 #+end_src

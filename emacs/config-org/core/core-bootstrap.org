@@ -502,9 +502,24 @@ Useful for development and debugging."
   (message "MCG configuration reloaded."))
 
 (defun mcg-open-config-dir ()
-  "Open the MCG configuration directory in dired."
+  "Open the generated MCG configuration directory in dired."
   (interactive)
   (dired mcg-config-dir))
+
+(defun mcg-open-config-entry ()
+  "Open the MCG module declaration source, config-org/init.org."
+  (interactive)
+  (find-file (expand-file-name "config-org/init.org" mcg-emacs-dir)))
+
+(defun mcg-open-early-init-source ()
+  "Open the MCG early-init source, config-org/early-init.org."
+  (interactive)
+  (find-file (expand-file-name "config-org/early-init.org" mcg-emacs-dir)))
+
+(defun mcg-open-config-source-dir ()
+  "Open the MCG configuration source directory in dired."
+  (interactive)
+  (dired (expand-file-name "config-org" mcg-emacs-dir)))
 
 (defun mcg-open-private-dir ()
   "Open the MCG private configuration directory in dired."

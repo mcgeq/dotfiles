@@ -397,6 +397,8 @@ Each entry is (key command source)."
     (:id diagnostics :en "Diagnostics / Help / Appearance" :zh "诊断 / 帮助 / 外观"
      :sources ("tools/diagnostics" "enhance/help" "enhance/etaf-keys"
                "ui/theme" "editor/format"))
+    (:id config :en "Configuration" :zh "配置"
+     :sources ("core/config"))
     (:id tabs :en "Tabs / Undo" :zh "标签页与撤销"
      :sources ("tools/sort-tab" "editor/vundo"))
     (:id clutch :en "Clutch" :zh "Clutch"

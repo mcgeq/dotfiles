@@ -158,6 +158,11 @@
 | C-h v | mcg-help-describe-variable | enhance/help |
 | M-g f | mcg-diagnostics-list | tools/diagnostics |
 
+** 配置
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| C-c f | mcg-config-map | core/config |
+
 ** 标签页与撤销
 | 快捷键 | 命令 | 来源 |
 |--------+------+------|
@@ -371,6 +376,15 @@
 | C-c C-f | mcg-format-buffer | lang/zig |
 | C-c C-r | mcg/zig-run | lang/zig |
 | C-c C-t | mcg/zig-test | lang/zig |
+
+** mcg-config-map (C-c f)
+| 快捷键 | 命令 | 来源 |
+|--------+------+------|
+| c | mcg-open-config-entry | core/config |
+| d | mcg-open-config-source-dir | core/config |
+| e | mcg-open-early-init-source | core/config |
+| g | mcg-open-config-dir | core/config |
+| p | mcg-open-private-dir | core/config |
 
 ** mcg-window-map (C-c w)
 | 快捷键 | 命令 | 来源 |
