@@ -1,0 +1,131 @@
+# ============================================================
+# 通用：日志 / 临时文件 / 操作系统与编辑器产物
+# ============================================================
+*.log
+logs/
+*.tmp
+*~
+*.swp
+*.swo
+*.bak
+*.orig
+*.rej
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器与 IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/keybindings.json
+!.vscode/update_timestamp.py
+.lsp/
+.clj-kondo/
+.kiro/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# ============================================================
+# 语言 / 构建工具产物
+# ============================================================
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Rust（如 vim-clap 的 maple 构建目录）
+target/
+
+# 测试运行时目录
+.xdg-data-test/
+test-tmp/
+
+# ============================================================
+# Neovim
+# ============================================================
+nvim/lazy-lock.json
+nvim/nvim-data/*
+# nvim private user config (machine-specific overrides)
+nvim/lua/user/private.lua
+
+# ============================================================
+# Vim
+# ============================================================
+vimrc/coc-data/*
+!vimrc/coc-data/ultisnips/
+!vimrc/coc-data/ultisnips/*
+vimrc/cache/*
+vimrc/backup/*
+vimrc/swap/*
+vimrc/undo/*
+vimrc/tmp/*
+vimrc/pack/mcge/start/ultisnips/tags
+# helptags 生成
+vimrc/doc/tags
+
+# ============================================================
+# Emacs
+# ============================================================
+# 运行时缓存与生成物
+emacs/.cache/
+emacs/tramp
+emacs/site-lisp/.data/*
+emacs/site-lisp/.cache/*
+emacs/site-lisp/config/*
+emacs/config-org/**/*.md
+emacs/config-org/**/*.el
+emacs/custom.el
+emacs/site-lisp/packages-lock.el
+
+# 机器私有配置
+emacs/config-org/private/config.org
+emacs/site-lisp/config/private/config.el
+
+# zig-analyzer is installed on PATH, not vendored; the zls.json override is
+# generated at startup and embeds machine-specific absolute paths
+emacs/site-lisp/extensions/lsp/zig-analyzer/
+emacs/langservers/zls.json
+
+# ============================================================
+# Shell / 终端 / 其他
+# ============================================================
+# nushell
+nushell/history.*
+
+# scoop
+scoop/config.json
+
+# wezterm user overrides
+wezterm/user.lua
+
+# jj 仓库本地状态（运行 jj 时生成，非配置）
+jj/repos/
+
+# Git 自带的 hook 示例文件（git init 默认模板，不需要随配置分发）
+gitconfig/hooks/*.sample
+
+# ------------------------------------------------------------
+# 注意：vimrc/pack/ 与 emacs/site-lisp/extensions/ 下是子模块
+# （由 .gitmodules 管理，索引里只应有 160000 gitlink），不要在这里忽略它们。
+# 子模块内部的 node_modules/、target/、__pycache__/ 等产物由上面的通用规则或
+# 子模块自身的 .gitignore 处理。
+# ------------------------------------------------------------

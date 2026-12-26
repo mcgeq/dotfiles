@@ -1,0 +1,815 @@
+#+title: Emacs 配置
+#+author: mcge
+#+email: mcgeq@outlook.com
+#+date: 2025-02-16
+#+language: zh-CN
+
+[[file:README.org][English Documentation]]
+
+* 欢迎使用我的 Emacs 配置
+
+这是一个可复现的个人 Emacs 发行版，使用 Org Mode 文学编程编写。
+它面向 Emacs 29+，把第三方包以 Git 子模块形式放在 =site-lisp/extensions/=
+下，使编辑器配置、包源码和生成后的 Elisp 都能从本仓库重建。
+
+* 设计理念
+
+** 可复现的个人发行版
+   将本配置视为一个小型个人 Emacs 发行版：包源码由 Git 子模块托管，
+   生成后的 Elisp 位于 =site-lisp/config/=，本机密钥和密码留在 git 之外。
+
+** 模块化设计
+   配置按功能拆分为逻辑模块。模块在 =config-org/init.org= 中集中声明，
+   并由 MCG 模块系统负责加载。
+
+** 文学编程
+   使用 Org Mode 编写，便于文档化和维护
+
+** 性能优化
+   启动工作被拆分为立即加载、空闲加载、按触发器加载和按命令加载，以保持首帧响应速度。
+
+* 🎯 功能特性
+
+** 核心技术栈
+   - Emacs 29+ 支持 tree-sitter
+   - LSP Bridge 语言服务器集成
+   - Vertico + Marginalia + Embark 补全系统
+   - Magit Git 操作
+
+** 语言支持
+   完整的开发支持：
+   - *系统编程*: C、C++ 和 Zig，包含 build/test/run 辅助命令
+   - *Web 开发*: TypeScript, JavaScript, HTML/CSS, JSX/React, Vue
+   - *动态语言*: Python，包含 pytest 和 Ruff 辅助命令
+   - *标记语言*: Markdown, Org Mode
+
+** 主要功能
+   - [[https://github.com/minad/vertico][Vertico]]: 现代化补全
+   - [[https://github.com/minad/marginalia][Marginalia]]: 丰富注解
+   - [[https://github.com/oantolin/embark][Embark]]: 上下文操作
+   - [[https://github.com/manateelazycat/lsp-bridge][LSP Bridge]]: 极速 LSP
+   - [[https://magit.vc/][Magit]]: Git 界面
+   - [[https://github.com/manateelazycat/blink-search][Blink-search]]: 通用搜索
+   - [[https://github.com/manateelazycat/color-rg][Color-rg]]: 快速 grep
+   - [[https://github.com/tarsius/hl-todo][hl-todo]]: TODO/FIXME 高亮与项目搜索
+   - [[https://github.com/protesilaos/pulsar][pulsar]]: 跳转后的当前行闪烁定位
+   - [[https://www.gnu.org/software/emacs/manual/html_node/emacs/Several-Buffers.html][ibuffer]]: 内置缓冲区总览与项目过滤
+   - [[https://github.com/minad/consult][Consult]]: 快速跳转和项目搜索
+   - [[https://github.com/tumashu/pyim][Pyim]]: 终端 Emacs 中文输入（C-\ 切换，默认全拼）
+   - Markdown 按需加载，Vale 默认关闭，可按项目启用文稿诊断
+
+* 📦 安装
+
+** 前置要求
+   - Emacs 29+（推荐）或 Emacs 28+ 配合 tree-sitter
+   - Git 用于包管理
+   - Node.js 用于 lsp-bridge
+   - （可选）Universal Ctags 用于符号导航
+
+** 快速安装
+
+*** 步骤 1: 克隆仓库
+    #+begin_src bash
+    git clone <repository-url> ~/dotfiles
+    cd ~/dotfiles/emacs
+    #+end_src
+
+*** 步骤 2: 初始化 Git 子模块
+    #+begin_src bash
+    make init
+    #+end_src
+
+    如果首次启动提示缺少 =vundo=、=org-modern=、=org-appear=、=cond-let= 或
+    =magit-section= 这类扩展，通常是子模块没有完整初始化。重新执行：
+
+    #+begin_src bash
+    git submodule sync --recursive
+    git submodule update --init --recursive
+    cd emacs
+    make all
+    #+end_src
+
+    =cond-let= 是 Magit 的独立依赖子模块；=magit-section.el= 由 Magit
+    子模块提供，位置在 =site-lisp/extensions/git/magit/lisp/=。
+
+*** 步骤 3: 生成配置
+    #+begin_src bash
+    make all
+    #+end_src
+
+    这会创建被 git 忽略的本地配置文件
+    ~site-lisp/config/private/config.el~，用于机器本地配置、密钥、token 和密码。
+
+*** 步骤 4: 定制本地配置
+    #+begin_src bash
+    $EDITOR site-lisp/config/private/config.el
+    #+end_src
+
+*** 步骤 5: 链接到 Emacs
+
+**** 方式 A: 符号链接（推荐）
+     #+begin_src bash
+     # Linux/macOS
+     ln -s ~/dotfiles/emacs ~/.emacs.d
+     
+     # Windows (以管理员身份运行 PowerShell)
+     New-Item -ItemType SymbolicLink -Path $env:USERPROFILE\.emacs.d -Target D:\config\dotfiles\emacs
+     #+end_src
+
+**** 方式 B: 手动加载
+     #+begin_src emacs-lisp
+     (load-file "~/dotfiles/emacs/init.el")
+     #+end_src
+
+     如果你还保留一个纯 =~/.emacs=，请让它只做一层薄加载，指向这个仓库的
+     =init.el=。优先推荐的是把 =emacs/= 直接链接成 =~/.emacs.d=，这样
+     =early-init.el= 也会一起生效。
+
+*** 步骤 6: 首次启动
+    #+begin_src bash
+    emacs
+    #+end_src
+
+** 故障排除
+   #+begin_src bash
+   make st        # 检查包状态
+   make clean     # 清理生成文件
+   make all       # 重新生成配置
+   make h         # 查看所有命令
+   #+end_src
+
+* 🗂️ 配置结构
+
+可执行结构从 [[file:config-org/init.org][config-org/init.org]] 和 [[file:config-org/core/][config-org/core/]] 下的核心模块开始阅读。
+
+** 概览
+
+#+begin_src text
+emacs/
+├── Makefile                     # 构建系统
+├── README.org                   # 英文文档
+├── README_CN.org                # 本文件（中文）
+├── config-org/                  # 源码：Org Mode 文学配置
+│   ├── init.org                 # 主入口
+│   ├── core/                    # 核心配置（4 个文件）
+│   ├── modules/                 # 功能模块
+│   └── private/                 # 私有配置
+├── site-lisp/                   # 生成：编译后的 EL 文件
+│   ├── config/                  # 与 config-org/ 结构相同
+│   └── extensions/              # Git 子模块
+├── snippets/                    # 代码片段
+└── langservers/                 # 语言服务器配置
+#+end_src
+
+** 模块类别
+
+| 类别       | 模块数 | 描述                         |
+|------------+--------+------------------------------|
+| ui         |      6 | 主题、状态栏、字体、图标、定位闪烁 |
+| editor     |      8 | 编辑默认值、TODO 高亮、缓冲区总览 |
+| completion |      8 | Vertico、Consult、片段、动作 |
+| tools      |     13 | Git、搜索、LSP bridge、项目、pyim 输入 |
+| enhance    |      2 | Help 和最近文件增强          |
+| org        |     13 | Org、agenda、capture、导出、Hugo |
+| writing    |      2 | Markdown 编辑、可选 Vale 文稿诊断 |
+| lang       |      4 | Python、C/C++、Zig、Web 集成   |
+
+* ⚙️ 配置管理
+
+** Makefile 命令
+
+| 命令              | 描述                 |
+|-------------------+----------------------|
+| make              | 从 Org 文件生成配置  |
+| make clean        | 清理生成文件         |
+| make test         | 运行所有测试         |
+| make compile-ext  | 字节编译扩展到 .cache/ext-elc |
+| make autoloads    | 生成扩展 autoload 到 .cache/autoloads |
+| make keybindings  | 根据快捷键注册表生成 KEYBINDINGS.org |
+| make generate     | 仅生成仓库内配置，不安装 |
+| make profile-startup | 查看启动模块耗时     |
+| make init         | 初始化 Git 子模块    |
+| make st           | 检查包状态           |
+| make up           | 安全更新包           |
+| make lock-packages| 锁定当前包版本       |
+| make h            | 显示帮助             |
+
+=make test= 会先生成配置，再执行全部测试。=make generate= 只更新仓库内文件，
+保留私有 =config.el=；=make all= 还会在私有配置缺失时创建最小文件，并将
+early-init 安装到用户 Emacs 目录。=make tangle-dir DIR=modules/org= 使用同一套
+增量构建规则更新指定目录。
+
+测试入口按文件名顺序自动发现 =test/*-tests.el= 套件，并排除入口自身
+=run-tests.el=。公共夹具位于 =test/test-helper.el=，原有配置回归断言位于
+=test/config-tests.el=。生成配置后，也可以从仓库根目录运行：
+
+#+begin_src sh
+emacs -Q --batch -l emacs/test/run-tests.el -f ert-run-tests-batch-and-exit
+#+end_src
+
+** 扩展缓存
+
+扩展的编译产物和生成文件不会写进 Git 子模块目录，全部放在 =.cache/= 下：
+
+| 命令              | 输出                              | 作用 |
+|-------------------+-----------------------------------+------|
+| make compile-ext  | .cache/ext-elc/                   | 增量字节编译扩展 .el |
+| make clean-ext    |                                   | 清理扩展 .elc 缓存 |
+| make autoloads    | .cache/autoloads/mcg-autoloads.el | 用 loaddefs-generate 为全部扩展生成单一 autoload 文件 |
+| make clean-autoloads |                                | 清理 autoload 缓存 |
+
+=mcg-setup-load-path= 和 =mcg-require-extension= 会把扩展的缓存目录排在源码目录前，
+因此最新的 =.elc= 会优先使用，缺失或编译失败的条目自动回退到源码。启动时
+=mcg-load-autoloads= 只加载已有的 autoload 缓存，不做同步扫描；更新子模块后运行
+=make autoloads= 即可。生成时会跳过主题、测试、文档和示例目录，子模块保持干净。
+
+** ETAF 应用
+
+轻量的 =:tools etaf= 模块只注册命令，启动时不激活包、不访问网络。ETAF 要求
+Emacs 29.1 及以上，通过官方 =https://etaf.top/packages/= 源和 package.el 管理，
+沿用现有 =package-user-dir=，与 Git 子模块扩展分开管理。
+
+首次运行 =M-x mcg-etaf-install=，安装组件画廊、参考手册、Markdown 预览及其依赖。
+只有该显式安装命令下载包，安装完成后不会自动打开应用。
+
+| 命令 | 用途 |
+|------+------|
+| =M-x mcg-etaf-gallery= | 打开组件画廊 |
+| =M-x mcg-etaf-manual= | 阅读交互式参考手册 |
+| =M-x mcg-etaf-markdown-preview= | 预览当前 Markdown 缓冲区 |
+| =M-x mcg-etaf-manage= | 官方安装、更新和卸载管理 |
+| =M-x mcg-etaf-doctor= | 离线检查本地安装与源码冲突 |
+
+打开功能时若缺少包，只提示安装命令。=M-x mcg-doctor= 也会显示 ETAF 健康状态。
+这三个目标不强制要求 SQLite。本次不安装浮动面板或外部后端，保留现有 posframe
+配置。同一 ETAF 包不要混用源码检出和 package.el 安装，更新后应重启 Emacs。
+在 =config-org/init.org= 中将 =etaf= 改为 =-etaf= 即可禁用这些入口。
+
+** 启动 Profiling
+
+使用 =make profile-startup= 运行 batch 启动 profiling。报告会按耗时从高到低
+列出模块耗时，并突出 theme、recentf、private config 等关键启动项。
+它适合稳定追踪模块级启动回归；GUI 首帧视觉时间仍需要人工确认。
+
+* 📦 Git 子模块包管理
+
+本配置使用 Git 子模块管理第三方 Emacs 包。所有包存储在 =site-lisp/extensions/= 目录下，按类别组织。
+
+** 扩展目录组织
+
+扩展按类别子目录组织：
+
+#+begin_src text
+site-lisp/extensions/
+├── core/           # 核心库 (dash, s.el, f.el, compat, lazy-load)
+├── completion/     # 补全系统 (vertico, consult, marginalia, orderless, cape, embark)
+├── editor/         # 编辑器功能 (vundo, hl-todo)
+├── git/            # Git 集成 (magit, with-editor, jujutsu)
+├── input/          # 子窗口弹窗 (posframe) 与中文输入 (pyim, pyim-basedict, xr)
+├── lsp/            # LSP 和语言支持 (lsp-bridge, web-mode, zig-mode, treesit-auto)
+├── org/            # Org-mode 扩展 (org-modern, ox-hugo, org-download)
+├── search/         # 搜索工具 (blink-search, color-rg, consult-todo)
+├── snippets/       # 代码片段库 (yasnippet, yasnippet-snippets)
+├── ui/             # UI 组件 (holo-layer, pulsar, themes/, nerd-icons)
+├── utils/          # 工具包 (auto-save, sort-tab, mwim, hydra)
+└── docs/           # 文档工具 (markdown-mode, markdown-ts-mode)
+#+end_src
+
+** 子模块命令
+
+| 命令       | 别名 | 描述                                   |
+|------------+------+----------------------------------------|
+| make gsb   | init | 初始化所有子模块（引导）               |
+| make gsbr  |      | 切换子模块到 main/master 分支          |
+| make gsu   | up   | 更新所有子模块到最新                   |
+| make gss   |      | 完整同步：初始化 + 切换分支 + 更新     |
+| make gsr   |      | 重置子模块到远程 HEAD                  |
+| make gsst  | st   | 检查子模块状态                         |
+| make gsync |      | 手动编辑后同步 .gitmodules URL         |
+| make gsa   |      | 添加新子模块（需要 URL, CAT, NAME）    |
+| make gsrm  |      | 移除子模块（需要 CAT, NAME）           |
+
+** 添加新包
+
+将新包添加为 Git 子模块：
+
+#+begin_src bash
+# 语法: make gsa URL=<仓库地址> CAT=<类别> NAME=<包名>
+
+# 示例：添加新主题包
+make gsa URL=https://github.com/hlissner/emacs-doom-themes CAT=ui/themes NAME=doom-themes
+
+# 示例：添加新编辑器包
+make gsa URL=https://github.com/abo-abo/swiper CAT=editor NAME=swiper
+
+# 示例：添加新 LSP 语言支持
+make gsa URL=https://github.com/emacs-lsp/lsp-mode CAT=lsp NAME=lsp-mode
+#+end_src
+
+添加包后：
+1. 子模块被添加到 =.gitmodules=
+2. 包被克隆到 =site-lisp/extensions/<CAT>/<NAME>=
+3. 提交更改：=git add .gitmodules site-lisp/extensions/<CAT>/<NAME> && git commit=
+
+** 更新包
+
+更新所有包到最新版本：
+
+#+begin_src bash
+# 更新所有子模块
+make gsu
+
+# 或使用别名
+make up
+#+end_src
+
+完整同步（推荐在克隆后或子模块不同步时使用）：
+
+#+begin_src bash
+# 完整同步：初始化 + 切换到主分支 + 拉取最新
+make gss
+#+end_src
+
+** 移除包
+
+移除一个包：
+
+#+begin_src bash
+# 语法: make gsrm CAT=<类别> NAME=<包名>
+
+# 示例：移除一个包
+make gsrm CAT=ui/themes NAME=doom-themes
+#+end_src
+
+这将：
+1. 取消初始化子模块
+2. 从 Git 索引中移除
+3. 清理 =.git/modules= 目录
+
+** 检查包状态
+
+#+begin_src bash
+# 查看所有子模块状态
+make gsst
+
+# 或使用别名
+make st
+#+end_src
+
+** 最佳实践
+
+1. *选择正确的类别*：将包放在适当的类别目录中
+2. *使用描述性名称*：包名应与仓库名匹配
+3. *更改后提交*：始终一起提交 =.gitmodules= 和子模块目录
+4. *定期更新*：定期运行 =make gsu= 保持包更新
+5. *更新后测试*：更新后运行 =make test= 捕获任何破坏性更改
+
+* ⚡ 性能优化
+
+** 模块加载策略
+
+本配置使用四层加载策略，让默认 =*scratch*= buffer 尽早出现，同时把较重或按需工具放到
+首屏之后：
+
+| 加载类型 | 加载时机 | 模块 |
+|----------+----------+------|
+| Immediate | 启动时 | 首屏必需项：font、ef-themes、mode-line、nerd-icons、编辑默认值、minibuffer 基础、project/diagnostics 基础 |
+| Idle | 空闲 2 秒后，按预算分批加载 | 视觉外壳和重工具：pulsar、holo-layer、hl-todo、vundo、yasnippet、compile、blink-search、dirvish、tramp、lsp-bridge、color-rg、vale、embark、pyim |
+| Deferred | 按文件触发器 | 有文件类型触发器的 org、语言与写作模块，例如 org、python、cpp、zig、web 和 markdown |
+| Lazy | 首次调用绑定命令时 | 命令触发的工具：magit、clutch、majutsu |
+
+Idle、Deferred 和 Lazy 模块都会在模块加载前暴露轻量 lazy command entry。按键入口启动后立即可用，
+但背后的模块会在首次调用时加载。这样既保留启动速度，也避免 compile、magit、vundo、
+blink-search、color-rg、dirvish、org capture、clutch、majutsu、embark、hl-todo、pyim 这些高频入口在启动初期出现按键空窗。
+对 lazy 模块来说，命令入口就是唯一的加载触发器：既不进入 idle 队列，也没有文件模式触发器。
+
+这九组快捷键统一声明在 =config-org/core/core-bindings.org= 中。延迟入口和模块正式初始化
+都通过 =mcg-bind-module-commands= 安装绑定，修改这些按键时只需维护共享声明。
+前缀初始化会保留已有子键；=mcg-tools-majutsu-prefix= 同时控制 Majutsu 的提前入口。
+已有命令和 autoload 也会在首次执行前完成对应模块的初始化。
+若初始化在定义命令后失败，会恢复该模块的全部懒加载入口，后台失败和同模块其他命令
+的调用仍会重新尝试初始化。
+
+扩展发现与缓存集中在 =config-org/core/core-extensions.org=。启动加载路径和运行期查找
+共用一份索引，优先选择包的 =lisp/= 目录，忽略 =.dir-locals.el= 等点文件，并遵循同一套
+排除规则和 =mcg-extension-discovery-max-depth=。缓存校验覆盖深层目录变化及发现选项。
+选中的加载目录还会记录 Elisp 文件名；即使目录时间戳相同，删除 =lisp/= 最后一个
+源码文件也能使缓存失效并重新选择路径。
+同名包按排序后的遍历顺序选择首个路径并发出警告。=mcg-extension-direct-path= 保留为
+索引的兼容入口；=M-x mcg-show-extensions= 可以强制刷新。
+
+其中一个 deferred 决策是刻意保留的：
+
+- =org= 是 Windows 启动期最重的模块之一，所以 agenda/capture 支持不参与启动，首次打开 =.org= 文件或首次调用其懒命令（=C-c n c=、=C-c n a=）时才加载。
+
+调整加载策略后，建议运行 =make profile-startup=。它会输出模块耗时和当前 idle
+队列，并且不会把第三方 warning 混入报告。
+
+** Idle 加载配置
+
+非首屏必需模块通过 idle 加载加快启动。默认策略直接写在 =config-org/init.org=
+的模块声明旁边：
+
+#+begin_src emacs-lisp
+(mcg!
+ :tools
+ (color-rg :load idle)
+ :lang
+ (python :load deferred))
+#+end_src
+
+=immediate= 表示启动加载，=idle= 表示首帧之后空闲加载，=deferred= 表示按文件触发，
+=lazy= 表示只在首次调用其命令时加载。
+idle 延迟仍可在 =site-lisp/config/private/config.el= 中配置：
+
+#+begin_src emacs-lisp
+;; 配置 idle 加载延迟（默认：2 秒）
+(setq mcg-idle-load-delay 2)
+
+;; 添加单个模块或整个类别到 idle 加载
+(mcg-add-idle-load-module :completion 'vertico)
+(mcg-add-idle-load-category :enhance)
+#+end_src
+
+** Deferred 加载
+
+=mcg-setup-deferred-loading= 按 =:load deferred= 元数据选择模块，并支持可选的
+类别列表；启动入口复用同一实现。每个选中的 deferred 模块都需要在
+=mcg-module-triggers= 中配置文件触发器，缺失时会明确报告类别和模块名。
+
+声明为 =:load lazy= 的模块由命令触发：既不进入 idle 队列，也不绑定文件触发器，
+只在首次调用其绑定命令时执行模块初始化（当前 magit、clutch、majutsu 采用该策略）。
+
+语言和写作模块在打开匹配文件时按需加载。C/C++、Zig、Python 和 Web 模块使用文件触发器；
+Markdown 按需加载，所以普通启动不会提前付出 Markdown mode 的成本。Vale 默认关闭：模块会在 idle 阶段加载，
+但只有在 =site-lisp/config/private/config.el= 中把 =mcg-vale-enable nil=
+改为 =(setq mcg-vale-enable t)= 后才运行文稿诊断。
+
+| 文件扩展名 | 加载模块 |
+|------------+----------|
+| =.py=      | python   |
+| =.c=, =.h=, =.cc=, =.cpp=, =.cxx=, =.hpp=, =.hh=, =.hxx= | cpp |
+| =.zig=     | zig      |
+| =.html=, =.css=, =.js=, =.ts=, =.tsx=, =.vue= | web |
+| =.md=      | markdown |
+
+** 启动耗时诊断
+
+#+begin_src bash
+make profile-startup
+#+end_src
+
+在 Emacs 内也可以查看模块状态：
+
+#+begin_src emacs-lisp
+M-x mcg-list-modules
+#+end_src
+
+** 模块声明
+
+在 =init.org= 中使用 =mcg!= 宏声明启用的模块：
+
+同一次 =mcg!= 声明内，重复的类别/模块组合保留首次出现的位置，以最后一次
+声明的启用状态和加载元数据为准。最后使用 =-module= 时，会移除其启用记录、
+加载顺序和元数据，避免同时处于启用与禁用状态。
+
+重复初始化 idle 加载会替换旧计时器；每次回调在 `mcg-idle-load-batch-budget` 预算内
+连续处理队列项，队列未空则按 `mcg-idle-load-continue-delay` 安排下一批，耗尽后清空
+计时器引用。加载失败会保留错误记录，显式重新加入失败模块即可重试。
+
+#+begin_src emacs-lisp
+(mcg! :ui
+      font ef-themes mode-line nerd-icons
+      (pulsar :load idle)
+      (holo-layer :load idle)
+
+      :editor
+      defaults (hl-todo :load idle) ibuffer (vundo :load idle) mwim treesit format
+      (dirvish :load idle)
+      
+      :completion
+      consult marginalia vertico orderless cape (embark :load idle) pinyinlib
+      nerd-icons-completion (yasnippet :load idle)
+      
+      :tools
+      project (compile :load idle) diagnostics posframe (pyim :load idle) sort-tab auto-save
+      (tramp :load idle)
+      (blink-search :load idle)
+      (magit :load lazy)
+      (clutch :load lazy)
+      (lsp-bridge :load idle)
+      (color-rg :load idle)
+      (majutsu :load lazy)
+      
+      :enhance
+      help recentf
+      
+      :org
+      (org :load deferred)
+      
+      :writing
+      (markdown :load deferred)
+      (vale :load idle)
+      
+      :lang
+      (python :load deferred)
+      (cpp :load deferred)
+      (zig :load deferred)
+      (web :load deferred))
+#+end_src
+
+** 迁移指南 ⭐
+
+如果从旧版本配置迁移：
+
+*** 类别变更
+
+| 旧类别   | 新类别   | 说明                         |
+|----------+----------+------------------------------|
+| :input   | :editor  | 输入模块合并到编辑器类别     |
+| :docs    | :writing | 文档类别重命名为写作类别     |
+| (无)     | :enhance | 新增增强功能类别             |
+
+*** 模块重命名
+
+| 旧模块名             | 新模块名          | 说明         |
+|----------------------+-------------------+--------------|
+| :input wraplish      | :editor format    | 文本格式化   |
+| :docs markdown       | :writing markdown | Markdown     |
+| :tools tabs          | :tools sort-tab   | 标签页管理   |
+| :ui icons            | :ui nerd-icons    | Nerd icons   |
+| :enhance autosave    | :tools auto-save  | 空闲自动保存 |
+
+*** 当前对应模块
+
+| 类别     | 模块名      | 功能             |
+|----------+-------------+------------------|
+| :ui      | nerd-icons  | Nerd icons 配置  |
+| :editor  | vundo       | 可视化撤销       |
+| :editor  | hl-todo     | TODO/FIXME 高亮  |
+| :editor  | ibuffer     | 缓冲区总览       |
+| :tools   | auto-save   | 空闲自动保存     |
+| :enhance | recentf     | 最近文件         |
+| :writing | vale        | 语法检查         |
+
+旧配置需要手动对照当前 =mcg!= 示例调整；当前模块系统不会自动重写旧模块名。
+
+* ⌨️ 快捷键
+
+所有自定义绑定使用 =C-c= 前缀（用户保留区），并通过集中快捷键注册表登记。
+
+完整的全局与 mode-local 快捷键参考见 =KEYBINDINGS.org=。该文件由快捷键注册表
+自动生成，改动键位后运行 =make keybindings= 重新生成即可，不要手工编辑。
+
+高频 idle、deferred 和 lazy 模块使用 lazy command entry：compile、magit、vundo、blink-search、color-rg、
+dirvish、org capture、clutch、majutsu 的按键启动后立即可用，对应模块在首次调用时加载。
+
+注册表实现位于 =config-org/core/core-keybindings.org=，仍可通过 =core-lib= 使用。
+绑定和前缀冲突按目标 keymap 的对象身份分别登记，内容相同的两个 keymap 也互不干扰。
+字符串与向量按键使用统一的规范表示；Emacs 绑定或解绑失败时，原有记录会保留。
+移除或替换前缀时，会同步清理已经失效的子键记录。
+
+=mcg-lookup-keybinding= 和 =mcg-list-keybindings= 新增可选 keymap 参数，省略时查询
+=global-map=；列表行仍为 =(key command source)=。=M-x mcg-show-keybindings= 按 keymap
+分组显示全部登记项，冲突报告会标明目标 keymap 以及造成冲突的前缀。
+
+#+begin_src emacs-lisp
+(mcg-bind-key "C-c t" #'ignore "my-mode" my-mode-map)
+(mcg-lookup-keybinding "C-c t" my-mode-map)
+(mcg-list-keybindings my-mode-map)
+#+end_src
+
+新代码用 Emacs 内置的 =keymap-set=、=define-keymap=、=defvar-keymap= 定义 map，
+用户可见的全局和模式局部键位统一通过 =mcg-bind-key= 登记，以便检测冲突并生成文档。
+注册表内部同样用 =keymap-set= 安装键位；=config-org/= 中已经不再使用
+=define-key= / =global-set-key=。
+
+生成本轮配置后，建议重启 Emacs，以实际 keymap 身份重新登记。旧版扁平注册表没有保存
+目标 keymap，兼容导入只能把旧记录视为全局绑定。
+
+** 快速参考
+
+| 前缀    | 描述           |
+|---------+----------------|
+| C-c g   | Git (Magit)    |
+| C-c p   | 项目           |
+| C-c c   | 编译/build     |
+| C-c l   | 诊断           |
+| C-c h   | 帮助           |
+| C-c s   | 搜索           |
+| C-c r   | LSP 动作/格式化 |
+| C-c t   | 标签页         |
+| C-c n   | 笔记/Org       |
+| C-c q   | Clutch 数据库工具 |
+| M-g     | 跳转与诊断     |
+
+在 Python 项目中，=C-c c t= 和 =C-c c R= 会复用
+=mcg-python-detect-project-tools=：包含 =uv.lock=、=poetry.lock= 或 =pdm.lock=
+的项目会优先使用 =uv run=、=poetry run= 或 =pdm run=。
+在包含 =build.zig= 的 Zig 项目中，=C-c c t= 和 =C-c c R= 会使用与 Zig
+模块一致的 =zig build test= 和 =zig build run=。
+
+C/C++ 的 =cpp= 模块提供 =C-c C-c b/r/t/c=（构建/运行/测试/清理）和
+=C-c C-r=（编译并运行当前文件）。它会先探测 CMake presets、=CMakeLists.txt=
+和 =Makefile=，找不到时回退到单文件编译：C 用 =clang=/=gcc= 加 =-std=c17=，
+C++ 用 =clang++/g++= 加 =-std=c++23=，并带 =-Wall -Wextra -g=。
+单文件模式下会自动把同目录的兄弟源文件一起链接（=mcg-cpp-single-file-link-siblings=，
+默认开启），因此分散在 =main.cpp= 与 =Log.cpp= 等文件中的程序用 =C-c C-r=
+即可运行；把该选项设为 nil 则只编译当前文件。有对应 grammar 时使用
+tree-sitter 的 =c-ts-mode=/=c++-ts-mode=，否则用 =c-mode=/=c++-mode=；
+四种模式下的按键和 =clang-format= 格式化均可用。缩进默认 2 空格，并会读取
+=clang-format -dump-config= 报告的实际 =IndentWidth=，使手敲缩进与格式化结果
+保持一致；把 =mcg-cpp-indent-from-clang-format= 设为 nil 则始终使用
+=mcg-cpp-indent-width=（默认 2）。
+
+** LSP 导航
+
+| 快捷键 | 描述         |
+|--------+--------------|
+| M-.    | 跳转到定义   |
+| M-,    | 返回         |
+| M-?    | 查找引用     |
+| C-h .  | 显示文档     |
+
+LSP Bridge 默认保持保守副作用：inlay hints、LSP 更新后的自动格式化、
+Org Babel LSP 支持都需要显式开启，分别由 =mcg-lsp-enable-inlay-hint=、
+=mcg-lsp-enable-auto-format-code= 和 =mcg-lsp-enable-org-babel= 控制。默认格式化
+仍交给统一的 =mcg-format= 分发器。
+
+** 搜索
+
+| 快捷键  | 描述                       |
+|---------+----------------------------|
+| C-c s l | 搜索行 (consult-line)      |
+| C-c s r | ripgrep 搜索 (consult)     |
+| C-c s i | 搜索 imenu (consult)       |
+| C-c s o | 搜索大纲 (consult)         |
+| C-c s g | 搜索内容 (color-rg)        |
+| C-c s G | 搜索项目 (color-rg)        |
+| C-c s s | 搜索符号 (color-rg)        |
+| C-c s T | 搜索项目 TODO/FIXME        |
+| C-c s b | Blink 搜索                 |
+| C-c s d | 搜索当前目录               |
+| C-c s p | 搜索项目根目录             |
+
+** 缓冲区与文件
+
+| 快捷键  | 描述                       |
+|---------+----------------------------|
+| C-c b i | 打开 ibuffer               |
+| C-c b p | 打开项目 ibuffer           |
+| C-c b m | 切换书签                   |
+| C-c b r | 打开最近文件               |
+
+完整快捷键参考见 =KEYBINDINGS.org=；在 Emacs 中也可以按 =C-h K=。
+
+* 🔧 自定义
+
+** 用户设置
+
+编辑 =site-lisp/config/private/config.el= 放置本机设置：
+
+该文件在核心初始化之后、功能模块加载之前执行一次，主题、字体与 idle 延迟等
+选项可以在首次初始化时生效。已有配置中需要调用已初始化 immediate 模块的代码，
+请移入 =mcg-after-init-hook=；idle/deferred/lazy 模块使用 =with-eval-after-load=：
+
+#+begin_src emacs-lisp
+(add-hook 'mcg-after-init-hook
+          (lambda () (message "Immediate modules are ready")))
+(with-eval-after-load 'init-org
+  (setq org-startup-folded 'content))
+#+end_src
+
+Python 工具与格式化命令、Web 格式化检测及 Zig 构建命令统一由 =core-dev-tools=
+提供；其中还有 Zig 与 C/C++ 模块共用的 =mcg-lsp--ensure-bridge-loaded=，
+让它们在打开源文件时即可挂载 lsp-bridge，无需等待 idle 队列。C/C++ 构建命令
+位于 =cpp= 模块。语言模块尚未加载时，compile 和 doctor 也使用相同规则。
+必需包缺失或初始化失败会由模块加载器记录；明确标为可选的集成仍可回退。
+文件触发加载失败后，下次访问仍可重试。
+
+Zig 的 LSP 通过 lsp-bridge 提供，默认使用独立的 =zig-analyzer= 服务端，也可切回
+=zls=。该二进制不再随仓库分发：从上游安装任一版本并放进 PATH，或用
+=mcg-zig-analyzer-executable= 指向它。=mcg-zig-lsp-server= 用于选择服务端，
+=mcg-zig-analyzer-zig-path= 可为 build.zig 项目指向单独的 Zig 0.17
+安装（zig-analyzer 对这类项目仅支持 Zig 0.17.0/0.17.1）。
+
+#+begin_src emacs-lisp
+(setq mcg-ui-theme 'ef-dream)
+(setq mcg-font-height 140)
+#+end_src
+
+** 添加新模块
+
+1. 在 =config-org/modules/CATEGORY/= 创建 Org 文件
+2. 使用 =:tangle= 指令编写代码块
+3. 在 =init.org= 的 =mcg!= 声明中添加模块
+4. 运行 =make generate=
+
+* 📝 Org Mode
+
+=:org org= 模块会加载 Org 核心，以及 agenda、capture、Babel、视觉增强、
+图片插入和可选 Hugo 发布相关子模块。
+
+** 用户命令
+
+| 命令                             | 描述                        |
+|----------------------------------+-----------------------------|
+| =M-x mcg-org-initialize-directories= | 创建当前配置的 Org 目录     |
+| =M-x mcg/org-open-notes=         | 打开 =mcg-org-notes-directory= |
+| =M-x mcg/org-open-agenda-dir=    | 打开 =mcg-org-agenda-directory= |
+
+** Org 快捷键
+
+| 快捷键        | 描述                         |
+|---------------+------------------------------|
+| C-c n c       | Capture 笔记/任务/模板       |
+| C-c n a       | 打开 agenda                  |
+| C-c n l       | 保存 Org 链接                |
+| C-c n t       | 显示 TODO 列表               |
+| C-c n v       | 通过 org-download 插入剪贴板图片 |
+| C-c C-v C-b   | 执行当前 buffer 所有 Babel 代码块 |
+| C-c C-v C-r   | 删除所有 Babel 执行结果      |
+| C-c C-v i     | 插入源码块                   |
+
+** Org 配置面
+
+核心存储目录由 =mcg-org-directory=、=mcg-org-agenda-directory= 和
+=mcg-org-notes-directory= 控制。Agenda 使用 =mcg-org-agenda-files= 和
+=mcg-org-agenda-custom-commands= 配置文件范围与自定义视图。
+
+=core-org= 在 Org 加载前提供存储选项和 =mcg-org-set-storage-root=。
+该函数重置派生路径并同步 Org 的运行时变量；单独覆盖某条路径时，应放在调用之后。
+Capture 初始化只补齐缺失的模板键，保留已有用户模板（包括 Hugo 模板）；
+重复初始化也会保留已有模板的顺序。
+
+显示设置仅作用于 Org 缓冲区。可通过 =mcg-org-time-locale= 调整时间区域设置，
+默认值为 =zh_CN.UTF-8=。
+
+Babel 默认偏保守：=mcg-org-babel-confirm-evaluate= 开启，
+=mcg-org-export-babel-evaluate= 关闭；Zig 支持由
+=mcg-org-babel-enable-zig= 控制，插入源码块的候选语言来自
+=mcg-org-babel-src-block-languages=。默认 Babel 语言是 =emacs-lisp=、
+=shell=、=python=、=js=、=css= 和 =org=；=C=、=dot=、=plantuml=、=sql=
+这类扩展语言只在项目需要时从 private 配置启用。
+Babel 会复用已成功完成的语言初始化，直到有效配置发生变化；初始化失败后可以重试。
+
+Hugo capture/export 默认关闭：默认值是 =mcg-org-hugo-enable nil=。需要时在
+=site-lisp/config/private/config.el= 中设置 =(setq mcg-org-hugo-enable t)=，
+才会加载 easy-hugo 以及 =h=/=hb= capture 模板，并在 Org 导出库 =ox= 加载后
+启用 ox-hugo。相关配置包括
+=mcg-blog-base-directory=、=mcg-org-hugo-postdir= 和
+=mcg-org-blog-capture-directory=。当前 capture 入口提供一类 one-file-per-post
+的 =hb= 模板，而不是按主题拆分多个快捷模板。
+GFM 同样在 =ox= 加载后初始化。导出相关定制可以放在
+=(with-eval-after-load 'ox ...)= 中，也可以在需要时主动加载 =ox=。
+
+* 🔍 调试
+
+** 常见错误
+
+*** 扩展加载错误
+#+begin_src bash
+# 初始化所有子模块
+make init
+#+end_src
+
+*** 循环依赖
+#+begin_src emacs-lisp
+M-x mcg-check-circular-dependencies
+#+end_src
+
+*** 诊断命令
+#+begin_src emacs-lisp
+M-x mcg-doctor       ; 检查配置、Development Environments、Tree-sitter Grammars
+M-x mcg-list-modules ; 查看模块状态
+M-x mcg/show-logs    ; 查看近期日志
+#+end_src
+
+=M-x mcg-doctor= 会检查路径、核心模块、扩展、外部开发工具、Python/Web/Zig
+的 Development Environments，以及当前语言/写作模块需要的 Tree-sitter
+Grammars。环境部分会显示 =uv.lock=、=poetry.lock=、=pdm.lock=、=build.zig=、
+Antfu ESLint 等项目线索，并报告 Emacs 当前会优先使用的 formatter/test/build
+命令。
+
+Python 命令默认会优先使用项目本地 runner。开启
+=mcg-python-detect-project-tools= 时，包含 =uv.lock=、=poetry.lock= 或
+=pdm.lock= 的项目会分别使用 =uv run=、=poetry run= 或 =pdm run= 执行
+pytest/Ruff；否则回落到 =mcg-python-test-command= 和
+=mcg-python-ruff-command=。
+
+* 📚 资源
+
+** 文档
+   - [[https://www.gnu.org/software/emacs/manual/][Emacs 手册]]
+   - [[https://orgmode.org/manual/][Org Mode 手册]]
+   - [[https://github.com/manateelazycat/lsp-bridge][lsp-bridge]]
+   - [[https://magit.vc/][Magit]]
+
+** 提示
+   - 使用 =C-h v= 查看变量
+   - 使用 =C-h k= 查看按键功能
+   - 检查 =*Messages*= buffer 查看错误
+
+* 📄 许可证
+
+与父 dotfiles 仓库相同。

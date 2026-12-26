@@ -1,0 +1,170 @@
+#+TITLE: Git Integration Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-magit.el :lexical t
+
+* Git Integration Module
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-magit.el --- Git Integration for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Filename: init-magit.el
+;; Description: Git integration module (Magit)
+;; Author: mcge <mcgeq@outlook.com>
+;; Copyright (C) 2024-2026, mcge, all rights reserved.
+;; Create   Date: 2026-01-10
+;; Version: 3.0
+;; Keywords: git, magit, version-control
+;; Compatibility: GNU Emacs 29.0+
+
+;;; Commentary:
+;;
+;; Git integration module for MCG Emacs, responsible for:
+;; - Magit configuration
+;; - Custom transient menus
+;; - Git commit mode enhancements
+;;
+;; Module metadata:
+;; :depends ()
+;; :defer t
+;;
+#+end_src
+
+** Require
+
+#+begin_src emacs-lisp
+;;; Code:
+
+(require 'core-lib)
+#+end_src
+
+** Variables
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Variables
+;;; ============================================================
+
+(defvar mcg-tools-magit-diff-refine t
+  "Whether to enable diff refined highlighting.")
+
+(defvar mcg-tools-magit-ediff-dwim t
+  "Whether to show ediff on hunks.")
+
+(defvar mcg-tools-magit-flyspell t
+  "Whether to enable spell checking in commit messages.")
+#+end_src
+
+** Magit Configuration
+
+Magit 核心配置。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Magit Configuration
+;;; ============================================================
+
+;; Configuration is done in Initialize section
+#+end_src
+
+** Transient Menus
+
+Custom transient menus for Magit operations. 定义在magit加载后避免宏展开错误。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Transient Menus
+;;; ============================================================
+;; Transient menu will be defined in Initialize section
+#+end_src
+
+** Keybindings
+
+Quick key bindings handled in Initialize section.
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Keybindings
+;;; ============================================================
+;; Keybindings set in Initialize section
+#+end_src
+
+** Initialize
+
+模块初始化。Load magit and setup configuration, menu, and keybindings.
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Initialize
+;;; ============================================================
+
+;; Load magit dependencies explicitly first
+;; According to magit package-requires
+;; Using improved mcg-require-extension that handles nested paths
+(mcg-require-extension 'compat)
+(mcg-require-extension 'cond-let)
+(mcg-require-extension 'llama)
+(require 'seq nil t)  ;; Built-in with Emacs 24.1+
+(mcg-require-extension 'transient)
+(mcg-require-extension 'with-editor)
+
+;; 编译期（字节编译或 JIT 原生编译）也要先加载 transient，否则
+;; `transient-define-prefix' 会被当成普通函数调用，运行时先求值参数
+;; `mcg/magit-menu' 而报 void-variable。
+(eval-when-compile (require 'transient))
+
+;; Load magit (which includes magit-section)
+(if (mcg-require-extension 'magit)
+    (progn
+      ;; Setup basic magit configuration
+      (setq magit-diff-refine-hunk mcg-tools-magit-diff-refine)
+      (setq magit-ediff-dwim-show-on-hunks mcg-tools-magit-ediff-dwim)
+      
+      ;; Commit mode settings
+      (when mcg-tools-magit-flyspell
+        (add-hook 'git-commit-mode-hook #'flyspell-mode))
+      
+      ;; `transient-define-prefix' 是宏，必须在它展开之前就可见；
+      ;; 这里保留运行期 require，编译期由上面的 eval-when-compile 保证。
+      (require 'transient)
+
+      ;; Define the transient menu after magit is loaded
+      (transient-define-prefix mcg/magit-menu ()
+        "MCG Magit operations menu."
+        [["Status & Log"
+          ("s" "Status" magit-status)
+          ("l" "Log" magit-log)
+          ("r" "Reflog" magit-reflog)]
+         ["Commit & Stage"
+          ("c" "Commit" magit-commit)
+          ("a" "Stage" magit-stage)
+          ("u" "Unstage" magit-unstage)
+          ("d" "Diff" magit-diff)]
+         ["Push & Pull"
+          ("p" "Push" magit-push)
+          ("P" "Pull" magit-pull)
+          ("f" "Fetch" magit-fetch)]
+         ["Branch & Tags"
+          ("b" "Branch" magit-branch)
+          ("t" "Tag" magit-tag)]
+         ["Other"
+          ("m" "Merge" magit-merge)
+          ("M" "Rebase" magit-rebase)
+          ("!" "Run git command" magit-git-command)
+          ("?" "Dispatch" magit-dispatch)]])
+      
+      ;; Setup keybindings
+      (require 'core-bindings)
+      (mcg-bind-module-commands :tools 'magit)
+      
+      (mcg-log "Magit configured with keybindings"))
+  (error "Failed to load Magit"))
+#+end_src
+
+** Provide Feature
+
+#+begin_src emacs-lisp
+(provide 'init-magit)
+;;; init-magit.el ends here
+#+end_src

@@ -1,0 +1,280 @@
+#+TITLE: Org Babel Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-org-babel.el :lexical t
+
+* Org Babel Module
+
+Org Babel - code block execution support.
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-org-babel.el --- Org Babel for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024-2026 MCG
+;; Author: mcge <mcgeq@outlook.com>
+;; Keywords: org, babel, literate-programming
+#+end_src
+
+** Require
+
+#+begin_src emacs-lisp
+;;; Code:
+
+(require 'core-lib)
+(require 'org)
+(require 'ob-core)
+(require 'ob-tangle)
+
+;; The ob-zig shim lives in site-lisp/extensions/org/zig.  The full startup
+;; index adds every extension directory to `load-path'; this fallback keeps
+;; direct module loading and the test runner working as well.
+(when (and (boundp 'mcg-emacs-dir) mcg-emacs-dir)
+  (let ((dir (expand-file-name "site-lisp/extensions/org/zig" mcg-emacs-dir)))
+    (when (file-directory-p dir)
+      (add-to-list 'load-path (file-name-as-directory dir)))))
+(require 'ob-zig)
+#+end_src
+
+** Basic Configuration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Basic Configuration
+;;; ============================================================
+
+(defcustom mcg-org-babel-confirm-evaluate t
+  "Whether Org should ask before evaluating Babel code blocks."
+  :type 'boolean
+  :group 'mcg-org)
+
+(defcustom mcg-org-export-babel-evaluate nil
+  "Whether Org export should evaluate Babel code blocks."
+  :type 'boolean
+  :group 'mcg-org)
+
+(defcustom mcg-org-babel-load-languages
+  ;; Conservative default languages: keep the common literate config and
+  ;; day-to-day scripting surface small. Extended Babel languages such as C,
+  ;; dot, plantuml, sql, and Jupyter can be enabled from private config when
+  ;; needed.
+  '((emacs-lisp . t)
+    (shell . t)
+    (python . t)
+    (js . t)
+    (css . t)
+    (org . t))
+  "Languages enabled for Org Babel.
+Zig is controlled separately by `mcg-org-babel-enable-zig'.
+Jupyter is controlled separately by `mcg-org-babel-enable-jupyter'."
+  :type '(repeat (cons symbol boolean))
+  :group 'mcg-org)
+
+(defcustom mcg-org-babel-enable-jupyter nil
+  "Whether to enable Org Babel support for Jupyter kernels."
+  :type 'boolean
+  :group 'mcg-org)
+
+(defcustom mcg-org-babel-jupyter-default-header-args
+  '((:async . "yes")
+    (:session . "py")
+    (:kernel . "python3"))
+  "Default header arguments for Jupyter Org Babel blocks."
+  :type 'sexp
+  :group 'mcg-org)
+
+(defcustom mcg-org-babel-enable-zig t
+  "Whether to enable the custom Zig Org Babel executor."
+  :type 'boolean
+  :group 'mcg-org)
+
+(defcustom mcg-org-babel-zig-default-header-args
+  '((:results . "output")
+    (:exports . "both"))
+  "Default header arguments for Zig Org Babel blocks."
+  :type 'sexp
+  :group 'mcg-org)
+
+(defcustom mcg-org-babel-src-block-languages
+  '("emacs-lisp" "python" "shell" "zig" "js" "css" "org")
+  "Language candidates offered by `mcg/org-insert-src-block'.
+Jupyter adds `jupyter-python' when enabled and available."
+  :type '(repeat string)
+  :group 'mcg-org)
+
+(defvar mcg-org-babel--jupyter-missing-warned nil
+  "Non-nil means the missing Jupyter CLI warning has already been shown.")
+
+(defun mcg-org-babel--jupyter-available-p ()
+  "Return non-nil when the Jupyter CLI is available."
+  (executable-find "jupyter"))
+
+(defun mcg-org-babel--maybe-enable-jupyter-defaults ()
+  "Apply Jupyter Babel defaults when configured and available."
+  (when (and mcg-org-babel-enable-jupyter
+             (mcg-org-babel--jupyter-available-p))
+    (setq org-babel-default-header-args:jupyter-python
+          mcg-org-babel-jupyter-default-header-args)
+    (add-to-list 'mcg-org-babel-src-block-languages "jupyter-python")))
+
+(defun mcg-org-babel--effective-load-languages ()
+  "Return the Org Babel languages to load for this session."
+  (let ((languages (copy-sequence mcg-org-babel-load-languages)))
+    (when mcg-org-babel-enable-jupyter
+      (if (mcg-org-babel--jupyter-available-p)
+          ;; emacs-jupyter expects the jupyter language to be loaded last.
+          (setq languages (append languages '((jupyter . t))))
+        (unless mcg-org-babel--jupyter-missing-warned
+          (setq mcg-org-babel--jupyter-missing-warned t)
+          (mcg-log-warning "jupyter executable not found; Jupyter Babel disabled"))))
+    languages))
+
+(defun mcg-org-babel-setup-basic ()
+  "Setup Org Babel basic configuration."
+  (setq org-confirm-babel-evaluate mcg-org-babel-confirm-evaluate
+        org-src-fontify-natively t
+        org-src-tab-acts-natively t
+        org-src-preserve-indentation t
+        org-src-content-indentation 0)
+  (setq org-src-window-setup 'current-window)
+  ;; `org-export-babel-evaluate' is an obsolete alias of this variable.
+  (setq org-export-use-babel mcg-org-export-babel-evaluate)
+  (mcg-log "Configured org-babel basic settings"))
+#+end_src
+
+** Language Support
+
+#+begin_src emacs-lisp
+;;; Language Support
+
+(defun mcg-org-babel-setup-languages ()
+  "Setup Org Babel language support."
+  (with-eval-after-load 'org
+    (org-babel-do-load-languages
+     'org-babel-load-languages
+     (mcg-org-babel--effective-load-languages))
+    (mcg-log "Configured org-babel languages")))
+#+end_src
+
+** Default Arguments
+
+#+begin_src emacs-lisp
+;;; Default Arguments
+
+(defun mcg-org-babel-setup-defaults ()
+  "Setup Org Babel default arguments."
+  (setq org-babel-default-header-args
+        '((:session . "none")
+          (:results . "replace")
+          (:exports . "code")
+          (:cache . "no")
+          (:noweb . "no")
+          (:hlines . "no")
+          (:tangle . "no")))
+  (setq org-babel-default-header-args:python
+        '((:results . "output")))
+  (setq org-babel-default-header-args:shell
+        '((:results . "output")))
+  (mcg-org-babel--maybe-enable-jupyter-defaults)
+  (mcg-log "Configured org-babel default arguments"))
+#+end_src
+
+** Zig Language Support
+
+#+begin_src emacs-lisp
+;;; Zig Language Support
+;; The Zig executor is provided by the `ob-zig' extension so that
+;; `org-babel-do-load-languages' can satisfy its `(zig . t)' requirement.
+
+(defun mcg-org-babel-setup-zig ()
+  "Setup Zig language support."
+  (with-eval-after-load 'org
+    (when mcg-org-babel-enable-zig
+      (require 'ob-zig)
+      (add-to-list 'org-babel-load-languages '(zig . t))
+      (setq org-babel-default-header-args:zig
+            mcg-org-babel-zig-default-header-args)
+      (mcg-log "Configured org-babel Zig support"))))
+#+end_src
+
+** Helper Functions
+
+#+begin_src emacs-lisp
+;;; Helper Functions
+
+(defun mcg/org-babel-execute-buffer ()
+  "Execute all code blocks in current buffer."
+  (interactive)
+  (org-babel-execute-buffer)
+  (message "Executed all code blocks in buffer"))
+
+(defun mcg/org-babel-tangle-and-compile ()
+  "Tangle current file."
+  (interactive)
+  (org-babel-tangle)
+  (message "Tangled file"))
+
+(defun mcg/org-babel-remove-all-results ()
+  "Remove all code block results in current buffer."
+  (interactive)
+  (org-babel-remove-result-one-or-many t)
+  (message "Removed all results"))
+
+(defun mcg/org-insert-src-block (lang)
+  "Insert a code block for the specified language LANG."
+  (interactive
+   (list (completing-read "Language: "
+                          mcg-org-babel-src-block-languages
+                          nil nil)))
+  (insert (format "#+begin_src %s\n\n#+end_src" lang))
+  (forward-line -1))
+#+end_src
+
+** Keybindings
+
+#+begin_src emacs-lisp
+;;; Keybindings
+
+(defun mcg-org-babel-setup-keybindings ()
+  "Setup Org Babel keybindings."
+  (with-eval-after-load 'org
+    (mcg-bind-key "C-c C-v C-b" #'mcg/org-babel-execute-buffer "org/babel" org-mode-map)
+    (mcg-bind-key "C-c C-v C-r" #'mcg/org-babel-remove-all-results "org/babel" org-mode-map)
+    (mcg-bind-key "C-c C-v i" #'mcg/org-insert-src-block "org/babel" org-mode-map))
+  (mcg-log "Configured org-babel keybindings"))
+
+(defvar mcg-org-babel--configured-options nil
+  "Effective options from the last successful Babel language setup.")
+
+(defun mcg-org-babel-mode-setup ()
+  "Load Babel languages once per effective option set, retrying failures."
+  (let ((options (list (mcg-org-babel--effective-load-languages)
+                       mcg-org-babel-enable-zig
+                       mcg-org-babel-zig-default-header-args
+                       mcg-org-babel-jupyter-default-header-args)))
+    (unless (equal options mcg-org-babel--configured-options)
+      (mcg-org-babel-setup-languages)
+      (mcg-org-babel-setup-zig)
+      (mcg-org-babel--maybe-enable-jupyter-defaults)
+      (setq mcg-org-babel--configured-options (copy-tree options)))))
+#+end_src
+
+** Initialize
+
+#+begin_src emacs-lisp
+;;; Initialize
+
+(mcg-org-babel-setup-basic)
+(mcg-org-babel-setup-defaults)
+
+(add-hook 'org-mode-hook #'mcg-org-babel-mode-setup)
+
+(mcg-org-babel-setup-keybindings)
+#+end_src
+
+** Provide
+
+#+begin_src emacs-lisp
+(provide 'init-org-babel)
+;;; init-org-babel.el ends here
+#+end_src

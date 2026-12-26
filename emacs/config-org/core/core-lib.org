@@ -1,0 +1,488 @@
+#+TITLE: Core Library Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle core-lib.el :lexical t
+
+* Core Library Module
+
+本模块为 MCG Emacs 配置提供核心工具函数：
+- 扩展缓存系统，用于快速路径查找
+- 扩展发现功能，用于查找 extensions 目录中的包
+- 键绑定注册表，支持冲突检测
+- Tree-sitter 模式设置工具
+- Posframe 弹窗工具
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; core-lib.el --- Core library for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024 MCG
+;; Author: MCG
+;; Keywords: configuration, library
+
+;;; Commentary:
+;; This module provides utility functions for the MCG Emacs configuration:
+;; - Extension cache system for fast path lookups
+;; - Extension discovery for finding packages in the extensions directory
+;; - Keybinding registry with conflict detection
+;; - Shared project root fallback helpers
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'core-bootstrap)
+(require 'project)
+(require 'seq)
+(require 'subr-x)
+#+end_src
+
+** Project Helpers
+
+项目根目录辅助函数。放在 core-lib 中，让 idle 加载的工具模块也能使用统一 fallback，而不依赖
+`init-project` 的加载顺序。
+
+#+begin_src emacs-lisp
+(defun mcg-project-root-or-default ()
+  "Return the current project root or `default-directory'.
+Prefer `mcg-project-current-root' when the project module is loaded.
+Fall back to built-in `project.el', then to `default-directory'."
+  (file-name-as-directory
+   (or (and (fboundp 'mcg-project-current-root)
+            (mcg-project-current-root))
+       (when-let* ((project (project-current nil)))
+         (project-root project))
+       default-directory)))
+#+end_src
+
+** Org Storage Helpers
+
+通过 core-org 提供存储选项和 helper，确保 private config 在 Org 模块 idle 加载前
+也可以设置路径，而无需提前加载 Org。
+
+#+begin_src emacs-lisp
+(require 'core-org)
+#+end_src
+
+** Extension Index
+
+#+begin_src emacs-lisp
+(require 'core-extensions)
+#+end_src
+
+** Keybinding Registry
+
+#+begin_src emacs-lisp
+(require 'core-keybindings)
+#+end_src
+
+** Tree-sitter Mode Setup Utilities
+
+Tree-sitter 模式设置工具，用于配置语言模式。
+
+*** Tree-sitter Availability Check
+
+#+begin_src emacs-lisp
+(defun mcg-treesit-available-p ()
+  "Check if tree-sitter is available in current Emacs."
+  (and (fboundp 'treesit-available-p)
+       (treesit-available-p)))
+#+end_src
+
+*** Language Mode Setup
+
+#+begin_src emacs-lisp
+(defun mcg-setup-lang-mode (lang-config)
+  "Setup language mode based on LANG-CONFIG.
+LANG-CONFIG is a plist with the following keys:
+  :patterns       - Optional list of file patterns for auto-mode-alist
+                    Only use this for patterns NOT already in init-treesit.el
+  :ts-mode        - Tree-sitter mode symbol (e.g., python-ts-mode)
+  :fallback-mode  - Fallback mode symbol (e.g., python-mode)
+  :setup-fn       - Setup function to call in mode hooks
+  :keymap         - Optional keymap to compose with local map
+
+Note: Common file associations are managed in init-treesit.el.
+Only provide :patterns for additional/custom file types.
+
+Example:
+  (mcg-setup-lang-mode
+   \\='(:patterns (\"\\\\.custom-py\\\\'\")  ; optional, for custom extensions
+     :ts-mode python-ts-mode
+     :fallback-mode python-mode
+     :setup-fn mcg-python-mode-setup
+     :keymap mcg-python-mode-map))"
+  (let ((patterns (plist-get lang-config :patterns))
+        (ts-mode (plist-get lang-config :ts-mode))
+        (fallback-mode (plist-get lang-config :fallback-mode))
+        (setup-fn (plist-get lang-config :setup-fn))
+        (keymap (plist-get lang-config :keymap)))
+
+    ;; Setup tree-sitter mode if available
+    (when (and ts-mode (mcg-treesit-available-p))
+      ;; Add auto-mode-alist entries for ts-mode (only if patterns provided)
+      (when patterns
+        (dolist (pattern patterns)
+          (add-to-list 'auto-mode-alist (cons pattern ts-mode))))
+      ;; Add setup function to ts-mode hook
+      (when setup-fn
+        (add-hook (intern (format "%s-hook" ts-mode)) setup-fn))
+      ;; Add keymap setup to ts-mode hook
+      (when keymap
+        (add-hook (intern (format "%s-hook" ts-mode))
+                  (lambda () (mcg--compose-keymap keymap)))))
+
+    ;; Setup fallback mode
+    (when fallback-mode
+      ;; Add auto-mode-alist for fallback (only if patterns provided and ts-mode not available)
+      (when (and patterns (not (and ts-mode (mcg-treesit-available-p))))
+        (dolist (pattern patterns)
+          (add-to-list 'auto-mode-alist (cons pattern fallback-mode))))
+      ;; Add setup function to fallback mode hook
+      (when setup-fn
+        (add-hook (intern (format "%s-hook" fallback-mode)) setup-fn))
+      ;; Add keymap setup to fallback mode hook
+      (when keymap
+        (add-hook (intern (format "%s-hook" fallback-mode))
+                  (lambda () (mcg--compose-keymap keymap)))))))
+
+(defun mcg--compose-keymap (keymap)
+  "Compose KEYMAP with current local map."
+  (use-local-map (make-composed-keymap keymap (current-local-map))))
+#+end_src
+
+*** Language Definition Macro
+
+#+begin_src emacs-lisp
+(defmacro mcg-deflang (name &rest config)
+  "Define a language mode configuration.
+NAME is the language name (symbol).
+CONFIG is a plist passed to `mcg-setup-lang-mode'.
+
+Common file associations are managed in init-treesit.el.
+Use :patterns only for additional/custom file types not in init-treesit.el.
+
+Example:
+  (mcg-deflang python
+    :ts-mode python-ts-mode
+    :fallback-mode python-mode
+    :setup-fn mcg-python-mode-setup
+    :keymap mcg-python-mode-map)"
+  (declare (indent 1))
+  ;; Quote mode symbols to prevent evaluation as variables
+  (let ((processed-config
+         (cl-loop for (key val) on config by #'cddr
+                  append (list key
+                               (if (memq key '(:ts-mode :fallback-mode :setup-fn :keymap))
+                                   `',val
+                                 (if (eq key :patterns)
+                                     `',val
+                                   val))))))
+    `(progn
+       (mcg-setup-lang-mode (list ,@processed-config))
+       (mcg-log "Language mode configured: %s" ',name))))
+#+end_src
+
+** Posframe Popup Utility
+
+Posframe 弹窗工具，用于显示居中的弹窗内容。
+
+*** Popup Customization
+
+#+begin_src emacs-lisp
+(defgroup mcg-popup nil
+  "Posframe popup utilities."
+  :group 'convenience)
+
+(defcustom mcg-popup-width 60
+  "Default width of popup."
+  :type 'integer
+  :group 'mcg-popup)
+
+(defcustom mcg-popup-height 35
+  "Default height of popup."
+  :type 'integer
+  :group 'mcg-popup)
+
+(defvar mcg--popup-current-buffer nil
+  "Current popup buffer name.")
+#+end_src
+
+*** Color Validation
+
+#+begin_src emacs-lisp
+(defun mcg--popup-color-valid-p (color)
+  "Check if COLOR is a valid, usable color.
+Returns nil for nil, unspecified colors, or invalid color strings."
+  (and color
+       (stringp color)
+       (not (string-prefix-p "unspecified" color))
+       (or (string-match-p "^#[0-9A-Fa-f]\\{6\\}$" color)
+           (color-defined-p color))))
+#+end_src
+
+*** Color Getters
+
+#+begin_src emacs-lisp
+(defun mcg--popup-get-border-color ()
+  "Get border color from current theme.
+Queries font-lock-keyword-face or link face, falling back to a default."
+  (let ((keyword-fg (face-foreground 'font-lock-keyword-face nil t))
+        (link-fg (face-foreground 'link nil t)))
+    (cond
+     ((mcg--popup-color-valid-p keyword-fg) keyword-fg)
+     ((mcg--popup-color-valid-p link-fg) link-fg)
+     (t "#61AFEF"))))
+
+(defun mcg--popup-get-background-color ()
+  "Get background color from current theme.
+Queries tooltip or default face, falling back to a default."
+  (let ((tooltip-bg (face-background 'tooltip nil t))
+        (default-bg (face-background 'default nil t)))
+    (cond
+     ((mcg--popup-color-valid-p tooltip-bg) tooltip-bg)
+     ((mcg--popup-color-valid-p default-bg) default-bg)
+     (t "#282C34"))))
+
+(defun mcg--popup-get-foreground-color ()
+  "Get foreground color from current theme.
+Queries default face, falling back to a default."
+  (let ((default-fg (face-foreground 'default nil t)))
+    (if (mcg--popup-color-valid-p default-fg)
+        default-fg
+      "#ABB2BF")))
+#+end_src
+
+*** Popup Scrolling
+
+#+begin_src emacs-lisp
+(defun mcg--popup-scroll-down ()
+  "Scroll popup content down."
+  (when-let* ((buf (get-buffer mcg--popup-current-buffer))
+              (frame (buffer-local-value 'posframe--frame buf)))
+    (with-selected-frame frame
+      (ignore-errors (scroll-up 3)))))
+
+(defun mcg--popup-scroll-up ()
+  "Scroll popup content up."
+  (when-let* ((buf (get-buffer mcg--popup-current-buffer))
+              (frame (buffer-local-value 'posframe--frame buf)))
+    (with-selected-frame frame
+      (ignore-errors (scroll-down 3)))))
+#+end_src
+
+*** Popup Show Function
+
+#+begin_src emacs-lisp
+(defun mcg-popup-show (buffer-name content &optional width height)
+  "Show CONTENT in a centered posframe popup.
+BUFFER-NAME is the buffer name for the popup.
+WIDTH and HEIGHT are optional dimensions.
+
+Keys: j/k scroll, q/ESC exit
+
+Usage examples:
+  ;; Show simple popup
+  (mcg-popup-show \"*My Popup*\" \"Hello, World!\")
+
+  ;; Show popup with custom dimensions
+  (mcg-popup-show \"*Help*\" \"Some help content here\" 80 40)
+
+  ;; Show formatted content
+  (mcg-popup-show \"*Info*\"
+                  (format \"Module: %s\\nStatus: %s\" name status)
+                  60 20)"
+  (require 'posframe)
+
+  (setq mcg--popup-current-buffer buffer-name)
+
+  (let* ((buf (get-buffer-create buffer-name))
+         (hint "j/k scroll | q/ESC exit")
+         (w (or width mcg-popup-width))
+         (h (or height mcg-popup-height))
+         (padding (make-string (/ (- w (string-width hint)) 2) ?\s))
+         (border-color (mcg--popup-get-border-color))
+         (bg-color (mcg--popup-get-background-color))
+         (fg-color (mcg--popup-get-foreground-color)))
+
+    (with-current-buffer buf
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert content))
+      (setq-local buffer-read-only t)
+      (setq-local cursor-type nil)
+      (setq-local header-line-format
+                  (propertize (concat padding hint)
+                              'face `(:foreground ,border-color :weight bold)))
+      (goto-char (point-min)))
+
+    (posframe-show buf
+                   :position (point)
+                   :poshandler #'posframe-poshandler-frame-center
+                   :internal-border-width 2
+                   :internal-border-color border-color
+                   :background-color bg-color
+                   :foreground-color fg-color
+                   :width w
+                   :height h
+                   :respect-header-line t
+                   :accept-focus nil)
+
+    (unwind-protect
+        (catch 'exit-popup
+          (while t
+            (let ((key (read-key)))
+              (cond
+               ((memq key '(?q 27))
+                (throw 'exit-popup nil))
+               ((memq key '(?j ?n 14))
+                (mcg--popup-scroll-down))
+               ((equal key 'down)
+                (mcg--popup-scroll-down))
+               ((memq key '(?k ?p 16))
+                (mcg--popup-scroll-up))
+               ((equal key 'up)
+                (mcg--popup-scroll-up))
+               (t nil)))))
+      (posframe-hide buffer-name))))
+#+end_src
+
+*** Popup or Buffer Helper
+
+统一的弹窗/缓冲区显示函数。
+
+#+begin_src emacs-lisp
+(defun mcg-show-popup-or-buffer (buffer-name content &optional width height)
+  "Show CONTENT in popup (GUI) or help buffer (terminal).
+BUFFER-NAME is the buffer name.
+WIDTH and HEIGHT are optional dimensions for popup.
+
+This is a convenience wrapper that automatically chooses between
+posframe popup (in GUI mode) and help buffer (in terminal mode)."
+  (if (and (display-graphic-p)
+           (require 'posframe nil t))
+      (mcg-popup-show buffer-name content width height)
+    (with-help-window buffer-name
+      (princ content))))
+#+end_src
+
+** Initialization
+
+模块初始化函数，设置缓存和注册表。
+
+#+begin_src emacs-lisp
+(defun mcg-lib-init ()
+  "Initialize the core-lib module.
+Sets up caches and registries."
+  (mcg-cache-ensure-loaded)
+  (mcg-keybinding-init)
+  (mcg-log "core-lib initialized"))
+#+end_src
+
+** Module Definition Macro
+
+模块定义模板宏，用于简化模块配置文件的编写。
+
+#+begin_src emacs-lisp
+(defmacro mcg-defmodule (name &rest body)
+  "Define an MCG module with standard structure.
+
+NAME is the module name (symbol), used for logging.
+BODY contains the module configuration code.
+
+This macro provides:
+- Error propagation to the module loader
+- Logging of module setup
+- Feature provision
+
+Example usage:
+  (mcg-defmodule my-module
+    :config
+    (setq my-var t)
+    :bind
+    (\"C-c m\" . my-command))
+
+Keywords:
+  :config  - Configuration code to execute
+  :bind    - Keybindings as alist
+  :hook    - Mode hooks as alist (mode . function)
+  :after   - Features to load after (symbols or list)
+  :custom  - Custom variables as alist (var . value)"
+  (declare (indent 1))
+  (let ((config-forms nil)
+        (bindings nil)
+        (hooks nil)
+        (after-features nil)
+        (custom-vars nil))
+    ;; Parse body: `:config' consumes every following form until the next
+    ;; keyword; the other keywords take exactly one value.
+    (while body
+      (let ((key (pop body)))
+        (pcase key
+          (:config
+           (let (forms)
+             (while (and body (not (keywordp (car body))))
+               (push (pop body) forms))
+             (setq config-forms (nreverse forms))))
+          (:bind (setq bindings (pop body)))
+          (:hook (setq hooks (pop body)))
+          (:after (setq after-features (pop body)))
+          (:custom (setq custom-vars (pop body)))
+          (_ (error "Unknown mcg-defmodule keyword: %S" key)))))
+    (setq after-features
+          (cond ((null after-features) nil)
+                ((listp after-features) after-features)
+                (t (list after-features))))
+    `(progn
+       ;; Set custom variables (values are data, not evaluated expressions)
+       ,@(mapcar (lambda (cv)
+                   `(setq ,(car cv) ',(cdr cv)))
+                 custom-vars)
+       ;; Setup hooks
+       ,@(mapcar (lambda (h)
+                   `(add-hook ',(car h) #',(cdr h)))
+                 hooks)
+       ;; Execute configuration
+       (progn ,@config-forms)
+       (mcg-log "Module '%s' configured" ',name)
+       ;; Setup keybindings
+       ,@(mapcar (lambda (b)
+                   `(mcg-bind-key ,(car b) ',(cdr b) ,(format "%s" name)))
+                 bindings)
+       ;; Load after features
+       ,@(mapcar (lambda (f)
+                   `(with-eval-after-load ',f
+                      (mcg-log "Module '%s' post-load hooks executed" ',name)))
+                 after-features))))
+#+end_src
+
+*** Simple Module Macro
+
+更简单的模块定义宏，适用于不需要复杂配置的场景。
+
+#+begin_src emacs-lisp
+(defmacro mcg-simple-module (name setup-fn &optional keybindings)
+  "Define a simple MCG module with setup function and optional keybindings.
+
+NAME is the module name (string) for logging.
+SETUP-FN is the setup function to call.
+KEYBINDINGS is an optional alist of (key . command) pairs.
+
+Example usage:
+  (mcg-simple-module \"marginalia\"
+      (marginalia-mode 1)
+    ((\"M-A\" . marginalia-cycle)))"
+  (declare (indent 1))
+  `(progn
+     ,setup-fn
+     (mcg-log "Module '%s' configured" ,name)
+     ,@(mapcar (lambda (b)
+                 `(mcg-bind-key ,(car b) #',(cdr b) ,name))
+               keybindings)))
+#+end_src
+
+** Provide Feature
+
+#+begin_src emacs-lisp
+(provide 'core-lib)
+;;; core-lib.el ends here
+#+end_src

@@ -1,0 +1,430 @@
+#+TITLE: Zig Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-zig.el :lexical t
+
+* Zig Module
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-zig.el --- Zig language support for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024-2026 MCG
+;; Author: mcge <mcgeq@outlook.com>
+;; Keywords: languages, zig
+;; Compatibility: GNU Emacs 29.0+
+
+;;; Commentary:
+;; Zig language support module for MCG Emacs:
+;; - zig-mode / zig-ts-mode configuration
+;; - LSP integration via lsp-bridge (zig-analyzer by default, zls optional)
+;; - zig build integration
+;; - Format on save with zig fmt
+;;
+#+end_src
+
+** Require
+
+#+begin_src emacs-lisp
+;;; Code:
+
+(require 'core-lib)
+(require 'core-dev-tools)
+(mcg-require-extension 'zig-mode t)
+#+end_src
+
+** Variables
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Variables
+;;; ============================================================
+
+(defvar mcg-zig-format-on-save nil
+  "Whether to format Zig files on save using zig fmt.
+Off by default: auto-save fires while a statement is still half-written, and
+running zig fmt at that point corrupts the buffer.  Format explicitly with
+`C-c r f' (or `C-c C-f') when a snippet is complete.")
+
+(defcustom mcg-zig-enable-lsp t
+  "Whether Zig buffers should enable lsp-bridge when the configured server is available."
+  :type 'boolean
+  :group 'mcg)
+
+(defcustom mcg-zig-warn-missing-zls nil
+  "Whether to show one warning when zls is missing for Zig LSP."
+  :type 'boolean
+  :group 'mcg)
+
+(defcustom mcg-zig-lsp-idle-delay 0.8
+  "Idle delay before enabling `lsp-bridge' in Zig buffers."
+  :type 'number
+  :group 'mcg)
+
+(defvar mcg-zig--missing-zls-warned nil
+  "Non-nil means the missing zls warning has already been shown.")
+
+(defvar mcg-zig--zls-executable 'unknown
+  "Cached `zls' executable lookup result.")
+
+(defvar-local mcg-zig--lsp-attach-timer nil
+  "Idle timer used to defer `lsp-bridge' startup for the current Zig buffer.")
+#+end_src
+
+** zig-mode / zig-ts-mode Configuration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; zig-mode / zig-ts-mode Configuration
+;;; ============================================================
+
+(defun mcg-zig--treesit-available-p ()
+  "Return non-nil when Zig tree-sitter grammar is available."
+  (and (fboundp 'treesit-language-available-p)
+       (treesit-language-available-p 'zig)))
+
+(defun mcg-zig-deferred-mode ()
+  "Select Zig major mode after the zig module is deferred-loaded."
+  (if (and (fboundp 'zig-ts-mode)
+           (mcg-zig--treesit-available-p))
+      (zig-ts-mode)
+    (zig-mode)))
+
+(defun mcg-zig-mode-setup ()
+  "Setup function for zig-mode and zig-ts-mode."
+  ;; Indentation
+  (setq-local indent-tabs-mode nil)
+  (setq-local tab-width 4)
+
+  ;; Enable subword mode for camelCase navigation
+  (subword-mode 1)
+
+  (add-hook 'kill-buffer-hook #'mcg-zig--cancel-lsp-attach-timer nil t)
+  ;; Make sure lsp-bridge has a langserver entry for the selected server
+  ;; before any deferred attach fires.
+  (when (eq mcg-zig-lsp-server 'zig-analyzer)
+    (mcg-zig-analyzer--ensure-langserver-config))
+  (mcg-zig-schedule-lsp)
+
+  (mcg-log "Zig mode setup complete"))
+
+(defun mcg-zig--zls-available-p ()
+  "Return non-nil when the Zig language server executable is available."
+  (when (eq mcg-zig--zls-executable 'unknown)
+    (setq mcg-zig--zls-executable (executable-find "zls")))
+  mcg-zig--zls-executable)
+
+(defun mcg-zig--warn-missing-zls ()
+  "Warn once when `zls' is unavailable."
+  (when (and mcg-zig-warn-missing-zls
+             (not mcg-zig--missing-zls-warned))
+    (setq mcg-zig--missing-zls-warned t)
+    (mcg-log-warning "zls executable not found; Zig LSP disabled")))
+
+(defun mcg-zig--server-available-p ()
+  "Return non-nil when the configured Zig LSP server executable is available."
+  (if (eq mcg-zig-lsp-server 'zig-analyzer)
+      (mcg-zig--analyzer-executable)
+    (mcg-zig--zls-available-p)))
+
+(defun mcg-zig--warn-missing-server ()
+  "Warn once when the configured Zig LSP server is unavailable."
+  (if (eq mcg-zig-lsp-server 'zig-analyzer)
+      (when (and mcg-zig-warn-missing-zls
+                 (not mcg-zig--missing-zls-warned))
+        (setq mcg-zig--missing-zls-warned t)
+        (mcg-log-warning "zig-analyzer executable not found; Zig LSP disabled"))
+    (mcg-zig--warn-missing-zls)))
+
+(defun mcg-zig--ensure-langserver ()
+  "Provide the selected server to lsp-bridge and warn when unavailable."
+  (if (eq mcg-zig-lsp-server 'zig-analyzer)
+      (or (mcg-zig-analyzer--ensure-langserver-config)
+          (mcg-zig--warn-missing-server))
+    (or (mcg-zig--zls-available-p)
+        (mcg-zig--warn-missing-server))))
+
+(defun mcg-zig--buffer-p (&optional buffer)
+  "Return non-nil when BUFFER is a Zig editing buffer."
+  (with-current-buffer (or buffer (current-buffer))
+    (derived-mode-p 'zig-mode 'zig-ts-mode)))
+
+(defun mcg-zig--cancel-lsp-attach-timer ()
+  "Cancel any pending deferred LSP startup for the current Zig buffer."
+  (when (timerp mcg-zig--lsp-attach-timer)
+    (cancel-timer mcg-zig--lsp-attach-timer))
+  (setq mcg-zig--lsp-attach-timer nil))
+
+(defun mcg-zig--enable-lsp-in-buffer (buffer)
+  "Enable `lsp-bridge' in BUFFER when Zig LSP prerequisites are ready."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (setq mcg-zig--lsp-attach-timer nil)
+      (when (and mcg-zig-enable-lsp
+                 (mcg-zig--buffer-p)
+                 (mcg-zig--server-available-p)
+                 (fboundp 'lsp-bridge-mode)
+                 (not (bound-and-true-p lsp-bridge-mode)))
+        (lsp-bridge-mode 1)))))
+
+(defun mcg-zig-maybe-enable-lsp ()
+  "Enable `lsp-bridge' for the current Zig buffer when prerequisites are ready."
+  (cond
+   ((not mcg-zig-enable-lsp)
+    nil)
+   ((not (mcg-zig--ensure-langserver))
+    (mcg-zig--warn-missing-server))
+   ((and (mcg-lsp--ensure-bridge-loaded)
+         (not (bound-and-true-p lsp-bridge-mode)))
+    (lsp-bridge-mode 1))))
+
+(defun mcg-zig-schedule-lsp ()
+  "Enable Zig LSP after Emacs has been idle briefly."
+  (mcg-zig--cancel-lsp-attach-timer)
+  (cond
+   ((not mcg-zig-enable-lsp)
+    nil)
+   ((not (mcg-zig--ensure-langserver))
+    (mcg-zig--warn-missing-server))
+   ((not (mcg-lsp--ensure-bridge-loaded))
+    nil)
+   ((bound-and-true-p lsp-bridge-mode)
+    t)
+   (t
+    (setq mcg-zig--lsp-attach-timer
+          (run-with-idle-timer
+           mcg-zig-lsp-idle-delay nil
+           #'mcg-zig--enable-lsp-in-buffer (current-buffer))))))
+
+(defun mcg-zig-schedule-lsp-for-open-buffers ()
+  "Schedule deferred LSP startup for every open Zig buffer."
+  (dolist (buffer (buffer-list))
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (when (mcg-zig--buffer-p)
+          (mcg-zig-schedule-lsp))))))
+
+(defun mcg-zig--handle-module-load (category module)
+  "Backfill Zig LSP startup after MODULE in CATEGORY loads."
+  (when (and (eq category :tools)
+             (eq module 'lsp-bridge))
+    (mcg-zig-schedule-lsp-for-open-buffers)))
+
+(add-hook 'mcg-module-load-hook #'mcg-zig--handle-module-load)
+(with-eval-after-load 'lsp-bridge
+  (mcg-zig-schedule-lsp-for-open-buffers))
+
+;; File associations are managed by treesit-auto in init-treesit.el.
+;; This module only configures mode behavior.
+(add-hook 'zig-mode-hook #'mcg-zig-mode-setup)
+(add-hook 'zig-ts-mode-hook #'mcg-zig-mode-setup)
+
+;; zig-mode extension
+(let ((zig-mode-path (mcg-extension-path "zig-mode")))
+  (when zig-mode-path
+    (add-to-list 'load-path zig-mode-path)))
+
+(with-eval-after-load 'zig-mode
+  (setq zig-format-on-save mcg-zig-format-on-save)
+  (setq zig-format-show-buffer nil))
+#+end_src
+
+** Zig Build Integration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Zig Build Integration
+;;; ============================================================
+
+(defun mcg--zig-find-build-root ()
+  "Find the root directory containing build.zig."
+  (or (locate-dominating-file default-directory "build.zig")
+      default-directory))
+
+(defun mcg-zig--compile (command &optional root)
+  "Run Zig compile COMMAND in ROOT through the unified compile layer."
+  (let ((root (file-name-as-directory
+               (or root (mcg--zig-find-build-root)))))
+    (if (fboundp 'mcg-compile--run)
+        (mcg-compile--run command root)
+      (let ((default-directory root))
+        (compile command)))))
+
+(defun mcg/zig-build ()
+  "Run zig build."
+  (interactive)
+  (mcg-zig--compile (mcg-zig-build-command 'build)))
+
+(defun mcg/zig-build-run ()
+  "Run zig build run."
+  (interactive)
+  (mcg-zig--compile (mcg-zig-build-command 'run)))
+
+(defun mcg/zig-build-test ()
+  "Run zig build test."
+  (interactive)
+  (mcg-zig--compile (mcg-zig-build-command 'test)))
+
+(defun mcg/zig-test ()
+  "Run zig test on current file."
+  (interactive)
+  (let ((file (buffer-file-name)))
+    (when file
+      (save-buffer)
+      (mcg-zig--compile (format "zig test %s" (shell-quote-argument file))))))
+
+(defun mcg/zig-run ()
+  "Run current Zig file."
+  (interactive)
+  (let ((file (buffer-file-name)))
+    (when file
+      (save-buffer)
+      (mcg-zig--compile (format "zig run %s" (shell-quote-argument file))))))
+#+end_src
+
+** Zig Build Steps
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Zig Build Steps
+;;; ============================================================
+
+(defun mcg/zig-build-step (step)
+  "Run zig build with STEP."
+  (interactive "sBuild step: ")
+  (mcg-zig--compile (format "zig build %s" step)))
+
+(defun mcg/zig-build-release ()
+  "Run zig build with release mode."
+  (interactive)
+  (mcg-zig--compile "zig build -Doptimize=ReleaseSafe"))
+
+(defun mcg/zig-build-release-fast ()
+  "Run zig build with release-fast mode."
+  (interactive)
+  (mcg-zig--compile "zig build -Doptimize=ReleaseFast"))
+#+end_src
+
+** Zig Documentation
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Zig Documentation
+;;; ============================================================
+
+(defun mcg/zig-doc ()
+  "Open Zig documentation in browser."
+  (interactive)
+  (browse-url "https://ziglang.org/documentation/master/"))
+
+(defun mcg/zig-std-doc ()
+  "Open Zig standard library documentation in browser."
+  (interactive)
+  (browse-url "https://ziglang.org/documentation/master/std/"))
+#+end_src
+
+** Zig Keybindings
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Zig Keybindings
+;;; ============================================================
+
+(defvar mcg-zig-mode-map
+  (let ((map (make-sparse-keymap)))
+    ;; Build
+    (mcg-bind-key "C-c C-c b" #'mcg/zig-build "lang/zig" map)
+    (mcg-bind-key "C-c C-c r" #'mcg/zig-build-run "lang/zig" map)
+    (mcg-bind-key "C-c C-c t" #'mcg/zig-build-test "lang/zig" map)
+    (mcg-bind-key "C-c C-c s" #'mcg/zig-build-step "lang/zig" map)
+    (mcg-bind-key "C-c C-c R" #'mcg/zig-build-release "lang/zig" map)
+    (mcg-bind-key "C-c C-c F" #'mcg/zig-build-release-fast "lang/zig" map)
+    ;; Formatting
+    (mcg-bind-key "C-c C-f" #'mcg-format-buffer "lang/zig" map)
+    ;; Run/Test single file
+    (mcg-bind-key "C-c C-r" #'mcg/zig-run "lang/zig" map)
+    (mcg-bind-key "C-c C-t" #'mcg/zig-test "lang/zig" map)
+    ;; Documentation
+    (mcg-bind-key "C-c C-d d" #'mcg/zig-doc "lang/zig" map)
+    (mcg-bind-key "C-c C-d s" #'mcg/zig-std-doc "lang/zig" map)
+    map)
+  "Keymap for Zig-specific commands.")
+
+(defun mcg-zig-setup-keybindings ()
+  "Setup Zig-specific keybindings."
+  (use-local-map (make-composed-keymap mcg-zig-mode-map (current-local-map))))
+
+;; Keybindings setup via hooks
+(with-eval-after-load 'zig-mode
+  (add-hook 'zig-mode-hook #'mcg-zig-setup-keybindings))
+(when (mcg-treesit-available-p)
+  (add-hook 'zig-ts-mode-hook #'mcg-zig-setup-keybindings))
+#+end_src
+
+** Help Command
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Help Command
+;;; ============================================================
+
+(defun mcg/zig-help ()
+  "Show Zig keybindings and command help."
+  (interactive)
+  (with-help-window "*MCG Zig Help*"
+    (princ "
+╔═══════════════════════════════════════════╗
+║       MCG Zig Keybindings                 ║
+╚═══════════════════════════════════════════╝
+
+FORMAT:
+  C-c C-f      - Format buffer
+
+BUILD (project with build.zig):
+  C-c C-c b    - zig build
+  C-c C-c r    - zig build run
+  C-c C-c t    - zig build test
+  C-c C-c s    - zig build <step>
+  C-c C-c R    - zig build (ReleaseSafe)
+  C-c C-c F    - zig build (ReleaseFast)
+
+SINGLE FILE:
+  C-c C-r      - zig run <file>
+  C-c C-t      - zig test <file>
+
+DOCUMENTATION:
+  C-c C-d d    - Open Zig docs
+  C-c C-d s    - Open std lib docs
+
+LSP COMMANDS (via lsp-bridge):
+  M-.          - Go to definition
+  M-,          - Return from definition
+  M-?          - Find references
+  C-c r r      - Rename symbol
+  C-c r f      - Format buffer
+
+SERVER: zig-analyzer (default) or zls
+  - Switch with M-x customize-variable RET mcg-zig-lsp-server
+  - zig-analyzer is not vendored here: install it and keep it on PATH,
+    or set mcg-zig-analyzer-executable to its full path.
+  - zig-analyzer needs Zig 0.17.0/0.17.1; set mcg-zig-analyzer-zig-path
+    to a dedicated 0.17 executable if your PATH has a different version.
+
+═══════════════════════════════════════════
+
+INSTALLATION:
+  - Zig: https://ziglang.org/download/
+  - zig-analyzer: https://github.com/jinzhongjia/zig-analyzer
+    (release asset; unpack and add to PATH)
+  - ZLS (optional): https://github.com/zigtools/zls
+
+═══════════════════════════════════════════
+")))
+#+end_src
+
+** Provide Feature
+
+#+begin_src emacs-lisp
+(provide 'init-zig)
+;;; init-zig.el ends here
+#+end_src

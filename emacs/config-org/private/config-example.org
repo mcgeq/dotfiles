@@ -1,0 +1,452 @@
+#+TITLE: Private Configuration Example
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle config-example.el :lexical t
+
+* Private Configuration Example
+
+This file is an example template for private configuration.
+Copy the relevant examples into ~site-lisp/config/private/config.el~.
+
+#+begin_quote
+Note: This file is tracked by git as an example.
+Your actual machine-local settings and secrets live in
+~site-lisp/config/private/config.el~, which is ignored by git.
+#+end_quote
+
+** Startup Configuration
+
+#+begin_src emacs-lisp
+;;; config-example.el --- Example private configuration -*- lexical-binding: t; -*-
+
+;;; ============================================================
+;;; Startup Configuration
+;;; ============================================================
+
+;; Initial frame colors
+;; These colors are applied from early-init before the theme is loaded,
+;; reducing the white flash on Windows GUI startup. Defaults match ef-dream.
+;; For the very first frame, change the defaults in config-org/early-init.org
+;; and run `make all`.
+;; (setq mcg-initial-frame-background "#232025")
+;; (setq mcg-initial-frame-foreground "#efd5c5")
+
+;; Startup loading strategy
+;; Module loading strategy is declared in config-org/init.org with `:load'.
+;; Supported values are:
+;;   immediate - load after private options, during startup
+;;   idle      - load after the first frame when Emacs is idle
+;;   deferred  - load on file trigger from `mcg-module-triggers'
+;; Example:
+;;   (magit :load idle)
+;;   (python :load deferred)
+
+;; This file is loaded once before feature modules. Put option assignments here.
+;; Move existing calls that need initialized modules into mcg-after-init-hook:
+;; (add-hook 'mcg-after-init-hook
+;;           (lambda ()
+;;             (mcg-bind-key "C-c T" #'mcg-ui-switch-theme "private")))
+;; Idle/deferred modules may not exist at that point; customize them by feature:
+;; (with-eval-after-load 'init-org
+;;   (setq org-startup-folded 'content))
+
+#+end_src
+
+** ETAF Applications
+
+ETAF entrypoints are enabled by =:tools etaf= in =config-org/init.org=.
+Run =M-x mcg-etaf-install= once, then use =mcg-etaf-gallery=,
+=mcg-etaf-manual= or =mcg-etaf-markdown-preview=. Installation uses the existing
+=package-user-dir=; startup does not install packages or access the network.
+Use =mcg-etaf-manage= for updates/removal and =mcg-etaf-doctor= for offline checks.
+Do not add source copies of ETAF dependencies alongside package.el versions.
+
+** LSP Bridge Configuration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; LSP Bridge Configuration
+;;; ============================================================
+
+;; Python LSP Server
+;; Options: "ty" (ty + ruff), "basedpyright" (basedpyright + ruff)
+;; Default: "ty"
+;; (setq mcg-lsp-python-server "ty")
+;; (setq mcg-lsp-python-server "basedpyright")
+
+;; Python development commands
+;; Defaults:
+;;   mcg-python-test-command = "python -m pytest"
+;;   mcg-python-ruff-command = "ruff"
+;;   mcg-python-detect-project-tools = t
+;;   mcg-python-use-ipython = t
+;;   mcg-python-ipython-args = "--simple-prompt"
+;; Projects with uv.lock, poetry.lock, or pdm.lock prefer the matching runner
+;; when the executable is available.
+;; (setq mcg-python-test-command "python -m pytest")
+;; (setq mcg-python-ruff-command "ruff")
+;; (setq mcg-python-detect-project-tools nil)
+;; (setq mcg-python-use-ipython t)
+;; (setq mcg-python-ipython-args "--simple-prompt")
+
+;; Use biome for Web development (instead of ESLint)
+;; Default: nil
+;; Default formatting prefers project ESLint, especially @antfu/eslint-config.
+;; Prettier is only used when the project explicitly declares Prettier.
+;; Enable or customize Biome explicitly if a project standardizes on it.
+;; (setq mcg-lsp-enable-biome t)
+
+;; Enable lsp-bridge in TRAMP buffers
+;; Default: nil
+;; When enabled, lsp_bridge.py must already be deployed and started on the
+;; remote host.
+;; (setq mcg-lsp-enable-with-tramp t)
+
+;; Completion inside strings and minibuffers
+;; Default: nil
+;; String file-type whitelist and interpolation completion still work when nil.
+;; (setq mcg-lsp-enable-completion-in-string t)
+;; (setq mcg-lsp-enable-completion-in-minibuffer t)
+
+;; LSP Bridge UI enhancements
+;; Default: t
+;; Document highlight uses the theme's highlight face.
+;; (setq mcg-lsp-enable-document-highlight nil)
+
+;; Symbol breadcrumb in the header line
+;; Default: nil (the mode line already shows the current function)
+;; (setq mcg-lsp-enable-breadcrumb t)
+
+;; Enable inlay hints
+;; Default: nil
+;; (setq mcg-lsp-enable-inlay-hint t)
+
+;; LSP Bridge side effects are opt-in
+;; Default: nil
+;; Keep these disabled unless a project wants lsp-bridge to own formatting or
+;; Org Babel LSP support.
+;; (setq mcg-lsp-enable-auto-format-code t)
+;; (setq mcg-lsp-enable-org-babel t)
+
+;; Enable Vale prose diagnostics
+;; Default: nil
+;; (setq mcg-vale-enable t)
+;; (setq mcg-vale-command "vale")
+
+;; C/C++ language support
+;; Default: mcg-cpp-c-standard = "-std=c17"
+;; Default: mcg-cpp-cxx-standard = "-std=c++23"
+;; Single-file builds try clang/clang++ first, then gcc/g++.
+;; (setq mcg-cpp-c-standard "-std=c11")
+;; (setq mcg-cpp-cxx-standard "-std=c++20")
+;; (setq mcg-cpp-compiler-c '("gcc"))
+;; (setq mcg-cpp-compiler-cxx '("g++"))
+;; (setq mcg-cpp-warning-flags '("-Wall" "-Wextra" "-Wpedantic" "-g"))
+;; (setq mcg-cpp-cmake-preset "default-debug")
+;; Link same-directory sibling sources in single-file builds (default: t).
+;; Disable to compile only the current file.
+;; (setq mcg-cpp-single-file-link-siblings nil)
+;; Indentation follows clang-format's effective IndentWidth for the file's
+;; directory (default: t), so typing matches C-c C-f.  Set to nil to always
+;; use the fixed fallback width below.
+;; (setq mcg-cpp-indent-from-clang-format nil)
+;; (setq mcg-cpp-indent-width 2)
+
+;; C/C++ and Zig: format-on-save vs auto-save.
+;; With `mcg-format-on-save' enabled, auto-save (1s idle) also formats on every
+;; save, which reformats half-written statements.  To keep auto-save but exclude
+;; C/C++ and Zig from save-time formatting, drop their modes from the list.
+;; Format explicitly with C-c r f when a snippet is complete.
+;; (with-eval-after-load 'init-format
+;;   (setq mcg-format-on-save-modes
+;;         (cl-remove-if
+;;          (lambda (mode)
+;;            (memq mode '(c-mode c-ts-mode c++-mode c++-ts-mode
+;;                         zig-mode zig-ts-mode)))
+;;          mcg-format-on-save-modes)))
+;; To slow auto-save down globally instead (seconds):
+;; (setq mcg-auto-save-idle 10)
+
+;; Enable Zig LSP when zls is available
+;; Default: mcg-zig-enable-lsp = t
+;; Default: mcg-zig-warn-missing-zls = nil
+;; (setq mcg-zig-enable-lsp nil)
+;; (setq mcg-zig-warn-missing-zls t)
+;;
+;; Zig LSP server: zig-analyzer (default) or zls.  Both run through lsp-bridge.
+;; Default: mcg-zig-lsp-server = 'zig-analyzer
+;; (setq mcg-zig-lsp-server 'zls)
+;; zig-analyzer is not vendored in this repo: install a release from upstream
+;; and put it on PATH, or set the absolute path below.
+;; zig-analyzer supports only Zig 0.17.0/0.17.1 for build.zig projects.  If the
+;; zig on PATH is a different version, point this at a dedicated 0.17 install
+;; instead of replacing the global zig:
+;; (setq mcg-zig-analyzer-zig-path "D:/tools/zig-0.17.1/zig.exe")
+;; Optional absolute path to the server binary (found on PATH by default):
+;; (setq mcg-zig-analyzer-executable "D:/path/to/zig-analyzer.exe")
+;; Zig auto-format on save is OFF by default.  With auto-save (1s idle) it can
+;; run zig fmt on a half-written struct/statement and corrupt the buffer.
+;; Format explicitly with C-c r f (or C-c C-f) instead.
+;; Default: mcg-zig-format-on-save = nil
+;; (setq mcg-zig-format-on-save t)   ; only if you disable auto-save first
+
+#+end_src
+
+** UI Configuration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; UI Configuration
+;;; ============================================================
+
+;; Theme (ef-themes)
+;; Available themes: ef-dream, ef-winter, ef-light, ef-dark, etc.
+;; Default: 'ef-dream
+;; (setq mcg-ui-theme 'ef-winter)
+
+;; Font configuration
+;; Default: auto-detect
+;; (setq mcg-font-default-candidates '("JetBrains Mono" "Fira Code"))
+
+#+end_src
+
+** Editor Configuration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Editor Configuration
+;;; ============================================================
+
+;; Auto-save idle time (seconds)
+;; Default: 1
+;; (setq mcg-auto-save-idle 2)
+
+;; Delete trailing whitespace on save
+;; Default: nil
+;; (setq mcg-auto-save-delete-trailing-whitespace t)
+
+#+end_src
+
+** Org Configuration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Org Configuration
+;;; ============================================================
+
+;; Org storage root
+;; Use this helper instead of setting `mcg-org-directory' alone.
+;; It refreshes the agenda, notes, capture, diary, billing, password,
+;; and `org-agenda-files' paths derived from the root directory.
+;; (mcg-org-set-storage-root "~/org/")
+;; Set individual path overrides AFTER this call. When changing paths after
+;; Org has initialized, call `mcg-org-sync-storage' to apply them immediately.
+;; (setq mcg-org-agenda-files '("~/work/tasks.org"))
+
+;; Time locale applies only to Org buffers.
+;; (setq mcg-org-time-locale "zh_CN.UTF-8")
+
+;; Existing capture template keys take precedence over module defaults.
+;; (setq org-capture-templates
+;;       '(("n" "My note" entry (file "~/org/inbox.org") "* %?")))
+;; Export backends initialize after ox; defer export-specific settings likewise.
+;; (with-eval-after-load 'ox
+;;   (setq org-export-with-toc nil))
+
+;; Hugo integration is opt-in
+;; Default: nil
+;; (setq mcg-org-hugo-enable t)
+
+;; Hugo blog directory
+;; Blog capture files are created under:
+;;   mcg-blog-base-directory / mcg-org-hugo-postdir / YYYY / MM
+;; Set `mcg-org-blog-capture-directory' only when you want a custom
+;; capture directory unrelated to the Hugo post directory.
+;; (setq mcg-blog-base-directory "~/blog")
+;; Org source directory for captured posts (not the Hugo output section).
+;; (setq mcg-org-hugo-postdir "content-org")
+;; Hugo content section written into front matter and used by ox-hugo.
+;; (setq mcg-org-hugo-section "posts")
+;; easy-hugo Markdown posts directory, relative to the blog root.
+;; (setq mcg-org-hugo-easy-hugo-postdir "content/posts")
+;; (setq mcg-org-hugo-url "https://www.mcgeq.com/")
+;; (setq mcg-org-hugo-author "mcge")
+;; (setq mcg-org-hugo-default-ext ".md")
+;; (setq mcg-org-blog-capture-directory nil)
+
+;; Enable mixed-pitch mode
+;; Default: nil
+;; (setq mcg-org-enable-mixed-pitch t)
+
+;; Enable org-modern
+;; Default: t
+;; (setq mcg-org-enable-org-modern nil)
+
+;; Folded headline/drawer ellipsis
+;; Default is ASCII-safe to avoid missing-glyph boxes on Windows.
+;; (setq mcg-org-ellipsis " ...")
+
+;; Org TODO keywords and colors
+;; Defaults keep the built-in MCG workflow. Override both lists together when
+;; adding states such as NEXT, DOING, BLOCKED, or CANCEL.
+;; (setq mcg-org-todo-keywords
+;;       '((sequence
+;;          "TODO(t)" "HOLD(h!)" "WIP(i!)" "WAIT(w!)"
+;;          "|"
+;;          "DONE(d!)" "CANCELLED(c@/!)")
+;;         (sequence
+;;          "REPORT(r)" "BUG(b)" "KNOWNCAUSE(k)"
+;;          "|"
+;;          "FIXED(f!)")))
+;; (setq mcg-org-todo-keyword-faces
+;;       '(("TODO"      :foreground "#7c7c75" :weight bold)
+;;         ("HOLD"      :foreground "#feb24c" :weight bold)
+;;         ("WIP"       :foreground "#0098dd" :weight bold)
+;;         ("WAIT"      :foreground "#9f7efe" :weight bold)
+;;         ("DONE"      :foreground "#50a14f" :weight bold)
+;;         ("CANCELLED" :foreground "#ff6480" :weight bold)))
+;; (setq mcg-org-modern-todo-faces
+;;       '(("TODO" :inverse-video t :inherit org-todo)
+;;         ("HOLD" :inverse-video t)
+;;         ("WIP" :inverse-video t)
+;;         ("WAIT" :inverse-video t)
+;;         ("DONE" :inverse-video t :inherit org-done)
+;;         ("CANCELLED" :inverse-video t)))
+
+;; Enable org-appear
+;; Default: t
+;; (setq mcg-org-enable-org-appear nil)
+;; Reveal entity/LaTeX source under the cursor
+;; Default: t
+;; (setq mcg-org-appear-autoentities t)
+;; (setq mcg-org-appear-inside-latex t)
+
+;; Markdown preview backend
+;; auto: ETAF preview first, then markdown-mode preview, then browser
+;; (setq mcg-markdown-preview-backend 'auto) ; or 'etaf / 'markdown-preview / 'browser
+
+;; Enable visual-fill-column in Org buffers
+;; Default: nil
+;; (setq mcg-org-enable-visual-fill t)
+;; (setq mcg-org-visual-fill-width 88)
+
+;; Enable org-numbering in Org buffers
+;; Default: nil
+;; (setq mcg-org-enable-org-numbering t)
+
+;; Org download clipboard image defaults
+;; Images are saved beside the current Org file under:
+;;   <org-file-name>.assets/
+;; Default width: 800; default directory suffix: ".assets"
+;; (setq mcg-org-download-default-image-width 800)
+;; (setq mcg-org-download-image-directory-suffix ".assets")
+
+;; Org Babel safety
+;; Default: ask before evaluating code blocks; do not evaluate blocks on export.
+;; (setq mcg-org-babel-confirm-evaluate t)
+;; (setq mcg-org-export-babel-evaluate nil)
+
+;; Org Babel languages
+;; Conservative defaults keep the executable surface small.
+;; Zig is controlled separately because this config defines a custom executor.
+;; (setq mcg-org-babel-load-languages
+;;       '((emacs-lisp . t)
+;;         (shell . t)
+;;         (python . t)
+;;         (js . t)
+;;         (css . t)
+;;         (org . t)))
+;; (setq mcg-org-babel-enable-zig t)
+;; (setq mcg-org-babel-zig-default-header-args
+;;       '((:results . "output")
+;;         (:exports . "both")))
+;; (setq mcg-org-babel-src-block-languages
+;;       '("emacs-lisp" "python" "shell" "zig" "js" "css" "org"))
+
+;; Jupyter Babel integration
+;; Default: nil. Requires the `jupyter` executable on PATH.
+;; When enabled, use jupyter-python blocks; plain python blocks keep using
+;; the built-in ob-python executor.
+;; (setq mcg-org-babel-enable-jupyter t)
+;; (setq mcg-org-babel-jupyter-default-header-args
+;;       '((:async . "yes")
+;;         (:session . "py")
+;;         (:kernel . "python3")))
+
+;; Extended Org Babel languages
+;; Add these only for projects that need the corresponding tools and trust model.
+;; (setq mcg-org-babel-load-languages
+;;       (append mcg-org-babel-load-languages
+;;               '((C . t)
+;;                 (dot . t)
+;;                 (plantuml . t)
+;;                 (sql . t))))
+;; (setq mcg-org-babel-src-block-languages
+;;       (append mcg-org-babel-src-block-languages
+;;               '("C" "dot" "plantuml" "sql")))
+
+;; Agenda calendar location (for sunrise/sunset)
+;; Defaults are near Beijing/Tianjin.
+;; (setq mcg-calendar-location-longitude 116.9962)
+;; (setq mcg-calendar-location-latitude 39.91)
+
+;; Agenda display and time grid
+;; Defaults keep the built-in MCG agenda layout.
+;; (setq mcg-org-agenda-use-time-grid t)
+;; (setq mcg-org-agenda-current-time-string "⏰------------now")
+;; (setq mcg-org-agenda-tags-column -80)
+;; (setq mcg-org-agenda-sticky t)
+;; (setq mcg-org-deadline-warning-days 3)
+
+;; Agenda custom commands
+;; Override this when you want a smaller or project-specific agenda menu.
+;; (setq mcg-org-agenda-custom-commands
+;;       '(("d" "Daily agenda and all TODOs"
+;;          ((agenda "" ((org-agenda-span 'day)))
+;;           (alltodo "" ((org-agenda-overriding-header "All TODOs")))))))
+
+#+end_src
+
+** Local Configuration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Local Configuration
+;;; ============================================================
+
+;; Machine-local settings and secrets should live in one file:
+;;
+;;   site-lisp/config/private/config.el
+;;
+;; That file is ignored by git and loaded automatically by the main init loader.
+;;
+;; Example private/config.el:
+;;
+;;   ;; -*- lexical-binding: t; -*-
+;;   (setq mcg-lsp-enable-inlay-hint t)
+;;   (mcg-org-set-storage-root "D:/workspaces/org")
+;;   (setq mcg-blog-base-directory "D:/workspaces/blog/mcge-blog")
+;;   (setq mcg-org-hugo-postdir "content-org")
+;;   (setq mcg-org-blog-capture-directory nil)
+;;
+;;   (setq mcg-tools-clutch-connections
+;;         `(;; PostgreSQL 连接示例
+;;           ("dev-pg" . (:backend pg
+;;                       :host "localhost"
+;;                       :port 5432
+;;                       :user "postgres"
+;;                       :database "mydb"
+;;                       :password ,(or (getenv "MCG_DEV_PG_PASSWORD")
+;;                                      (auth-source-pick-first-password
+;;                                       :host "localhost"
+;;                                       :user "postgres"))))
+;;           ("local-sqlite" . (:backend sqlite
+;;                              :database "~/.config/myapp/data.db"))))
+
+#+end_src
+
+** Provide
+
+#+begin_src emacs-lisp
+(provide 'private-config)
+;;; config.el ends here
+#+end_src

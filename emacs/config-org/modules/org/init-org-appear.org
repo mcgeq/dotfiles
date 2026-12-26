@@ -1,0 +1,77 @@
+#+TITLE: Org Appear Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-org-appear.el :lexical t
+
+* Org Appear Module
+
+Org Appear - inline display of org syntax.
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-org-appear.el --- Org Appear for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024-2026 MCG
+;; Author: mcge <mcgeq@outlook.com>
+;; Keywords: org, org-appear
+#+end_src
+
+** Require
+
+#+begin_src emacs-lisp
+;;; Code:
+
+(require 'core-lib)
+#+end_src
+
+** Configuration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Configuration
+;;; ============================================================
+
+(defcustom mcg-org-enable-org-appear t
+  "Whether to enable org-appear in Org buffers."
+  :type 'boolean
+  :group 'mcg-org)
+
+(defcustom mcg-org-appear-autoentities t
+  "Whether org-appear reveals entity source when the cursor enters it."
+  :type 'boolean
+  :group 'mcg-org)
+
+(defcustom mcg-org-appear-inside-latex t
+  "Whether org-appear reveals LaTeX fragments when the cursor enters them."
+  :type 'boolean
+  :group 'mcg-org)
+
+(defun mcg-org-appear-enable ()
+  "Enable org-appear in the current buffer."
+  (org-appear-mode 1))
+
+(defun mcg--setup-org-appear ()
+  "Set up org-appear."
+  (with-eval-after-load 'org
+    (when (and mcg-org-enable-org-appear
+               (mcg-require-extension "org-appear" t))
+      (setq org-appear-autosubmarkers t
+            org-appear-autolinks t
+            org-appear-autoentities mcg-org-appear-autoentities
+            org-appear-inside-latex mcg-org-appear-inside-latex)
+      (add-hook 'org-mode-hook #'mcg-org-appear-enable)
+      (mcg-log "Org appear configured"))))
+#+end_src
+
+** Initialize
+
+#+begin_src emacs-lisp
+(mcg--setup-org-appear)
+#+end_src
+
+** Provide
+
+#+begin_src emacs-lisp
+(provide 'init-org-appear)
+;;; init-org-appear.el ends here
+#+end_src

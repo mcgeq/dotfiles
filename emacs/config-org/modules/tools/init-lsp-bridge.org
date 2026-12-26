@@ -1,0 +1,559 @@
+#+TITLE: LSP Bridge Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-lsp-bridge.el :lexical t
+
+* LSP Bridge Module
+
+** File Header
+
+#+begin_src emacs-lisp
+  ;;; init-lsp-bridge.el --- LSP configuration -*- lexical-binding: t; -*-
+
+  ;;; Commentary:
+  ;; Configure lsp-bridge from git submodule:
+  ;; emacs/site-lisp/extensions/lsp/lsp-bridge
+
+  ;;; Code:
+
+  (require 'core-lib)
+  (require 'cl-lib)
+
+#+end_src
+
+** Variables
+
+#+begin_src emacs-lisp
+  ;;; ============================================================
+  ;;; Variables
+  ;;; ============================================================
+
+  (defvar mcg-lsp-user-langserver-dir nil
+    "User custom LSP server configuration directory.")
+
+  (defvar mcg-lsp-user-multiserver-dir nil
+    "User custom multi-server configuration directory.")
+
+  ;; Defined in lsp-bridge.el; declared here so byte compilation stays quiet.
+  (defvar lsp-bridge--before-change-begin-pos)
+  (defvar lsp-bridge--before-change-end-pos)
+  ;; Defined in acm-backend-capf.el; declared here for byte compilation
+  ;; and for the dynamic binding used by `mcg-lsp--acm-capf-candidates'.
+  (defvar acm-backend-capf-mode-list)
+  (defvar acm-enable-capf)
+
+#+end_src
+
+** Custom Options
+
+#+begin_src emacs-lisp
+  (defcustom mcg-lsp-enable-with-tramp nil
+    "Whether lsp-bridge should be enabled for TRAMP buffers.
+  When non-nil, lsp_bridge.py must already be deployed and started on
+  the remote host."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-completion-in-string nil
+    "Whether lsp-bridge completion pops up inside all string literals.
+  When nil, file types in `lsp-bridge-completion-in-string-file-types'
+  and string interpolation still allow completion."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-completion-in-minibuffer nil
+    "Whether lsp-bridge completion is enabled in minibuffers."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-document-highlight t
+    "Whether lsp-bridge highlights the same symbol in the current document."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-breadcrumb nil
+    "Whether lsp-bridge shows a symbol breadcrumb in the header line.
+Off by default because the mode line already shows the current
+function via `which-function-mode'; enable this only when the full
+symbol path is worth an extra top line."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-inlay-hint nil
+    "Whether lsp-bridge inlay hints are enabled."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-auto-format-code nil
+    "Whether lsp-bridge should auto-format code after LSP edits.
+Keep this disabled by default so formatting is owned by `mcg-format'."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-org-babel nil
+    "Whether lsp-bridge should enable LSP support for Org Babel blocks."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-enable-biome nil
+    "Use biome with web."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-python-server "ty"
+    "Python LSP server choice.
+Options: \"ty\" (ty + ruff), \"basedpyright\" (basedpyright + ruff).
+Can be overridden in private/config.el."
+    :type 'string
+    :group 'mcg)
+
+  (defcustom mcg-lsp-backfill-idle-delay 0.8
+    "Idle delay before attaching lsp-bridge to already-open buffers.
+
+  lsp-bridge loads idly.  Buffers opened before it loads (for example
+  the file passed on the command line) already ran their major mode hook,
+  so `global-lsp-bridge-mode' never sees them.  After loading finishes,
+  matching buffers are revisited after this idle delay."
+    :type 'number
+    :group 'mcg)
+
+#+end_src
+
+** Unified Keybindings
+
+*** Keymap Definition
+
+#+begin_src emacs-lisp
+  ;;; ============================================================
+  ;;; Unified Keybindings
+  ;;; ============================================================
+
+  (defvar mcg-lsp-keymap
+    '(;; Navigation
+      ("M-." . lsp-bridge-find-def)
+      ("M-," . lsp-bridge-find-def-return)
+      ("M-?" . lsp-bridge-find-references)
+
+      ;; Documentation
+      ("C-h ." . lsp-bridge-lookup-documentation)
+      ("C-h ," . lsp-bridge-show-signature)
+
+      ;; Refactoring
+      ("C-c r r" . lsp-bridge-rename)
+      ("C-c r a" . lsp-bridge-code-action)
+      ("C-c r f" . mcg-format-buffer)
+      ("C-c r h" . lsp-bridge-toggle-document-highlight)
+
+      ;; Diagnostics (M-g prefix - standard Emacs "goto" prefix)
+      ("M-g n" . lsp-bridge-diagnostic-jump-next)
+      ("M-g p" . lsp-bridge-diagnostic-jump-prev)
+      ("M-g l" . lsp-bridge-diagnostic-list)
+
+      ;; Workspace
+      ("C-c r s" . lsp-bridge-workspace-list-symbols))
+
+    "Unified LSP keybindings mapping.
+  All LSP-enabled language modes use the same keybindings:
+  - M-. Jump to definition
+  - M-, Return
+  - M-? Find references
+  - C-c r r Rename
+  - C-c r f Format
+  - C-c r h Toggle document highlight
+  - C-c f H LSP Help")
+
+#+end_src
+
+*** Keybindings Setup Function
+
+#+begin_src emacs-lisp
+  (defun mcg-lsp-setup-keybindings ()
+    "Setup unified LSP keybindings in `lsp-bridge-mode-map'.
+  This function is called in lsp-bridge-mode-hook; bindings live in the
+  minor mode map so they stay active exactly while `lsp-bridge-mode' is on
+  and are recorded by the keybinding registry."
+    (when (boundp 'lsp-bridge-mode-map)
+      (dolist (binding mcg-lsp-keymap)
+        (mcg-bind-key (car binding) (cdr binding) "tools/lsp-bridge"
+                      lsp-bridge-mode-map))))
+
+  (defun mcg-lsp-format-and-save-after-format (_filename _edits)
+    "格式化完成后自动保存 buffer，兼容 auto-save 插件。"
+    (when (and (buffer-file-name)
+               (lsp-bridge-has-lsp-server-p)
+               ;; 只有在 idle 触发时才自动保存（不是手动保存）
+               (not (eq last-command 'save-buffer)))
+      ;; 延迟一点时间再保存，让格式化完成
+      (run-with-idle-timer 0.5 nil
+                           (lambda ()
+                             (when (buffer-modified-p)
+                               (auto-save-save-buffer))))))
+
+#+end_src
+
+** UI Helpers
+
+#+begin_src emacs-lisp
+  (defun mcg-lsp--try-enable-breadcrumb (buffer attempts)
+    "Enable breadcrumb in BUFFER once its bridge is ready.
+  Retry at most ATTEMPTS times while `lsp-bridge-mode' stays active."
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (when (and mcg-lsp-enable-breadcrumb
+                   lsp-bridge-mode
+                   (not lsp-bridge-breadcrumb-mode)
+                   (not (minibufferp))
+                   (fboundp 'lsp-bridge-breadcrumb-mode))
+          (if (and (fboundp 'lsp-bridge-call-file-api-p)
+                   (lsp-bridge-call-file-api-p))
+              (lsp-bridge-breadcrumb-mode 1)
+            (when (> attempts 0)
+              (run-with-idle-timer
+               0.5 nil #'mcg-lsp--try-enable-breadcrumb
+               buffer (1- attempts))))))))
+
+  (defun mcg-lsp-setup-breadcrumb ()
+    "Schedule lsp-bridge breadcrumb UI in programming buffers.
+  Breadcrumb activation is delayed until the bridge process and language
+  server are ready, because `lsp-bridge-mode-hook' runs before startup."
+    (when (and mcg-lsp-enable-breadcrumb
+               (not (minibufferp))
+               (not (derived-mode-p 'org-mode 'markdown-mode 'text-mode))
+               (fboundp 'lsp-bridge-breadcrumb-mode))
+      (mcg-lsp--try-enable-breadcrumb (current-buffer) 20)))
+
+  (defun mcg-lsp--record-search-words-change (begin end)
+    "Record change positions for the search-words backend.
+  `lsp-bridge-monitor-before-change' only records positions when the
+  buffer has a supported language server.  `lsp-bridge-search-words-update'
+  needs them in every `lsp-bridge-mode' buffer, including Org files and
+  modes whose server is not running yet, otherwise the Python side raises
+  on the nil positions and never indexes the buffer's words."
+    (when (bound-and-true-p lsp-bridge-mode)
+      (save-restriction
+        (widen)
+        (setq-local lsp-bridge--before-change-begin-point begin)
+        (setq-local lsp-bridge--before-change-end-point end)
+        (setq-local lsp-bridge--before-change-begin-pos
+                    (lsp-bridge--point-position begin))
+        (setq-local lsp-bridge--before-change-end-pos
+                    (lsp-bridge--point-position end)))))
+
+  (defun mcg-lsp--update-search-words-in-org (begin end _length)
+    "Sync Org buffer words with the search-words backend.
+  Upstream skips `lsp-bridge-search-words-update' in `org-mode' because
+  it positions Org Babel src blocks specially.  Org Babel support is off
+  here, so index the whole Org buffer to make its words completable."
+    (when (and (bound-and-true-p lsp-bridge-mode)
+               (derived-mode-p 'org-mode)
+               (not (bound-and-true-p lsp-bridge-revert-buffer-flag))
+               lsp-bridge--before-change-begin-pos
+               lsp-bridge--before-change-end-pos
+               (fboundp 'lsp-bridge-search-words-update)
+               (lsp-bridge-process-live-p))
+      (lsp-bridge-search-words-update
+       lsp-bridge--before-change-begin-pos
+       lsp-bridge--before-change-end-pos
+       (buffer-substring-no-properties begin end))))
+
+  (defun mcg-lsp--index-buffer-words ()
+    "Send the current buffer content to the search-words backend.
+  Upstream only indexes files that were open when the bridge process
+  started, so a file opened later has no words until it is edited.  The
+  zero-width change makes Python fetch the full buffer content when the
+  buffer is unknown, and is a no-op for an already indexed buffer."
+    (when (and (bound-and-true-p lsp-bridge-mode)
+               (lsp-bridge-process-live-p)
+               (fboundp 'lsp-bridge-call-async))
+      (lsp-bridge-call-async
+       "search_file_words_change_buffer"
+       (substring-no-properties (buffer-name))
+       (list :line 0 :character 0)
+       (list :line 0 :character 0)
+       "")))
+
+  (defun mcg-lsp--try-index-buffer-words (buffer attempts)
+    "Index BUFFER words once the bridge process is ready, retrying ATTEMPTS times."
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (when (bound-and-true-p lsp-bridge-mode)
+          (if (lsp-bridge-process-live-p)
+              (mcg-lsp--index-buffer-words)
+            (when (> attempts 0)
+              (run-with-idle-timer
+               0.5 nil #'mcg-lsp--try-index-buffer-words
+               buffer (1- attempts))))))))
+
+  (defun mcg-lsp-setup-search-words ()
+    "Make current-buffer words available in lsp-bridge completion."
+    (add-hook 'after-change-functions
+              #'mcg-lsp--update-search-words-in-org nil t)
+    (mcg-lsp--try-index-buffer-words (current-buffer) 20))
+
+  (defun mcg-lsp--strip-acm-candidate-properties (candidate)
+    "Return CANDIDATE plist with text properties removed from strings.
+  `completion-all-completions' attaches faces such as
+  `completions-common-part' to labels returned by CAPFs.  ACM expects
+  plain labels; otherwise the faces leak into menu rendering and get
+  inserted into the buffer when the candidate is completed."
+    (let (result)
+      (while candidate
+        (let* ((key (pop candidate))
+               (value (pop candidate))
+               (value (if (stringp value)
+                          (substring-no-properties value)
+                        value)))
+          (push key result)
+          (push value result)))
+      (nreverse result)))
+
+  (defun mcg-lsp--acm-capf-candidates (orig-fun keyword)
+    "Run acm's CAPF backend in suitable lsp-bridge buffers.
+  Upstream restricts CAPF completion to `acm-backend-capf-mode-list'.
+  Include the current `lsp-bridge-mode' buffer, skipping empty input so
+  a CAPF like `cape-dabbrev' cannot return every word in the buffer, and
+  skipping modes already served by acm's dedicated Elisp backend.  Strip
+  text properties from returned candidates before handing them to acm."
+    (cond
+     ((not (bound-and-true-p lsp-bridge-mode))
+      (funcall orig-fun keyword))
+     ((or (string-empty-p keyword)
+          (derived-mode-p 'emacs-lisp-mode
+                          'lisp-interaction-mode
+                          'ielm-mode))
+      nil)
+     (t
+      (let ((acm-backend-capf-mode-list
+             (cons major-mode acm-backend-capf-mode-list)))
+        (mapcar #'mcg-lsp--strip-acm-candidate-properties
+                (funcall orig-fun keyword))))))
+
+  (defun mcg-lsp--acm-dedupe-candidates (candidates)
+    "Remove later ACM candidates whose labels duplicate an earlier one."
+    (if (not (listp candidates))
+        candidates
+      (let (seen result)
+        (dolist (candidate candidates (nreverse result))
+          (let ((label (plist-get candidate :label)))
+            (unless (member label seen)
+              (push label seen)
+              (push candidate result)))))))
+
+  (defun mcg-lsp--hook-mode (hook)
+    "Return the mode symbol for mode HOOK, or nil."
+    (let ((name (symbol-name hook)))
+      (when (string-suffix-p "-hook" name)
+        (intern (string-remove-suffix "-hook" name)))))
+
+  (defun mcg-lsp--buffer-lsp-capable-p ()
+    "Return non-nil when the current buffer's major mode has an LSP hook."
+    (let ((modes (delq nil
+                       (mapcar #'mcg-lsp--hook-mode
+                               (append lsp-bridge-default-mode-hooks
+                                       acm-backend-capf-mode-hooks)))))
+      (and modes (apply #'derived-mode-p modes))))
+
+  (defun mcg-lsp--backfill-buffer (buffer)
+    "Enable lsp-bridge in BUFFER when it was opened before loading."
+    (when (buffer-live-p buffer)
+      (with-current-buffer buffer
+        (when (and (not (minibufferp))
+                   (not (bound-and-true-p lsp-bridge-mode))
+                   (fboundp 'lsp-bridge-mode)
+                   (mcg-lsp--buffer-lsp-capable-p)
+                   (cl-every
+                    (lambda (pred)
+                      (lsp-bridge-check-predicate pred "mcg-lsp-backfill"))
+                    lsp-bridge-enable-predicates))
+          (lsp-bridge-mode 1)
+          (mcg-log "Backfilled lsp-bridge in %s" (buffer-name))))))
+
+  (defun mcg-lsp--schedule-open-buffers ()
+    "Schedule lsp-bridge attachment for already-open matching buffers."
+    (run-with-idle-timer
+     mcg-lsp-backfill-idle-delay nil
+     (lambda ()
+       (dolist (buffer (buffer-list))
+         (mcg-lsp--backfill-buffer buffer)))))
+
+  (defun mcg--lsp-apply-theme-faces (&rest _)
+    "Re-apply MCG's lsp-bridge face overrides after a theme changes."
+    (when (facep 'lsp-bridge-document-highlight-face)
+      ;; The upstream face hardcodes a dark gray background; inherit the
+      ;; theme's `highlight' face instead so the overlay follows light/dark themes.
+      (set-face-attribute 'lsp-bridge-document-highlight-face nil
+                          :inherit 'highlight
+                          :background 'unspecified)))
+
+#+end_src
+
+** Setup
+
+#+begin_src emacs-lisp
+(defun mcg--setup-lsp-bridge ()
+  "Setup lsp-bridge with robust fallback."
+  (let ((lsp-bridge-path (or (mcg-extension-path "lsp-bridge")
+                             (expand-file-name
+                              "site-lisp/extensions/lsp/lsp-bridge"
+                              mcg-emacs-dir))))
+    (if (not (file-directory-p lsp-bridge-path))
+        (error "lsp-bridge path not found: %s" lsp-bridge-path)
+      (add-to-list 'load-path lsp-bridge-path)
+      (let ((acm-path (expand-file-name "acm" lsp-bridge-path)))
+        (when (file-directory-p acm-path)
+          (add-to-list 'load-path acm-path)))
+      ;; lsp-bridge has a hard dependency on markdown-mode.
+      (mcg-require-extension "markdown-mode")
+      ;; The custom mode line renders lsp-bridge status itself, so opt out of
+      ;; upstream's generic mode-line entry before it is added at load time.
+      (setq lsp-bridge-enable-mode-line nil)
+      (if (require 'lsp-bridge nil t)
+          (progn
+            ;; Load acm-terminal in terminal (non-graphical environment)
+            (unless (display-graphic-p)
+              (mcg-require-extension 'acm-terminal t))
+
+            ;; ===== Basic Options =====
+            (setq lsp-bridge-enable-with-tramp mcg-lsp-enable-with-tramp)
+            (setq lsp-bridge-enable-inlay-hint mcg-lsp-enable-inlay-hint)
+            (setq lsp-bridge-enable-completion-in-string mcg-lsp-enable-completion-in-string)
+            (setq lsp-bridge-enable-completion-in-minibuffer mcg-lsp-enable-completion-in-minibuffer)
+            (setq lsp-bridge-enable-org-babel mcg-lsp-enable-org-babel)
+            (setq lsp-bridge-enable-auto-format-code mcg-lsp-enable-auto-format-code)
+            ;; Use the installed neocmakelsp; the upstream default
+            ;; cmake-language-server is not installed on this system.
+            ;; lsp-bridge bundles neocmakelsp with "--stdio", but
+            ;; neocmakelsp 0.12+ requires the "stdio" subcommand;
+            ;; langservers/neocmakelsp.json overrides the command.
+            (setq lsp-bridge-cmake-lsp-server "neocmakelsp")
+
+            ;; Optional snippet backend - only enable if yasnippet is already loaded
+            ;; (init-yasnippet.el handles the initial configuration)
+            (when (featurep 'yasnippet)
+              (yas-global-mode 1))
+
+            ;; Zig uses its own deferred startup path so opening .zig files
+            ;; can render first and attach zls shortly after idle.
+            (setq lsp-bridge-default-mode-hooks
+                  (delq 'zig-mode-hook
+                        (delq 'zig-ts-mode-hook
+                              lsp-bridge-default-mode-hooks)))
+
+            ;; Set custom server directories
+            (when mcg-lsp-user-langserver-dir
+              (setq lsp-bridge-user-langserver-dir mcg-lsp-user-langserver-dir))
+            (when mcg-lsp-user-multiserver-dir
+              (setq lsp-bridge-user-multiserver-dir mcg-lsp-user-multiserver-dir))
+
+            ;; ===== Diagnostics Settings =====
+            (setq lsp-bridge-enable-diagnostics t)
+            (setq lsp-bridge-enable-hover-diagnostic t)
+            (setq lsp-bridge-code-action-enable-popup-tip t)
+
+            ;; ===== Completion Settings =====
+            (setq lsp-bridge-enable-search-words t)
+            (setq acm-backend-lsp-enable-auto-import t)
+            ;; Workspace symbols are fetched on every completion request and
+            ;; flood the popup with unrelated project symbols; keep them out
+            ;; of completion and use `C-c r s' (`lsp-bridge-workspace-list-symbols')
+            ;; when searching the workspace is intended.
+            (setq acm-enable-lsp-workspace-symbol nil)
+            ;; Upstream `acm-mode-map' binds both [tab] and TAB to
+            ;; `acm-complete'.  The [tab] event binding shadows yasnippet's
+            ;; overlay keymap in GUI frames, so Tab selects a completion instead
+            ;; of moving to the next snippet field.  Dropping [tab] lets
+            ;; `function-key-map' translate it to TAB: acm-complete outside
+            ;; snippets, `yas-next-field-or-maybe-expand' inside a snippet.
+            (define-key acm-mode-map [tab] nil)
+            (setq acm-backend-lsp-match-mode "fuzzy")
+            (setq acm-enable-preview t)
+            ;; Let CAPF backends (notably `cape-dabbrev' added by the cape
+            ;; module) contribute candidates to the acm popup.  The advice
+            ;; installed below extends CAPF completion to lsp-bridge buffers
+            ;; and removes duplicate labels.
+            (setq acm-enable-capf t)
+            ;; Disable ACM backends that are unused or unavailable in this setup.
+            (setq acm-enable-tabnine nil)
+            (setq acm-enable-ctags nil)
+            (setq acm-enable-telega nil)
+
+            ;; ===== New UI Features =====
+            (setq lsp-bridge-enable-document-highlight mcg-lsp-enable-document-highlight)
+            (setq lsp-bridge-breadcrumb-separator
+                  (propertize " › " 'face 'shadow))
+            (mcg--lsp-apply-theme-faces)
+            (add-hook 'enable-theme-functions #'mcg--lsp-apply-theme-faces)
+
+            ;; 方案C: 格式化后自动保存 (兼容 auto-save 插件)
+            ;; 在格式化完成后自动保存 buffer
+            (if mcg-lsp-enable-auto-format-code
+                (unless (advice-member-p #'mcg-lsp-format-and-save-after-format
+                                         'lsp-bridge-format--update)
+                  (advice-add 'lsp-bridge-format--update :after #'mcg-lsp-format-and-save-after-format))
+              (when (advice-member-p #'mcg-lsp-format-and-save-after-format
+                                     'lsp-bridge-format--update)
+                (advice-remove 'lsp-bridge-format--update
+                               #'mcg-lsp-format-and-save-after-format)))
+
+            ;; Multi-server configuration for TypeScript/JavaScript
+            (when mcg-lsp-enable-biome
+              (setq lsp-bridge-multi-lang-server-extension-list
+                    (cl-remove-if (lambda (item)
+                                    (member (car item) '("ts" "tsx" "js" "jsx" "vue")))
+                                  lsp-bridge-multi-lang-server-extension-list))
+              (add-to-list 'lsp-bridge-multi-lang-server-extension-list '("ts" . "typescript_biome"))
+              (add-to-list 'lsp-bridge-multi-lang-server-extension-list '("tsx" . "typescriptreact_biome"))
+              (add-to-list 'lsp-bridge-multi-lang-server-extension-list '("js" . "javascript_biome"))
+              (add-to-list 'lsp-bridge-multi-lang-server-extension-list '("jsx" . "javascript_biome"))
+              (add-to-list 'lsp-bridge-multi-lang-server-extension-list '("vue" . "vue_full")))
+            ;; Multi-server configuration for Python
+            (when (member mcg-lsp-python-server '("ty" "basedpyright"))
+              (setq lsp-bridge-multi-lang-server-extension-list
+                    (cl-remove-if (lambda (item)
+                                    (member (car item) '("py" "pyw")))
+                                  lsp-bridge-multi-lang-server-extension-list))
+              (add-to-list 'lsp-bridge-multi-lang-server-extension-list
+                           (cons "py" (concat mcg-lsp-python-server "_ruff")))
+              (add-to-list 'lsp-bridge-multi-lang-server-extension-list
+                           (cons "pyw" (concat mcg-lsp-python-server "_ruff"))))
+
+            ;; Setup keybindings and UI hooks before starting global mode.
+            (add-hook 'lsp-bridge-mode-hook #'mcg-lsp-setup-keybindings)
+            (add-hook 'lsp-bridge-mode-hook #'mcg-lsp-setup-breadcrumb)
+            (add-hook 'lsp-bridge-mode-hook #'mcg-lsp-setup-search-words)
+            (unless (advice-member-p #'mcg-lsp--record-search-words-change
+                                     'lsp-bridge-monitor-before-change)
+              (advice-add 'lsp-bridge-monitor-before-change :after
+                          #'mcg-lsp--record-search-words-change))
+            (when (fboundp 'acm-backend-capf-candiates)
+              (unless (advice-member-p #'mcg-lsp--acm-capf-candidates
+                                       'acm-backend-capf-candiates)
+                (advice-add 'acm-backend-capf-candiates :around
+                            #'mcg-lsp--acm-capf-candidates)))
+            (when (fboundp 'acm-update-candidates)
+              (unless (advice-member-p #'mcg-lsp--acm-dedupe-candidates
+                                       'acm-update-candidates)
+                (advice-add 'acm-update-candidates :filter-return
+                            #'mcg-lsp--acm-dedupe-candidates)))
+
+            (global-lsp-bridge-mode)
+            ;; Catch buffers whose mode hook ran before this module loaded.
+            (mcg-lsp--schedule-open-buffers)
+            (mcg-log "lsp-bridge configured"))
+        (error "Failed to load lsp-bridge from %s" lsp-bridge-path)))))
+#+end_src
+
+** Initialize
+
+#+begin_src emacs-lisp
+  ;; Set default custom server directories
+  (setq mcg-lsp-user-langserver-dir (expand-file-name "langservers" mcg-emacs-dir))
+  (setq mcg-lsp-user-multiserver-dir (expand-file-name "multiservers" mcg-emacs-dir))
+  (mcg--setup-lsp-bridge)
+#+end_src
+
+** Provide
+
+#+begin_src emacs-lisp
+(provide 'init-lsp-bridge)
+;;; init-lsp-bridge.el ends here
+#+end_src

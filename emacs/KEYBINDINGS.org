@@ -1,0 +1,404 @@
+#+title: KEYBINDINGS Reference
+#+language: en
+
+Chinese version: [[file:KEYBINDINGS.zh-CN.org][KEYBINDINGS.zh-CN.org]]
+
+This file is generated from the keybinding registry by =make keybindings=.
+Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.
+
+* Scope
+- Global bindings are registered through the central keybinding registry.
+- Mode-local bindings only work when their major/minor mode is active.
+- Some idle modules expose lazy command entries, so a key is usable before
+  the module itself finishes loading.
+- This reference keeps global and mode-local bindings separate on purpose.
+
+* Global Bindings
+
+** Basic Editing
+| Key | Command | Source |
+|-----+---------+--------|
+| <end> | mwim-end-of-line-or-code | editor/mwim |
+| <home> | mwim-beginning-of-line-or-code | editor/mwim |
+| <remap> <comment-dwim> | mcg/comment-or-uncomment | editor/defaults |
+| C-a | mwim-beginning | editor/mwim |
+| C-c w | mcg-window-map | editor/defaults |
+| C-e | mwim-end | editor/mwim |
+| M-O | mcg/open-line-above | editor/defaults |
+| M-k | kill-whole-line | editor/defaults |
+| M-o | mcg/open-line-below | editor/defaults |
+
+** Consult / Minibuffer
+| Key | Command | Source |
+|-----+---------+--------|
+| <remap> <describe-bindings> | embark-bindings | completion/embark |
+| C-. | embark-act | completion/embark |
+| C-; | embark-dwim | completion/embark |
+| C-M-# | consult-register | completion/consult |
+| C-c b | mcg-consult-buffer-map | completion/consult |
+| C-c s | mcg-search-map | completion/consult |
+| C-c s i | consult-imenu | completion/consult |
+| C-c s l | consult-line | completion/consult |
+| C-c s o | consult-outline | completion/consult |
+| C-c s r | consult-ripgrep | completion/consult |
+| C-c x | consult-mode-command | completion/consult |
+| C-s | consult-line | completion/consult |
+| C-x 4 b | consult-buffer-other-window | completion/consult |
+| C-x 5 b | consult-buffer-other-frame | completion/consult |
+| C-x M-: | consult-complex-command | completion/consult |
+| C-x b | consult-buffer | completion/consult |
+| C-x p b | consult-project-buffer | completion/consult |
+| C-x r b | consult-bookmark | completion/consult |
+| M-# | consult-register-load | completion/consult |
+| M-' | consult-register-store | completion/consult |
+| M-A | marginalia-cycle | completion/marginalia |
+| M-g I | consult-imenu-multi | completion/consult |
+| M-g M-g | consult-goto-line | completion/consult |
+| M-g g | consult-goto-line | completion/consult |
+| M-g i | consult-imenu | completion/consult |
+| M-g k | consult-global-mark | completion/consult |
+| M-g m | consult-mark | completion/consult |
+| M-g o | consult-outline | completion/consult |
+| M-s G | consult-git-grep | completion/consult |
+| M-s L | consult-line-multi | completion/consult |
+| M-s f | consult-find | completion/consult |
+| M-s g | consult-grep | completion/consult |
+| M-s k | consult-keep-lines | completion/consult |
+| M-s l | consult-line | completion/consult |
+| M-s r | consult-ripgrep | completion/consult |
+| M-s u | consult-focus-lines | completion/consult |
+| M-y | consult-yank-pop | completion/consult |
+
+** Buffers / Files
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c b i | ibuffer | editor/ibuffer |
+| C-c b p | mcg/ibuffer-project | editor/ibuffer |
+| C-c d | dirvish | editor/dirvish |
+| C-c e | dirvish-side | editor/dirvish |
+| C-c p | mcg-project-map | tools/project |
+| C-c p . | mcg/project-root | tools/project |
+| C-c p b | mcg/project-switch-buffer | tools/project |
+| C-c p c | mcg/project-build | tools/project |
+| C-c p d | mcg/project-dired | tools/project |
+| C-c p e | mcg/project-eshell | tools/project |
+| C-c p f | mcg/project-find-file | tools/project |
+| C-c p k | mcg/project-kill-buffers | tools/project |
+| C-c p p | mcg/project-switch | tools/project |
+| C-c p r | mcg/project-replace | tools/project |
+| C-c p s | mcg/project-search | tools/project |
+| C-c p t | mcg/project-test | tools/project |
+| C-x C-b | ibuffer | editor/ibuffer |
+
+** Build / Git
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c c | mcg-compile-map | tools/compile |
+| C-c c R | mcg-compile-run | tools/compile |
+| C-c c b | mcg-compile-build | tools/compile |
+| C-c c c | mcg-compile | tools/compile |
+| C-c c r | mcg-recompile | tools/compile |
+| C-c c t | mcg-compile-test | tools/compile |
+| C-c g ? | mcg/magit-menu | tools/magit |
+| C-c g P | magit-pull | tools/magit |
+| C-c g b b | magit-branch-create | tools/magit |
+| C-c g b d | magit-branch-delete | tools/magit |
+| C-c g b r | magit-branch-rename | tools/magit |
+| C-c g f | magit-file-dispatch | tools/magit |
+| C-c g l | magit-log | tools/magit |
+| C-c g m a | magit-submodule-add | tools/magit |
+| C-c g m r | magit-submodule-remove | tools/magit |
+| C-c g m u | magit-submodule-update | tools/magit |
+| C-c g p | magit-push | tools/magit |
+| C-x M-g | magit-dispatch | tools/magit |
+| C-x M-j | majutsu | tools/majutsu |
+| C-x g | magit-status | tools/magit |
+| M-g e | mcg-compile-errors | tools/compile |
+
+** Search
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c s , | color-rg-search-input-in-current-file | tools/color-rg |
+| C-c s . | color-rg-search-symbol-in-current-file | tools/color-rg |
+| C-c s G | mcg/color-rg-search-project | tools/color-rg |
+| C-c s O | mcg/color-rg-search-in-org-directory | tools/color-rg |
+| C-c s S | mcg/color-rg-search-symbol-in-project | tools/color-rg |
+| C-c s T | mcg/hl-todo-search-project | editor/hl-todo |
+| C-c s b | blink-search | tools/blink-search |
+| C-c s c | mcg/color-rg-search-in-config | tools/color-rg |
+| C-c s d | mcg/blink-search-grep-current-dir | tools/blink-search |
+| C-c s g | color-rg-search-input | tools/color-rg |
+| C-c s p | mcg/blink-search-project-root | tools/blink-search |
+| C-c s s | color-rg-search-symbol | tools/color-rg |
+| C-c s t | mcg/color-rg-search-project-with-type | tools/color-rg |
+
+** Diagnostics / Help / Appearance
+| Key | Command | Source |
+|-----+---------+--------|
+| <remap> <describe-command> | mcg-help-describe-command | enhance/help |
+| <remap> <describe-function> | mcg-help-describe-function | enhance/help |
+| <remap> <describe-key> | mcg-help-describe-key | enhance/help |
+| <remap> <describe-symbol> | mcg-help-describe-symbol | enhance/help |
+| <remap> <describe-variable> | mcg-help-describe-variable | enhance/help |
+| C-c T | mcg-ui-switch-theme | ui/theme |
+| C-c h | mcg-help-map | enhance/help |
+| C-c h . | mcg-help-describe-at-point | enhance/help |
+| C-c k | mcg-keybindings | enhance/etaf-keys |
+| C-c l | mcg-diagnostics-map | tools/diagnostics |
+| C-c l N | mcg-diagnostics-previous | tools/diagnostics |
+| C-c l b | mcg-diagnostics-show-buffer | tools/diagnostics |
+| C-c l l | mcg-diagnostics-list | tools/diagnostics |
+| C-c l m | mcg-diagnostics-toggle-flymake | tools/diagnostics |
+| C-c l n | mcg-diagnostics-next | tools/diagnostics |
+| C-c l p | mcg-diagnostics-project | tools/diagnostics |
+| C-c l s | mcg-diagnostics-start | tools/diagnostics |
+| C-c r F | mcg-format-toggle-on-save | editor/format |
+| C-c r f | mcg-format-buffer | editor/format |
+| C-h K | describe-keymap | enhance/help |
+| C-h f | mcg-help-describe-function | enhance/help |
+| C-h k | mcg-help-describe-key | enhance/help |
+| C-h o | mcg-help-describe-symbol | enhance/help |
+| C-h v | mcg-help-describe-variable | enhance/help |
+| M-g f | mcg-diagnostics-list | tools/diagnostics |
+
+** Configuration
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c f | mcg-config-map | core/config |
+
+** Tabs / Undo
+| Key | Command | Source |
+|-----+---------+--------|
+| C-/ | vundo | editor/vundo |
+| C-? | undo-redo | editor/vundo |
+| C-c t f | sort-tab-select-first-tab | tools/sort-tab |
+| C-c t k | sort-tab-close-current-tab | tools/sort-tab |
+| C-c t l | sort-tab-select-last-tab | tools/sort-tab |
+| C-c t n | sort-tab-select-next-tab | tools/sort-tab |
+| C-c t o | sort-tab-close-other-tabs | tools/sort-tab |
+| C-c t p | sort-tab-select-prev-tab | tools/sort-tab |
+| C-c u | vundo | editor/vundo |
+| C-x u | vundo | editor/vundo |
+| M-7 | sort-tab-select-prev-tab | tools/sort-tab |
+| M-8 | sort-tab-select-next-tab | tools/sort-tab |
+
+** Clutch
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c q ? | clutch-dispatch | tools/clutch |
+| C-c q R | clutch-recent | tools/clutch |
+| C-c q c | clutch-query-console | tools/clutch |
+| C-c q j | clutch-jump | tools/clutch |
+| C-c q s | clutch-show-schema | tools/clutch |
+| C-c q t | clutch-list-tables | tools/clutch |
+
+** Input
+| Key | Command | Source |
+|-----+---------+--------|
+| C-\ | mcg/toggle-pyim | tools/pyim |
+
+** Org
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c n a | org-agenda | org/capture |
+| C-c n c | org-capture | org/capture |
+| C-c n l | org-store-link | org/capture |
+| C-c n t | org-todo-list | org/capture |
+
+** Other
+| Key | Command | Source |
+|-----+---------+--------|
+| M-g c | avy-goto-char | completion/avy |
+| M-g t | avy-goto-char-timer | completion/avy |
+| M-g w | avy-goto-word-1 | completion/avy |
+
+* Mode-local Bindings
+
+** C/C++
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c C-c b | mcg/cpp-build | lang/cpp |
+| C-c C-c c | mcg/cpp-clean | lang/cpp |
+| C-c C-c r | mcg/cpp-run | lang/cpp |
+| C-c C-c t | mcg/cpp-test | lang/cpp |
+| C-c C-f | mcg-format-buffer | lang/cpp |
+| C-c C-r | mcg/cpp-run | lang/cpp |
+
+** Consult Buffer
+| Key | Command | Source |
+|-----+---------+--------|
+| m | consult-bookmark | completion/consult |
+| r | consult-recent-file | completion/consult |
+
+** Dashboard
+| Key | Command | Source |
+|-----+---------+--------|
+| <return> | mcg-dashboard-open-entry | ui/dashboard |
+| RET | mcg-dashboard-open-entry | ui/dashboard |
+| g | mcg-dashboard-revert | ui/dashboard |
+| p | project-switch-project | ui/dashboard |
+| q | quit-window | ui/dashboard |
+| r | recentf-open-files | ui/dashboard |
+| s | mcg-dashboard-search | ui/dashboard |
+
+** Dired
+| Key | Command | Source |
+|-----+---------+--------|
+| M-o | dired-omit-mode | editor/dirvish |
+
+** Dirvish
+| Key | Command | Source |
+|-----+---------+--------|
+| * | dirvish-mark-menu | editor/dirvish |
+| ; | dired-up-directory | editor/dirvish |
+| <mouse-1> | dirvish-subtree-toggle-or-open | editor/dirvish |
+| <mouse-2> | dired-mouse-find-file-other-window | editor/dirvish |
+| <mouse-3> | dired-mouse-find-file | editor/dirvish |
+| ? | dirvish-dispatch | editor/dirvish |
+| M-b | dirvish-history-go-backward | editor/dirvish |
+| M-e | dirvish-emerge-menu | editor/dirvish |
+| M-f | dirvish-history-go-forward | editor/dirvish |
+| N | dirvish-narrow | editor/dirvish |
+| TAB | dirvish-subtree-toggle | editor/dirvish |
+| ^ | dirvish-history-last | editor/dirvish |
+| a | dirvish-setup-menu | editor/dirvish |
+| f | dirvish-file-info-menu | editor/dirvish |
+| l | dirvish-ls-switches-menu | editor/dirvish |
+| o | dirvish-quick-access | editor/dirvish |
+| r | dirvish-history-jump | editor/dirvish |
+| s | dirvish-quicksort | editor/dirvish |
+| v | dirvish-vc-menu | editor/dirvish |
+| y | dirvish-yank-menu | editor/dirvish |
+
+** LSP Bridge
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c r a | lsp-bridge-code-action | tools/lsp-bridge |
+| C-c r f | mcg-format-buffer | tools/lsp-bridge |
+| C-c r h | lsp-bridge-toggle-document-highlight | tools/lsp-bridge |
+| C-c r r | lsp-bridge-rename | tools/lsp-bridge |
+| C-c r s | lsp-bridge-workspace-list-symbols | tools/lsp-bridge |
+| C-h , | lsp-bridge-show-signature | tools/lsp-bridge |
+| C-h . | lsp-bridge-lookup-documentation | tools/lsp-bridge |
+| M-, | lsp-bridge-find-def-return | tools/lsp-bridge |
+| M-. | lsp-bridge-find-def | tools/lsp-bridge |
+| M-? | lsp-bridge-find-references | tools/lsp-bridge |
+| M-g l | lsp-bridge-diagnostic-list | tools/lsp-bridge |
+| M-g n | lsp-bridge-diagnostic-jump-next | tools/lsp-bridge |
+| M-g p | lsp-bridge-diagnostic-jump-prev | tools/lsp-bridge |
+
+** Markdown
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c C-e | mcg/markdown-export | writing/markdown |
+| C-c C-p | mcg/markdown-preview | writing/markdown |
+
+** Minibuffer
+| Key | Command | Source |
+|-----+---------+--------|
+| C-r | consult-history | completion/consult |
+| M-A | marginalia-cycle | completion/marginalia |
+
+** Org
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c C-v C-b | mcg/org-babel-execute-buffer | org/babel |
+| C-c C-v C-r | mcg/org-babel-remove-all-results | org/babel |
+| C-c C-v i | mcg/org-insert-src-block | org/babel |
+| C-c n e | org-edit-src-code | org/extras |
+| C-c n h | org-insert-heading | org/extras |
+| C-c n s | org-insert-subheading | org/extras |
+| C-c n v | mcg/org-insert-clipboard-image | org/download |
+
+** Python
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c C-c . | mcg/python-pytest-test-at-point | lang/python |
+| C-c C-c F | mcg/python-ruff-format | lang/python |
+| C-c C-c c | mcg/python-ruff-check | lang/python |
+| C-c C-c f | mcg/python-pytest-file | lang/python |
+| C-c C-c t | mcg/python-pytest-project | lang/python |
+| C-c C-c x | mcg/python-ruff-fix | lang/python |
+| C-c C-z | mcg/python-repl | lang/python |
+
+** Smart Kill
+| Key | Command | Source |
+|-----+---------+--------|
+| <remap> <kill-line> | mcg/kill-dwim | editor/defaults |
+| <remap> <kill-visual-line> | mcg/kill-dwim | editor/defaults |
+| C-k | mcg/kill-dwim | editor/defaults |
+
+** Vertico
+| Key | Command | Source |
+|-----+---------+--------|
+| <escape> | vertico-exit | completion/vertico |
+| <tab> | vertico-insert | completion/vertico |
+| C-M-n | vertico-next-group | completion/vertico |
+| C-M-p | vertico-previous-group | completion/vertico |
+| DEL | vertico-directory-delete-char | completion/vertico |
+| M-< | vertico-first | completion/vertico |
+| M-> | vertico-last | completion/vertico |
+| RET | vertico-exit | completion/vertico |
+
+** Vundo
+| Key | Command | Source |
+|-----+---------+--------|
+| . | hydra-vundo/body | editor/vundo |
+| ? | hydra-vundo/body | editor/vundo |
+
+** Web
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c C-/ | mcg/web-close-tag | lang/web |
+| C-c C-f | mcg/web-fold-tag | lang/web |
+| C-c C-k | mcg/web-kill-tag | lang/web |
+| C-c C-r | mcg/web-rename-tag | lang/web |
+| C-c C-s | mcg/web-select-tag | lang/web |
+| C-c C-w | mcg/web-wrap-tag | lang/web |
+| C-j | emmet-expand-line | lang/web |
+
+** YASnippet
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c y e | yas-expand | completion/yasnippet |
+| C-c y i | yas-insert-snippet | completion/yasnippet |
+| C-c y n | yas-new-snippet | completion/yasnippet |
+| C-c y v | yas-visit-snippet-file | completion/yasnippet |
+
+** Zig
+| Key | Command | Source |
+|-----+---------+--------|
+| C-c C-c F | mcg/zig-build-release-fast | lang/zig |
+| C-c C-c R | mcg/zig-build-release | lang/zig |
+| C-c C-c b | mcg/zig-build | lang/zig |
+| C-c C-c r | mcg/zig-build-run | lang/zig |
+| C-c C-c s | mcg/zig-build-step | lang/zig |
+| C-c C-c t | mcg/zig-build-test | lang/zig |
+| C-c C-d d | mcg/zig-doc | lang/zig |
+| C-c C-d s | mcg/zig-std-doc | lang/zig |
+| C-c C-f | mcg-format-buffer | lang/zig |
+| C-c C-r | mcg/zig-run | lang/zig |
+| C-c C-t | mcg/zig-test | lang/zig |
+
+** mcg-config-map (C-c f)
+| Key | Command | Source |
+|-----+---------+--------|
+| c | mcg-open-config-entry | core/config |
+| d | mcg-open-config-source-dir | core/config |
+| e | mcg-open-early-init-source | core/config |
+| g | mcg-open-config-dir | core/config |
+| p | mcg-open-private-dir | core/config |
+
+** mcg-window-map (C-c w)
+| Key | Command | Source |
+|-----+---------+--------|
+| = | balance-windows | editor/defaults |
+| d | delete-window | editor/defaults |
+| h | windmove-left | editor/defaults |
+| j | windmove-down | editor/defaults |
+| k | windmove-up | editor/defaults |
+| l | windmove-right | editor/defaults |
+| m | delete-other-windows | editor/defaults |
+| o | other-window | editor/defaults |
+| r | winner-redo | editor/defaults |
+| u | winner-undo | editor/defaults |

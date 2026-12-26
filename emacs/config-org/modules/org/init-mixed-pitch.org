@@ -1,0 +1,79 @@
+#+TITLE: Mixed Pitch Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-mixed-pitch.el :lexical t
+
+* Mixed Pitch Module
+
+Mixed pitch mode for org.
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-mixed-pitch.el --- Mixed Pitch for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024-2026 MCG
+;; Author: mcge <mcgeq@outlook.com>
+;; Keywords: org, mixed-pitch
+#+end_src
+
+** Require
+
+#+begin_src emacs-lisp
+;;; Code:
+
+(require 'core-lib)
+(require 'core-modules)  ; mcg-require-module
+;; 字体工具由 :ui font 模块提供；走注册表加载，保持加载状态一致。
+(unless (mcg-require-module :ui 'font)
+  (mcg-log-warning "font module unavailable; mixed-pitch falls back to default fonts"))
+#+end_src
+
+** Configuration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Configuration
+;;; ============================================================
+
+(defcustom mcg-org-enable-mixed-pitch t
+  "Whether to enable mixed fonts (proportional prose + monospace code)."
+  :type 'boolean
+  :group 'mcg-org)
+
+(defun mcg--setup-mixed-pitch ()
+  "Set up mixed-pitch mode for Org buffers.
+`init-font' already configures the default monospace family and the
+proportional `variable-pitch' family; mixed-pitch remaps them per buffer, so
+no theme-unstable `custom-set-faces' call is needed here."
+  (with-eval-after-load 'org
+    (when (and mcg-org-enable-mixed-pitch
+               (mcg-require-extension "mixed-pitch" t))
+      (dolist (face '(org-document-info-keyword org-meta-line
+                      org-special-keyword org-property-value
+                      org-drawer org-date org-tag org-todo org-done
+                      org-checkbox org-ellipsis org-src org-code
+                      org-verbatim org-table org-block
+                      org-block-begin-line org-block-end-line
+                      org-modern-symbol org-modern-label
+                      org-modern-block-name org-modern-tag
+                      org-modern-todo org-modern-done org-modern-priority
+                      org-modern-habit org-modern-date-active
+                      org-modern-time-active org-modern-date-inactive
+                      org-modern-time-inactive))
+        (add-to-list 'mixed-pitch-fixed-pitch-faces face))
+      (add-hook 'org-mode-hook #'mixed-pitch-mode)
+      (mcg-log "Mixed pitch configured"))))
+#+end_src
+
+** Initialize
+
+#+begin_src emacs-lisp
+(mcg--setup-mixed-pitch)
+#+end_src
+
+** Provide
+
+#+begin_src emacs-lisp
+(provide 'init-mixed-pitch)
+;;; init-mixed-pitch.el ends here
+#+end_src

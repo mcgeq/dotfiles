@@ -1,0 +1,63 @@
+#+TITLE: Org Numbering Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-org-numbering.el :lexical t
+
+* Org Numbering Module
+
+Org Numbering - numbering mode for org.
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-org-numbering.el --- Org Numbering for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024-2026 MCG
+;; Author: mcge <mcgeq@outlook.com>
+;; Keywords: org, org-numbering
+#+end_src
+
+** Require
+
+#+begin_src emacs-lisp
+;;; Code:
+
+(require 'core-lib)
+#+end_src
+
+** Configuration
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Configuration
+;;; ============================================================
+
+(defcustom mcg-org-enable-org-numbering nil
+  "Whether to enable org-numbering in Org buffers."
+  :type 'boolean
+  :group 'mcg-org)
+
+(defun mcg-org-numbering-enable ()
+  "Enable org-numbering in the current buffer."
+  (org-numbering-mode 1))
+
+(defun mcg--setup-org-numbering ()
+  "Set up org-numbering."
+  (with-eval-after-load 'org
+    (when (and mcg-org-enable-org-numbering
+               (mcg-require-extension "org-numbering" t))
+      (add-hook 'org-mode-hook #'mcg-org-numbering-enable)
+      (mcg-log "Org numbering configured"))))
+#+end_src
+
+** Initialize
+
+#+begin_src emacs-lisp
+(mcg--setup-org-numbering)
+#+end_src
+
+** Provide
+
+#+begin_src emacs-lisp
+(provide 'init-org-numbering)
+;;; init-org-numbering.el ends here
+#+end_src

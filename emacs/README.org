@@ -1,0 +1,918 @@
+#+title: Emacs Configuration
+#+author: mcge
+#+email: mcgeq@outlook.com
+#+date: 2025-02-16
+#+language: en
+
+[[file:README_CN.org][中文文档]]
+
+* Welcome to My Emacs Configuration
+
+This is a reproducible personal Emacs distribution written as a literate Org
+configuration. It is designed for Emacs 29+ and keeps third-party packages as
+Git submodules under =site-lisp/extensions/= so the editor, package sources,
+and generated configuration can be rebuilt from this repo.
+
+* Philosophy
+
+** Reproducible Personal Distribution
+   Treat the configuration as a small personal Emacs distribution: package
+   sources are vendored as Git submodules, generated Elisp lives under
+   =site-lisp/config/=, and local secrets stay outside git.
+
+** Modular Design
+   Configuration is split into logical modules organized by functionality.
+   Modules are declared centrally in =config-org/init.org= and loaded through
+   the MCG module system.
+
+** Literate Programming
+   Written in Org Mode for easy documentation and maintenance
+
+** Performance Optimized
+   Startup work is split between immediate, idle, trigger-based, and
+   command-triggered module loading to keep the first frame responsive.
+
+* 🎯 Features
+
+** Core Stack
+   - Emacs 29+ with tree-sitter support
+   - LSP Bridge for language server integration
+   - Vertico + Marginalia + Embark for completions
+   - Magit for Git operations
+
+** Language Support
+   Full development support for:
+   - *Systems*: C, C++, and Zig, with build/test/run helpers
+   - *Web*: TypeScript, JavaScript, HTML/CSS, JSX/React, Vue
+   - *Dynamic*: Python, with pytest and Ruff helpers
+   - *Markup*: Markdown, Org Mode
+
+** Key Features
+   - [[https://github.com/minad/vertico][Vertico]]: Modern minibuffer completions
+   - [[https://github.com/minad/marginalia][Marginalia]]: Rich annotations
+   - [[https://github.com/oantolin/embark][Embark]]: Contextual actions
+   - [[https://github.com/manateelazycat/lsp-bridge][LSP Bridge]]: Blazing fast LSP
+   - [[https://magit.vc/][Magit]]: Git interface
+   - [[https://github.com/manateelazycat/blink-search][Blink-search]]: Universal search
+   - [[https://github.com/manateelazycat/color-rg][Color-rg]]: Fast grep
+   - [[https://github.com/tarsius/hl-todo][hl-todo]]: TODO/FIXME keyword highlighting and project search
+   - [[https://github.com/protesilaos/pulsar][pulsar]]: Current-line pulse after navigation
+   - [[https://www.gnu.org/software/emacs/manual/html_node/emacs/Several-Buffers.html][ibuffer]]: Built-in buffer overview and project filtering
+   - [[https://github.com/minad/consult][Consult]]: Fast navigation and project search
+   - [[https://github.com/tumashu/pyim][Pyim]]: Chinese input in terminal Emacs (C-\ to toggle, quanpin by default)
+   - Markdown is deferred and Vale is optional for prose diagnostics
+
+* 📦 Installation
+
+** Prerequisites
+   - Emacs 29+ (recommended) or Emacs 28+ with tree-sitter
+   - Git for package management
+   - Node.js for lsp-bridge
+   - (Optional) Universal Ctags for symbol navigation
+
+** Quick Install
+
+*** Step 1: Clone Repository
+    #+begin_src bash
+    git clone <repository-url> ~/dotfiles
+    cd ~/dotfiles/emacs
+    #+end_src
+
+*** Step 2: Initialize Git Submodules
+    #+begin_src bash
+    make init
+    #+end_src
+
+    If first launch reports missing extensions such as =vundo=, =org-modern=,
+    =org-appear=, =cond-let=, or =magit-section=, the submodules are incomplete.
+    Re-run:
+
+    #+begin_src bash
+    git submodule sync --recursive
+    git submodule update --init --recursive
+    cd emacs
+    make all
+    #+end_src
+
+    =cond-let= is a standalone Magit dependency submodule, and
+    =magit-section.el= is provided by the Magit submodule under
+    =site-lisp/extensions/git/magit/lisp/=.
+
+*** Step 3: Generate Configuration
+    #+begin_src bash
+    make all
+    #+end_src
+
+    This creates the ignored local file
+    ~site-lisp/config/private/config.el~ for machine-local settings and secrets.
+
+*** Step 4: Customize Local Configuration
+    #+begin_src bash
+    $EDITOR site-lisp/config/private/config.el
+    #+end_src
+
+*** Step 5: Link to Emacs
+
+**** Option A: Symlink (Recommended)
+     #+begin_src bash
+     # Linux/macOS
+     ln -s ~/dotfiles/emacs ~/.emacs.d
+     
+     # Windows (PowerShell as Administrator)
+     New-Item -ItemType SymbolicLink -Path $env:USERPROFILE\.emacs.d -Target D:\config\dotfiles\emacs
+     #+end_src
+
+**** Option B: Manual Load
+     #+begin_src emacs-lisp
+     (load-file "~/dotfiles/emacs/init.el")
+     #+end_src
+
+     If you keep a plain =~/.emacs=, make it a thin loader that points at this
+     repo's =init.el=. The symlinked =~/.emacs.d= layout is still preferred
+     because it also loads =early-init.el=.
+
+*** Step 6: First Launch
+    #+begin_src bash
+    emacs
+    #+end_src
+
+** Troubleshooting
+   #+begin_src bash
+   make st        # Check package status
+   make clean     # Clean generated files
+   make all       # Regenerate config
+   make h         # View all commands
+   #+end_src
+
+* 🗂️ Configuration Structure
+
+For the executable structure, start with [[file:config-org/init.org][config-org/init.org]] and the core modules under [[file:config-org/core/][config-org/core/]].
+
+** Overview
+
+#+begin_src text
+emacs/
+├── Makefile                     # Build system
+├── README.org                   # This file (English)
+├── README_CN.org                # Chinese documentation
+├── config-org/                  # Source: Org Mode literate config
+│   ├── init.org                 # Main entry point
+│   ├── core/                    # Core configuration (4 files)
+│   ├── modules/                 # Feature modules
+│   └── private/                 # Private configuration
+├── site-lisp/                   # Generated: Compiled EL files
+│   ├── config/                  # Same structure as config-org/
+│   └── extensions/              # Git submodules
+├── snippets/                    # Snippets
+└── langservers/                 # Language server configs
+#+end_src
+
+** Module Categories
+
+| Category   | Modules | Description                         |
+|------------+---------+-------------------------------------|
+| ui         |       6 | Theme, tray, font, icons, pulse feedback |
+| editor     |       8 | Editing defaults, TODO highlights, buffer overview |
+| completion |       8 | Vertico, Consult, snippets, actions |
+| tools      |      13 | Git, search, LSP bridge, project, pyim input |
+| enhance    |       2 | Help and recent file enhancements   |
+| org        |      13 | Org, agenda, capture, export, Hugo  |
+| writing    |       2 | Markdown editing and optional Vale prose diagnostics |
+| lang       |       4 | Python, C/C++, Zig, and Web integrations |
+
+* ⚙️ Configuration Management
+
+** Makefile Commands
+
+| Command           | Description                    |
+|-------------------+--------------------------------|
+| make              | Generate config from Org files |
+| make generate     | Generate repository-local config without installation |
+| make clean        | Clean generated files          |
+| make test         | Generate config and run all tests |
+| make compile-ext  | Byte-compile extensions into .cache/ext-elc |
+| make autoloads    | Generate extension autoloads into .cache/autoloads |
+| make keybindings  | Regenerate KEYBINDINGS.org from the keybinding registry |
+| make profile-startup | Show startup module load times |
+| make init         | Initialize Git Submodules      |
+| make st           | Check package status           |
+| make up           | Update packages safely         |
+| make lock-packages| Lock current package versions  |
+| make h            | Show help                      |
+
+=make generate= updates files inside this repository and preserves the private
+=config.el=. =make all= also creates a minimal private config when absent and
+installs early-init into the user Emacs directory. Use =make tangle-dir DIR=modules/org=
+to update one configured directory through the same incremental build rules.
+
+The test entrypoint discovers sorted =test/*-tests.el= suites automatically,
+excluding =run-tests.el= itself. Shared setup lives in =test/test-helper.el=;
+the original configuration regressions live in =test/config-tests.el=.
+After generation, tests can also run from the repository root:
+
+#+begin_src sh
+emacs -Q --batch -l emacs/test/run-tests.el -f ert-run-tests-batch-and-exit
+#+end_src
+
+** Extension Caches
+
+Extensions are never compiled into or written inside their Git submodule
+directories. All derived files live under =.cache/=:
+
+| Command            | Output                            | Purpose |
+|--------------------+-----------------------------------+---------|
+| make compile-ext   | .cache/ext-elc/                   | Byte-compile extension .el files incrementally |
+| make clean-ext     |                                   | Remove the extension .elc cache |
+| make autoloads     | .cache/autoloads/mcg-autoloads.el | Generate one autoloads file for all extensions via loaddefs-generate |
+| make clean-autoloads |                                 | Remove the autoloads cache |
+
+=mcg-setup-load-path= and =mcg-require-extension= put an extension's cache
+directory ahead of its source directory, so a current =.elc= wins and a missing
+or failed entry falls back to source transparently. At startup
+=mcg-load-autoloads= loads an existing autoloads cache but never scans
+synchronously; run =make autoloads= after updating submodules. Theme, test,
+doc, and example directories are excluded during generation so submodules stay
+clean.
+
+** ETAF Applications
+
+The lightweight =:tools etaf= module defines optional application commands without
+activating packages or accessing the network at startup. ETAF requires Emacs
+29.1 or newer. Its official =https://etaf.top/packages/= archive uses package.el
+and the existing =package-user-dir=, separately from Git submodule extensions.
+
+Run =M-x mcg-etaf-install= once to install the component gallery, reference manual
+and Markdown preview with their dependencies. This explicit command downloads
+packages but opens no applications. Then use:
+
+| Command | Purpose |
+|---------+---------|
+| =M-x mcg-etaf-gallery= | Open the component gallery |
+| =M-x mcg-etaf-manual= | Read the interactive reference manual |
+| =M-x mcg-etaf-markdown-preview= | Preview the current Markdown buffer |
+| =M-x mcg-etaf-manage= | Manage official installation, updates and removal |
+| =M-x mcg-etaf-doctor= | Check local installation and conflicts offline |
+
+Opening a missing target reports the installation command rather than downloading
+it. =M-x mcg-doctor= also includes ETAF health. SQLite is optional for these
+targets. Floating panels and external backends are not installed; existing
+posframe configuration is preserved. Do not mix source checkouts of these ETAF
+packages with package.el copies. Restart Emacs after package updates.
+Change =etaf= to =-etaf= in =config-org/init.org= to disable these entrypoints.
+
+** Startup Profiling
+
+Use =make profile-startup= to run a batch startup profile. The report lists
+module load times in descending order and highlights key startup entries such
+as theme, recentf, and private config. This is a stable module-level
+signal for regressions; visual GUI timing still needs manual confirmation.
+
+* 📦 Git Submodule Package Management
+
+This configuration uses Git Submodules to manage third-party Emacs packages. All packages are stored in =site-lisp/extensions/= organized by category.
+
+** Extension Directory Organization
+
+Extensions are organized into category subdirectories:
+
+#+begin_src text
+site-lisp/extensions/
+├── core/           # Core libraries (dash, s.el, f.el, compat, lazy-load)
+├── completion/     # Completion system (vertico, consult, marginalia, orderless, cape, embark)
+├── editor/         # Editor features (vundo, hl-todo)
+├── git/            # Git integration (magit, with-editor, jujutsu)
+├── input/          # Child-frame popups (posframe) and Chinese input (pyim, pyim-basedict, xr)
+├── lsp/            # LSP and language support (lsp-bridge, web-mode, zig-mode, treesit-auto)
+├── org/            # Org-mode extensions (org-modern, ox-hugo, org-download)
+├── search/         # Search tools (blink-search, color-rg, consult-todo)
+├── snippets/       # Snippet libraries (yasnippet, yasnippet-snippets)
+├── ui/             # UI components (holo-layer, pulsar, themes/, nerd-icons)
+├── utils/          # Utility packages (auto-save, sort-tab, mwim, hydra)
+└── docs/           # Documentation tools (markdown-mode, markdown-ts-mode)
+#+end_src
+
+** Submodule Commands
+
+| Command    | Alias | Description                                    |
+|------------+-------+------------------------------------------------|
+| make gsb   | init  | Initialize all submodules (bootstrap)          |
+| make gsbr  |       | Switch submodules to main/master branch        |
+| make gsu   | up    | Update all submodules to latest                |
+| make gss   |       | Full sync: init + branch + update              |
+| make gsr   |       | Reset submodules to remote HEAD                |
+| make gsst  | st    | Check submodule status                         |
+| make gsync |       | Sync .gitmodules URLs after manual edits       |
+| make gsa   |       | Add new submodule (requires URL, CAT, NAME)    |
+| make gsrm  |       | Remove submodule (requires CAT, NAME)          |
+
+** Adding New Packages
+
+To add a new package as a Git submodule:
+
+#+begin_src bash
+# Syntax: make gsa URL=<repo-url> CAT=<category> NAME=<package-name>
+
+# Example: Add a new theme package
+make gsa URL=https://github.com/hlissner/emacs-doom-themes CAT=ui/themes NAME=doom-themes
+
+# Example: Add a new editor package
+make gsa URL=https://github.com/abo-abo/swiper CAT=editor NAME=swiper
+
+# Example: Add a new LSP language support
+make gsa URL=https://github.com/emacs-lsp/lsp-mode CAT=lsp NAME=lsp-mode
+#+end_src
+
+After adding a package:
+1. The submodule is added to =.gitmodules=
+2. The package is cloned to =site-lisp/extensions/<CAT>/<NAME>=
+3. Commit the changes: =git add .gitmodules site-lisp/extensions/<CAT>/<NAME> && git commit=
+
+** Updating Packages
+
+To update all packages to their latest versions:
+
+#+begin_src bash
+# Update all submodules
+make gsu
+
+# Or use the alias
+make up
+#+end_src
+
+For a complete sync (recommended after cloning or when submodules are out of sync):
+
+#+begin_src bash
+# Full sync: initialize + switch to main branch + pull latest
+make gss
+#+end_src
+
+** Removing Packages
+
+To remove a package:
+
+#+begin_src bash
+# Syntax: make gsrm CAT=<category> NAME=<package-name>
+
+# Example: Remove a package
+make gsrm CAT=ui/themes NAME=doom-themes
+#+end_src
+
+This will:
+1. Deinitialize the submodule
+2. Remove it from the Git index
+3. Clean up the =.git/modules= directory
+
+** Checking Package Status
+
+#+begin_src bash
+# View status of all submodules
+make gsst
+
+# Or use the alias
+make st
+#+end_src
+
+** Best Practices
+
+1. *Choose the right category*: Place packages in appropriate category directories
+2. *Use descriptive names*: Package names should match the repository name
+3. *Commit after changes*: Always commit =.gitmodules= and the submodule directory together
+4. *Regular updates*: Run =make gsu= periodically to keep packages updated
+5. *Test after updates*: Run =make test= after updating to catch any breaking changes
+
+** Module Declaration
+
+Use =mcg!= macro in =init.org= to declare enabled modules:
+
+#+begin_src emacs-lisp
+(mcg! :ui
+      font ef-themes mode-line nerd-icons
+      (pulsar :load idle)
+      (holo-layer :load idle)
+
+      :editor
+      defaults (hl-todo :load idle) ibuffer (vundo :load idle) mwim treesit format
+      (dirvish :load idle)
+      
+      :completion
+      consult marginalia vertico orderless cape (embark :load idle) pinyinlib
+      nerd-icons-completion (yasnippet :load idle)
+      
+      :tools
+      project (compile :load idle) diagnostics posframe (pyim :load idle) sort-tab auto-save
+      (tramp :load idle)
+      (blink-search :load idle)
+      (magit :load lazy)
+      (clutch :load lazy)
+      (lsp-bridge :load idle)
+      (color-rg :load idle)
+      (majutsu :load lazy)
+      
+      :enhance
+      help recentf
+      
+      :org
+      (org :load deferred)
+      
+      :writing
+      (markdown :load deferred)
+      (vale :load idle)
+      
+      :lang
+      (python :load deferred)
+      (cpp :load deferred)
+      (zig :load deferred)
+      (web :load deferred))
+#+end_src
+
+** Migration Guide
+
+If migrating from an older configuration version:
+
+*** Category Changes
+
+| Old Category | New Category | Notes                          |
+|--------------+--------------+--------------------------------|
+| :input       | :editor      | Input modules merged to editor |
+| :docs        | :writing     | Docs renamed to writing        |
+| (none)       | :enhance     | New enhancement category       |
+
+*** Module Renames
+
+| Old Module          | New Module        |
+|---------------------+-------------------|
+| :input wraplish     | :editor format    |
+| :docs markdown      | :writing markdown |
+| :tools tabs         | :tools sort-tab   |
+| :ui icons           | :ui nerd-icons    |
+| :enhance autosave   | :tools auto-save  |
+
+Old configurations should be adjusted manually against the current =mcg!=
+example above; the module system does not rewrite old module names.
+
+* ⚡ Performance Optimization
+
+** Module Loading Strategy
+
+The configuration uses a four-tier loading strategy so the default =*scratch*=
+buffer can appear early while heavier or on-demand tools finish loading later:
+
+| Loading Type | When Loaded | Modules |
+|--------------+-------------+---------|
+| Immediate    | At startup  | first-frame essentials: font, ef-themes, mode-line, nerd-icons, editor defaults, minibuffer basics, project/diagnostics basics |
+| Idle         | After 2s idle, drained in budgeted slices | visual chrome and heavy tools: pulsar, holo-layer, hl-todo, vundo, yasnippet, compile, blink-search, dirvish, tramp, lsp-bridge, color-rg, vale, embark, pyim |
+| Deferred     | On matching file trigger | trigger-backed org, language, and writing modules such as org, python, cpp, zig, web, and markdown |
+| Lazy         | On first bound command | command-triggered tools: magit, clutch, majutsu |
+
+Within one =mcg!= declaration, repeated category/module pairs retain their first
+position and use the last entry's enabled state and loading metadata. A final
+=-module= removes that module from the enabled order and metadata registry.
+
+Idle, deferred, and lazy modules expose lightweight lazy command entries before
+the module is loaded. The command keys are available immediately, but the
+backing module is loaded on first use. This keeps startup fast while avoiding an
+early keybinding gap for compile, magit, vundo, blink-search, color-rg, dirvish,
+org capture, clutch, majutsu, embark, hl-todo, and pyim. For lazy modules the
+command entry is the only load trigger; they are never queued on idle nor bound
+to a file pattern.
+
+These nine groups share their declarations in =config-org/core/core-bindings.org=.
+Both lazy entry points and initialized modules use =mcg-bind-module-commands=;
+edit the shared declaration when changing their keys. Prefix setup preserves
+existing children, and =mcg-tools-majutsu-prefix= also controls the early entry.
+Existing commands and autoloads initialize their module before first execution.
+If setup fails after defining commands, all lazy entries for that module are
+restored so both background failures and sibling command calls remain retryable.
+
+Extension discovery and cache handling live in =config-org/core/core-extensions.org=.
+Bootstrap and runtime lookups share the same index, prefer a package's =lisp/=
+directory, ignore dotfiles such as =.dir-locals.el=, and honor the same exclusions
+and =mcg-extension-discovery-max-depth=. Cache validation covers nested directory
+changes and discovery options. Duplicate package names use the first path in
+sorted traversal order and produce a warning. Selected load directories also
+track Elisp filenames, so removal of the last =lisp/= source invalidates the
+cache even when directory timestamps coincide. =mcg-extension-direct-path= remains
+a compatible entry into this index; =M-x mcg-show-extensions= forces a refresh.
+
+One deferred choice is intentional:
+
+- =org= is one of the heaviest Windows startup modules, so agenda/capture
+  support stays out of startup and loads on the first =.org= file or the first
+  invocation of its lazy commands (=C-c n c=, =C-c n a=).
+
+Use =make profile-startup= when changing this list. It prints module timings and
+the current idle queue without mixing third-party warnings into the report.
+
+** Idle Loading Configuration
+
+Non-essential modules are loaded during idle time to speed up startup. The
+first slice runs `mcg-idle-load-delay` seconds after Emacs goes idle; later
+slices run every `mcg-idle-load-continue-delay` seconds and each slice is
+bounded by `mcg-idle-load-batch-budget`, so the queue drains quickly without
+freezing the UI on a heavy module. The default strategy lives next to each
+module declaration in =config-org/init.org=:
+
+#+begin_src emacs-lisp
+(mcg!
+ :tools
+ (color-rg :load idle)
+ :lang
+ (python :load deferred))
+#+end_src
+
+Use =immediate= for startup modules, =idle= for first-frame-safe background
+loading, =deferred= for trigger-backed file modes, and =lazy= for modules that
+should load only when one of their commands is invoked. The idle delay remains
+configurable from =site-lisp/config/private/config.el=:
+
+#+begin_src emacs-lisp
+;; Configure idle loading delay (default: 2 seconds)
+(setq mcg-idle-load-delay 2)
+
+;; Add modules to idle loading:
+(mcg-add-idle-load-module :completion 'vertico)
+(mcg-add-idle-load-category :enhance)  ; Add entire category
+#+end_src
+
+Repeated idle setup replaces the previous timer. Each callback processes queued
+modules within `mcg-idle-load-batch-budget`, reschedules after
+`mcg-idle-load-continue-delay` while the queue is non-empty, and clears the timer
+handle when the queue drains. Failures remain recorded; explicitly adding the
+failed module again allows a retry.
+
+** Deferred Loading
+
+=mcg-setup-deferred-loading= follows =:load deferred= metadata and accepts an
+optional category list. The startup wrapper uses the same implementation.
+Each selected deferred module needs an entry in =mcg-module-triggers=;
+missing entries report the category and module instead of silently skipping it.
+
+Modules declared with =:load lazy= are command-triggered: they are neither
+idle-loaded nor tied to a file trigger, and the module setup runs the first
+time one of their bound commands is invoked (=magit=, =clutch=, and =majutsu=
+are configured this way).
+
+Language and writing modules are loaded on-demand when you open a matching
+file. C/C++, Zig, Python, and Web modules use file triggers; Markdown is
+deferred so ordinary startup does not pay for Markdown mode.
+Vale is optional: the module is idle-loaded, and diagnostics only run when you
+change the default =mcg-vale-enable nil= to =(setq mcg-vale-enable t)= in
+=site-lisp/config/private/config.el=.
+
+| File Extension | Module Loaded |
+|----------------+---------------|
+| =.py=          | python        |
+| =.c=, =.h=, =.cc=, =.cpp=, =.cxx=, =.hpp=, =.hh=, =.hxx= | cpp |
+| =.zig=         | zig           |
+| =.html=, =.css=, =.js=, =.ts=, =.tsx=, =.vue= | web |
+| =.md=          | markdown      |
+
+** Startup Time Diagnostics
+
+#+begin_src bash
+make profile-startup
+#+end_src
+
+Inside Emacs, you can also inspect module state:
+
+#+begin_src emacs-lisp
+M-x mcg-list-modules
+#+end_src
+
+* 🔑 Keybinding Registry
+
+The configuration uses a centralized keybinding registry system for conflict detection and documentation.
+
+** Using the Registry
+
+#+begin_src emacs-lisp
+;; Register a keybinding
+(mcg-bind-key "C-c s l" #'consult-line "init-keybindings")
+
+;; With optional keymap (mode-local bindings are registered too)
+(mcg-bind-key "C-c C-b" #'eval-buffer "init-keybindings" emacs-lisp-mode-map)
+#+end_src
+
+New code defines maps with Emacs' own built-ins (=keymap-set=, =define-keymap=,
+=defvar-keymap=) and routes user-facing keys through =mcg-bind-key= so conflicts
+are detected and the reference stays accurate. The registry installs entries
+with =keymap-set= internally; =define-key= / =global-set-key= are no longer used
+in =config-org/=.
+
+** Conflict Detection
+
+When a keybinding conflict is detected, a warning is displayed:
+
+#+begin_example
+Warning: Keybinding conflict: C-c s l
+  Was: old-command (from module-a)
+  Now: new-command (from module-b)
+#+end_example
+
+** Query Keybindings
+
+#+begin_src emacs-lisp
+;; Show all registered keybindings
+M-x mcg/show-keybindings  ; or C-h K
+
+;; Get keybindings from a specific module
+(mcg-keybindings-by-source "init-keybindings")
+
+;; Check which module defined a keybinding
+(mcg-keybinding-source "C-c s l")
+#+end_src
+
+* 📚 Help System
+
+Press =C-h M= to access the unified help menu:
+
+** Help Menu (C-h M)
+
+| Section       | Key | Command                    |
+|---------------+-----+----------------------------|
+| Documentation | k   | Show keybindings reference |
+|               | m   | List all modules           |
+|               | e   | List extensions            |
+| Diagnostics   | d   | Run doctor                 |
+|               | t   | Show load times            |
+|               | l   | Show logs                  |
+| Configuration | c   | Open config file           |
+|               | r   | Reload module              |
+|               | R   | Rebuild extension cache    |
+
+** Diagnostic Commands
+
+| Command                        | Description                          |
+|--------------------------------+--------------------------------------|
+| =M-x mcg-doctor=               | Check configuration, Development Environments, and Tree-sitter Grammars |
+| =M-x mcg/show-load-times=      | View module loading performance      |
+| =M-x mcg/show-logs=            | View recent log messages             |
+| =M-x mcg-show-startup-errors=  | Show startup error summary           |
+| =M-x mcg/list-extensions=      | Show extension status with icons     |
+
+=M-x mcg-doctor= includes core path/module/extension health, External Dev Tools,
+Development Environments for Python/Web/Zig, and Tree-sitter Grammars for the
+enabled language and writing modules. The environment section reports project
+signals such as =uv.lock=, =poetry.lock=, =pdm.lock=, =build.zig=, Antfu ESLint,
+and the formatter/test/build command Emacs will prefer.
+
+Python commands prefer project-local runners when available. With
+=mcg-python-detect-project-tools= enabled, projects with =uv.lock=,
+=poetry.lock=, or =pdm.lock= use =uv run=, =poetry run=, or =pdm run= for
+pytest/Ruff commands; otherwise they fall back to =mcg-python-test-command=
+and =mcg-python-ruff-command=.
+
+** Module Management
+
+| Command                   | Description                    |
+|---------------------------+--------------------------------|
+| =M-x mcg-list-modules=    | Show all modules and status    |
+| =M-x mcg/reload-module=   | Reload a specific module       |
+| =M-x mcg/describe-module= | Show detailed module info      |
+
+* ⌨️ Key Bindings
+
+All custom bindings use the =C-c= prefix (user reserved area) and are registered
+through the central keybinding registry.
+
+See =KEYBINDINGS.org= for the standalone global and mode-local keybinding
+reference. It is generated from the keybinding registry; run =make keybindings=
+after changing bindings instead of editing it by hand.
+
+High-frequency idle, deferred, and lazy modules use lazy command entries: compile, magit, vundo,
+blink-search, color-rg, dirvish, org capture, clutch, and majutsu keys are
+available immediately, and their modules are loaded on first use.
+
+The registry implementation lives in =config-org/core/core-keybindings.org= and
+remains available through =core-lib=. Bindings and prefix conflicts are scoped to
+the target keymap's identity; equal-looking maps have independent registrations.
+Strings and vectors share canonical key descriptions. A failed Emacs binding or
+unbinding operation preserves the previous registration. Removing or replacing a
+prefix removes registrations for child keys that are no longer installed.
+
+=mcg-lookup-keybinding= and =mcg-list-keybindings= accept an optional keymap,
+defaulting to =global-map=. List rows retain the =(key command source)= shape.
+=M-x mcg-show-keybindings= groups all registered maps; conflict reports include
+the target map and the blocking prefix where applicable.
+
+#+begin_src emacs-lisp
+(mcg-bind-key "C-c t" #'ignore "my-mode" my-mode-map)
+(mcg-lookup-keybinding "C-c t" my-mode-map)
+(mcg-list-keybindings my-mode-map)
+#+end_src
+
+After rebuilding this refactor, restart Emacs to recreate registrations with map
+identity. An old flat registry can only be imported as global bindings because it
+did not retain the original target maps.
+
+** Quick Reference
+
+| Prefix  | Description      |
+|---------+------------------|
+| C-c g   | Git (Magit)      |
+| C-c p   | Project          |
+| C-c c   | Compile/build    |
+| C-c l   | Diagnostics      |
+| C-c h   | Help             |
+| C-c s   | Search           |
+| C-c r   | LSP actions/format |
+| C-c t   | Tabs             |
+| C-c n   | Notes/Org        |
+| C-c q   | Clutch database tools |
+| M-g     | Goto and diagnostics |
+
+For Python projects, =C-c c t= and =C-c c R= reuse
+=mcg-python-detect-project-tools=: projects with =uv.lock=, =poetry.lock=, or
+=pdm.lock= prefer =uv run=, =poetry run=, or =pdm run= when those tools are
+available.
+For Zig projects with =build.zig=, =C-c c t= and =C-c c R= use the same
+=zig build test= and =zig build run= commands as the Zig module.
+
+For C/C++, the =cpp= module adds =C-c C-c b/r/t/c= (build/run/test/clean) and
+=C-c C-r= (compile and run the current file). It detects CMake presets,
+=CMakeLists.txt=, and =Makefile= before falling back to a single-file compile:
+C uses =clang=/=gcc= with =-std=c17=, C++ uses =clang++/g++= with =-std=c++23=,
+plus =-Wall -Wextra -g=. In single-file mode, sibling sources in the same
+directory are linked in automatically (=mcg-cpp-single-file-link-siblings=, on
+by default), so a program split across e.g. =main.cpp= and =Log.cpp= runs with
+=C-c C-r=; set that option to nil to compile only the current file. Tree-sitter
+modes (=c-ts-mode=/=c++-ts-mode=) are used when their grammars are available,
+otherwise =c-mode=/=c++-mode=; bindings and formatting (=clang-format=) work in
+all four. Indentation defaults to 2 spaces and follows the effective
+=IndentWidth= reported by =clang-format -dump-config= for the file's directory,
+so typed indentation matches the formatter. Set
+=mcg-cpp-indent-from-clang-format= to nil to always use =mcg-cpp-indent-width=
+(2 by default).
+
+** LSP Navigation
+
+| Key   | Description          |
+|-------+----------------------|
+| M-.   | Go to definition     |
+| M-,   | Return               |
+| M-?   | Find references      |
+| C-h . | Show documentation   |
+
+LSP Bridge keeps side effects conservative by default. Inlay hints,
+auto-format-on-LSP-update, and Org Babel LSP support are opt-in through
+=mcg-lsp-enable-inlay-hint=, =mcg-lsp-enable-auto-format-code=, and
+=mcg-lsp-enable-org-babel=. Formatting defaults to the shared =mcg-format=
+dispatcher.
+
+** Search
+
+| Key     | Description                    |
+|---------+--------------------------------|
+| C-c s l | Search line (consult-line)     |
+| C-c s r | Search with ripgrep (consult)  |
+| C-c s i | Search imenu (consult)         |
+| C-c s o | Search outline (consult)       |
+| C-c s g | Search content (color-rg)      |
+| C-c s G | Search project (color-rg)      |
+| C-c s s | Search symbol (color-rg)       |
+| C-c s T | Search TODOs in project        |
+| C-c s b | Blink search                   |
+| C-c s d | Search current directory       |
+| C-c s p | Search project root            |
+
+** Buffers & Files
+
+| Key     | Description                    |
+|---------+--------------------------------|
+| C-c b i | Open ibuffer                   |
+| C-c b p | Open project ibuffer           |
+| C-c b m | Switch bookmark                |
+| C-c b r | Open recent file               |
+
+** Help
+
+| Key   | Description              |
+|-------+--------------------------|
+| C-h K | Show keybindings         |
+| C-h M | Help menu (transient)    |
+
+For complete keybinding reference, read =KEYBINDINGS.org= or press =C-h K= in
+Emacs.
+
+* 📝 Org Mode
+
+The =:org org= module loads the Org core plus focused submodules for agenda,
+capture, Babel, visual polish, download helpers, and optional Hugo publishing.
+
+** User Commands
+
+| Command                          | Description                 |
+|----------------------------------+-----------------------------|
+| =M-x mcg-org-initialize-directories= | Create configured Org directories |
+| =M-x mcg/org-open-notes=         | Open =mcg-org-notes-directory= |
+| =M-x mcg/org-open-agenda-dir=    | Open =mcg-org-agenda-directory= |
+
+** Org Key Bindings
+
+| Key           | Description                         |
+|---------------+-------------------------------------|
+| C-c n c       | Capture note/task/template          |
+| C-c n a       | Open agenda                         |
+| C-c n l       | Store Org link                      |
+| C-c n t       | Show TODO list                      |
+| C-c n v       | Insert clipboard image via org-download |
+| C-c C-v C-b   | Execute all Babel blocks in buffer  |
+| C-c C-v C-r   | Remove all Babel results            |
+| C-c C-v i     | Insert a source block               |
+
+** Org Configuration Surface
+
+Core storage is controlled by =mcg-org-directory=,
+=mcg-org-agenda-directory=, and =mcg-org-notes-directory=. Agenda behavior is
+configured through =mcg-org-agenda-files= and =mcg-org-agenda-custom-commands=.
+
+Storage options and =mcg-org-set-storage-root= are available from =core-org=
+before Org loads. The helper resets derived paths and synchronizes Org's runtime
+variables; put individual path overrides after the helper call. Capture setup
+fills missing template keys and preserves existing user entries, including Hugo
+templates. Repeated setup keeps those entries in their existing order.
+
+Display settings apply locally to Org buffers. Use =mcg-org-time-locale= to
+customize their time locale (default: =zh_CN.UTF-8=).
+
+Babel is conservative by default: =mcg-org-babel-confirm-evaluate= is enabled,
+=mcg-org-export-babel-evaluate= is disabled, and Zig support is controlled by
+=mcg-org-babel-enable-zig=. Source block prompts use
+=mcg-org-babel-src-block-languages=. Default Babel languages are
+=emacs-lisp=, =shell=, =python=, =js=, =css=, and =org=; enable =C=, =dot=,
+=plantuml=, or =sql= from private config only when a project needs them.
+Successful Babel language initialization is reused until its effective options
+change; failed initialization can be retried.
+
+Hugo capture and export are opt-in. The default is =mcg-org-hugo-enable nil=;
+set =(setq mcg-org-hugo-enable t)= in =site-lisp/config/private/config.el= to
+load easy-hugo and the =h=/=hb= capture templates, and enable ox-hugo when
+Org's export library =ox= loads. Related knobs are
+=mcg-blog-base-directory=, =mcg-org-hugo-postdir=, and
+=mcg-org-blog-capture-directory=. The current capture surface creates a
+one-file-per-post =hb= template instead of topic-specific shortcuts.
+GFM also initializes after =ox= loads. Put export customizations in
+=(with-eval-after-load 'ox ...)=, or explicitly load =ox= when needed.
+
+* 🔧 Customization
+
+** User Settings
+
+Edit =site-lisp/config/private/config.el= for machine-local settings:
+
+This file is loaded once after core initialization and before feature modules.
+Theme, font, and idle-delay options therefore apply on the first initialization.
+Move existing calls that require initialized immediate modules into
+=mcg-after-init-hook=. For idle/deferred/lazy modules, use =with-eval-after-load=:
+
+#+begin_src emacs-lisp
+(add-hook 'mcg-after-init-hook
+          (lambda () (message "Immediate modules are ready")))
+(with-eval-after-load 'init-org
+  (setq org-startup-folded 'content))
+#+end_src
+
+Python runner/formatter selection, Web formatter detection, and Zig build
+commands live in =core-dev-tools=, which also provides the shared
+=mcg-lsp--ensure-bridge-loaded= helper used by the Zig and C/C++ modules to
+attach lsp-bridge without waiting for its idle load slot. C/C++ build commands
+live in the =cpp= module. Compile and doctor use the same rules even before
+language modules load. Required package/setup failures are recorded by the
+module loader; explicitly optional integrations retain their fallbacks.
+Failed file-triggered loads remain retryable on the next visit.
+
+Zig LSP runs through lsp-bridge and defaults to the standalone =zig-analyzer=
+server, with =zls= still selectable. The binary is not vendored in this
+repository: install a release from upstream and keep it on PATH, or point
+=mcg-zig-analyzer-executable= at it. =mcg-zig-lsp-server= chooses the server,
+and =mcg-zig-analyzer-zig-path= can point at a dedicated Zig 0.17 install for
+build.zig projects (zig-analyzer only supports Zig 0.17.0/0.17.1 there).
+
+#+begin_src emacs-lisp
+(setq mcg-ui-theme 'ef-dream)
+(setq mcg-font-height 140)
+#+end_src
+
+** Adding New Modules
+
+1. Create an Org file in =config-org/modules/CATEGORY/=
+2. Use =:tangle= directive for code blocks
+3. Add module to =mcg!= declaration in =init.org=
+4. Run =make generate=
+
+* 📚 Resources
+
+** Documentation
+   - [[https://www.gnu.org/software/emacs/manual/][Emacs Manual]]
+   - [[https://orgmode.org/manual/][Org Mode Manual]]
+   - [[https://github.com/manateelazycat/lsp-bridge][lsp-bridge]]
+   - [[https://magit.vc/][Magit]]
+
+** Tips
+   - Use =C-h v= to view variables
+   - Use =C-h k= to see what a key does
+   - Check =*Messages*= buffer for errors
+
+* 📄 License
+
+Same as the parent dotfiles repository.

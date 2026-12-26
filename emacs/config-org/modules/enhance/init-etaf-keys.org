@@ -1,0 +1,453 @@
+#+TITLE: Keybinding Browser
+#+PROPERTY: header-args:emacs-lisp :tangle init-etaf-keys.el :lexical t
+
+* Keybinding Browser
+
+`which-key` 回答的是"这个前缀后面有什么"，它是犹豫时的临时提示。这里补的是
+另一半问题："到某个功能的键是哪几个"——把当前 buffer 里生效的叶子绑定摊平成
+一张可过滤、可点击、可直接执行的表。
+
+它不是 `which-key` 的替代品，而是一个常驻窗口的浏览面：
+
+- 数据来自 `current-active-maps`，所以 minor mode、major mode、overlay 键图
+  里的绑定都在，不需要维护第二份清单；
+- 面板是 ETAF 应用：数据放在 ref 里，Component 从 ref 渲染，因此移动选择、
+  改过滤词都是就地重渲染，不关闭重建 buffer；
+- 颜色取自当前主题的 face（`font-lock-keyword-face` 等），换主题自动跟随。
+
+因为依赖 `etaf` 包，模块用 `:load idle`，不进启动路径。
+
+两条这个面板必须守住的约束，都是实测踩出来的：
+
+- 渲染函数不能报错。ETAF 的响应式 drain 在渲染失败后会继续重排，一个空的过滤
+  结果集（`cl-loop maximizing` 返回 nil）就能让 Emacs 一直烧 CPU；
+- 一行必须占一行。Ebox 的文本默认软换行，换行会毁掉列对齐和"第 n 行对应第 n
+  个键位"的点击映射，所以行宽按窗口真实宽度算，且行内继承 `:wrap-mode none`
+  让超宽单元被裁剪而不是折行。
+
+#+begin_src emacs-lisp
+;;; init-etaf-keys.el --- Keybinding browser built on ETAF -*- lexical-binding: t; -*-
+
+;;; Commentary:
+
+;; `mcg-keybindings' lists every leaf binding active in the current buffer in
+;; one filterable, clickable ETAF panel.  which-key keeps the ephemeral
+;; prefix hint; this owns a window and answers "which key runs X?".
+;;
+;; Data comes from `current-active-maps', so minor modes and overlays are
+;; covered without a second inventory.  The panel is reactive: rows, filter
+;; and selection live in refs, so interaction re-renders in place instead of
+;; closing and reopening the application buffer.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'subr-x)
+
+(eval-and-compile
+  ;; `etaf-define-component' and `etaf-view' are macros, and their expansion
+  ;; calls internal ETAF functions.  A file compiled without them would turn
+  ;; those into plain runtime calls that fail only when the panel opens, so the
+  ;; dependency is resolved at build time as well as at load time.
+  (require 'package)
+  (unless package--initialized
+    (package-initialize t))
+  (unless (require 'etaf nil t)
+    (package-activate 'etaf)
+    (require 'etaf)))
+
+(defgroup mcg-keybindings nil
+  "Filterable browser for the keybindings active in the current buffer."
+  :group 'mcg
+  :prefix "mcg-keybindings-")
+
+(defcustom mcg-keybindings-depth 2
+  "Maximum number of keys expanded per binding."
+  :type 'integer
+  :group 'mcg-keybindings)
+
+(defcustom mcg-keybindings-max-rows 600
+  "Maximum number of rows to collect before stopping."
+  :type 'integer
+  :group 'mcg-keybindings)
+
+(defcustom mcg-keybindings-ignored-commands
+  '(self-insert-command digit-argument negative-argument universal-argument)
+  "Commands whose bindings only add noise to the browser."
+  :type '(repeat symbol)
+  :group 'mcg-keybindings)
+
+(defconst mcg-keybindings--buffer-name " *MCG Keybindings*"
+  "Name of the ETAF application buffer.")
+
+(defvar mcg-keybindings--origin nil
+  "Buffer the browser was opened from.")
+(defvar mcg-keybindings--panel nil
+  "The ETAF application buffer while it is open.")
+(defvar mcg-keybindings--rows nil
+  "Collected rows as (CHORD COMMAND DESCRIPTION).")
+(defvar mcg-keybindings--query ""
+  "Current filter string.")
+(defvar mcg-keybindings--index 0
+  "Index of the selected row among the visible rows.")
+(defvar mcg-keybindings--rows-ref nil
+  "Reactive source holding `mcg-keybindings--rows'.")
+(defvar mcg-keybindings--query-ref nil
+  "Reactive source holding `mcg-keybindings--query'.")
+(defvar mcg-keybindings--index-ref nil
+  "Reactive source holding `mcg-keybindings--index'.")
+(defvar mcg-keybindings--columns nil
+  "Width of the panel window in columns, or nil when it is undisplayed.")
+
+;;;; Collection
+
+(defun mcg-keybindings--describe (command)
+  "Return a one-line description of COMMAND."
+  (let ((doc (ignore-errors (documentation command))))
+    (if (and (stringp doc) (not (string-empty-p (string-trim doc))))
+        (car (split-string (string-trim doc) "\n"))
+      (symbol-name command))))
+
+(defun mcg-keybindings--walk (keymap prefix depth seen collect)
+  "Walk KEYMAP under PREFIX calling COLLECT for leaf bindings up to DEPTH.
+SEEN deduplicates chords already claimed by a higher-precedence map."
+  (let ((map (if (and (symbolp keymap) (keymapp keymap))
+                 (indirect-function keymap)
+               keymap)))
+    (when (keymapp map)
+      (map-keymap
+       (lambda (event definition)
+         (let ((chord (ignore-errors
+                        (key-description (vconcat prefix (vector event))))))
+           (when (and chord
+                      (not (string-empty-p chord))
+                      (not (string-prefix-p "<" chord))
+                      (not (gethash chord seen)))
+             (cond
+              ((keymapp definition)
+               (puthash chord t seen)
+               (when (> depth 1)
+                 (mcg-keybindings--walk definition (vconcat prefix (vector event))
+                                        (1- depth) seen collect)))
+              ((and (commandp definition)
+                    (not (memq definition mcg-keybindings-ignored-commands)))
+               (puthash chord t seen)
+               (funcall collect
+                        (list chord definition (mcg-keybindings--describe definition))))))))
+       map))))
+
+(defun mcg-keybindings--sort (a b)
+  "Order rows A and B by key length, then by key and command name."
+  (let ((key-a (nth 0 a))
+        (key-b (nth 0 b)))
+    (cond ((/= (length key-a) (length key-b)) (< (length key-a) (length key-b)))
+          ((string= key-a key-b)
+           (string< (symbol-name (nth 1 a)) (symbol-name (nth 1 b))))
+          (t (string< key-a key-b)))))
+
+(defun mcg-keybindings--collect (&optional maps)
+  "Return sorted rows for the leaf bindings in MAPS.
+MAPS defaults to the active maps of the current buffer."
+  (let ((seen (make-hash-table :test #'equal))
+        (rows nil))
+    (catch 'full
+      (dolist (map (or maps (current-active-maps t)))
+        (mcg-keybindings--walk
+         map [] mcg-keybindings-depth seen
+         (lambda (row)
+           (push row rows)
+           (when (>= (length rows) mcg-keybindings-max-rows)
+             (throw 'full rows))))))
+    (sort (nreverse rows) #'mcg-keybindings--sort)))
+
+;;;; Filtering and formatting
+
+(defun mcg-keybindings--visible (rows query)
+  "Return ROWS whose key, command or description matches QUERY."
+  (let ((query (string-trim (or query ""))))
+    (if (string-empty-p query)
+        rows
+      (let ((needle (regexp-quote query))
+            (case-fold-search t))
+        (cl-remove-if-not
+         (lambda (row)
+           (cl-some (lambda (text) (string-match-p needle text))
+                    (list (nth 0 row) (symbol-name (nth 1 row)) (nth 2 row))))
+         rows)))))
+
+(defun mcg-keybindings--pad (string width)
+  "Return STRING padded or cut to WIDTH columns."
+  (truncate-string-to-width (or string "") width nil ?\s))
+
+(defun mcg-keybindings--color (face attribute fallback)
+  "Return FACE's ATTRIBUTE colour, or FALLBACK when the theme leaves it unset."
+  (let ((value (ignore-errors (face-attribute face attribute nil t))))
+    (if (and (stringp value) (not (string-empty-p value)))
+        value
+      fallback)))
+
+;;;; View
+
+(defun mcg-keybindings--row-node (row width description-width selected-p index)
+  "Return the view node for ROW, with WIDTH columns for the key.
+DESCRIPTION-WIDTH bounds the description so a row never wraps; SELECTED-P
+adds the highlight face and INDEX is the row a click runs."
+  (etaf-node
+   'box
+   (append (list :padding '((lh 0) (px 2))
+                 ;; Inherited by the cells: a table row that soft-wraps loses
+                 ;; its column alignment, so an overlong cell is clipped.
+                 :wrap-mode 'none)
+           (when selected-p
+             (list :bgcolor (mcg-keybindings--color 'highlight :background "#3B4252")))
+           (list :on-press (lambda () (mcg-keybindings--click index))))
+   (list (etaf-node 'text
+                    (list :font-weight 'bold
+                          :color (mcg-keybindings--color 'font-lock-keyword-face
+                                                         :foreground "#88C0D0"))
+                    (list (mcg-keybindings--pad (nth 0 row) width)))
+         (etaf-node 'text
+                    (list :color (mcg-keybindings--color
+                                  'font-lock-function-name-face
+                                  :foreground "#EBCB8B"))
+                    (list (mcg-keybindings--pad (symbol-name (nth 1 row)) 32)))
+         (etaf-node 'text
+                    (list :color (mcg-keybindings--color 'font-lock-doc-face
+                                                         :foreground "#7F8C8D"))
+                    (list (truncate-string-to-width (or (nth 2 row) "")
+                                                    description-width nil ?\s "…"))))))
+
+(defun mcg-keybindings--render-columns ()
+  "Return the column budget the panel currently has to fit rows into.
+The live window wins over the cached fit width, and 110 is the last
+fallback for an undisplayed panel (batch, tests)."
+  (or (when (buffer-live-p mcg-keybindings--panel)
+        (when-let* ((window (get-buffer-window mcg-keybindings--panel t)))
+          (window-body-width window)))
+      mcg-keybindings--columns
+      110))
+
+;; The render body must never signal: a failing render is retried by the
+;; reactive drain, which would keep signalling instead of drawing a frame.  In
+;; particular an empty row set has to render an empty-state line, not an empty
+;; list, because the column widths are derived from the rows themselves.
+(etaf-define-component mcg-keybindings-panel (&key rows query index)
+  "Render the browser from the ROWS, QUERY and INDEX sources."
+  :bindings
+  ((visible (etaf-computed
+             (lambda () (mcg-keybindings--visible (etaf-value rows) (etaf-value query)))
+             :name 'mcg-keybindings-visible)))
+  :render
+  (let* ((items (etaf-value visible))
+         (current (etaf-value index))
+         ;; Twenty columns hold every chord Emacs actually binds, including
+         ;; "C-M-<down-mouse-1>", plus a two-column gutter before the command.
+         ;; The cells are padded to this width so the columns line up.
+         (chord-width (min 22 (max 10 (+ 2 (or (cl-loop for row in items
+                                                        maximizing (length (nth 0 row)))
+                                                0)))))
+         ;; One row must stay on one line, so the description gets whatever
+         ;; the window leaves after the key and command columns.
+         (description-width (max 24 (- (mcg-keybindings--render-columns)
+                                       chord-width 32 6))))
+    (etaf-node
+     'column (list :padding '((lh 1) (px 4)))
+     (append
+      (list
+       (etaf-node 'text
+                  (list :font-weight 'bold
+                        :color (mcg-keybindings--color 'font-lock-keyword-face
+                                                       :foreground "#B48EAD"))
+                  (list (format "MCG Keybindings  %d/%d   filter: %s"
+                                (length items)
+                                (length (etaf-value rows))
+                                (if (string-empty-p (etaf-value query))
+                                    "none"
+                                  (format "%S" (etaf-value query))))))
+       (etaf-node 'text
+                  (list :color (mcg-keybindings--color 'shadow :foreground "#7F8C8D"))
+                  (list "  n/p 移动    RET 执行    s 过滤    r 刷新    q 关闭")))
+      (if items
+          (cl-loop for row in items
+                   for i from 0
+                   collect (mcg-keybindings--row-node
+                            row chord-width description-width (= i current) i))
+        (list (etaf-node 'text
+                         (list :color (mcg-keybindings--color
+                                       'shadow :foreground "#7F8C8D")
+                               :font-style 'italic)
+                         (list "  （没有匹配的键位，按 s 修改过滤条件）"))))))))
+
+;;;; Application lifecycle
+
+(defun mcg-keybindings--current-rows ()
+  "Return the rows matching the current filter."
+  (mcg-keybindings--visible mcg-keybindings--rows mcg-keybindings--query))
+
+(defun mcg-keybindings--publish ()
+  "Push the plain state into the reactive sources."
+  (when mcg-keybindings--rows-ref
+    (etaf-update-value mcg-keybindings--rows-ref (lambda (_) mcg-keybindings--rows)))
+  (when mcg-keybindings--query-ref
+    (etaf-update-value mcg-keybindings--query-ref (lambda (_) mcg-keybindings--query)))
+  (when mcg-keybindings--index-ref
+    (etaf-update-value mcg-keybindings--index-ref (lambda (_) mcg-keybindings--index))))
+
+(defun mcg-keybindings--open (&optional display)
+  "Open the browser for the current context, showing it through DISPLAY.
+DISPLAY is passed to `etaf-app-open': t selects the buffer, nil leaves it
+undisplayed, which is what tests use."
+  (setq mcg-keybindings--origin (current-buffer)
+        mcg-keybindings--rows (mcg-keybindings--collect)
+        mcg-keybindings--query ""
+        mcg-keybindings--index 0)
+  (setq mcg-keybindings--rows-ref (etaf-ref mcg-keybindings--rows :name 'mcg-keybindings-rows)
+        mcg-keybindings--query-ref (etaf-ref "" :name 'mcg-keybindings-query)
+        mcg-keybindings--index-ref (etaf-ref 0 :name 'mcg-keybindings-index))
+  (setq mcg-keybindings--panel
+        (etaf-app-open mcg-keybindings--buffer-name
+                       (etaf-view (mcg-keybindings-panel
+                                   :rows mcg-keybindings--rows-ref
+                                   :query mcg-keybindings--query-ref
+                                   :index mcg-keybindings--index-ref))
+                       :display (or display t)
+                       :mode-line nil
+                       ;; Rows are one line each, so the renderer has to know
+                       ;; how wide the window is before its first render.
+                       :on-fit (lambda (window)
+                                 (setq mcg-keybindings--columns
+                                       (and window (window-body-width window))))
+                       :on-close (lambda ()
+                                   (setq mcg-keybindings--panel nil))))
+  (when (buffer-live-p mcg-keybindings--panel)
+    (with-current-buffer mcg-keybindings--panel
+      (setq buffer-read-only t)
+      (mcg-keybindings-mode 1)))
+  mcg-keybindings--panel)
+
+(defconst mcg-keybindings--header-lines 2
+  "Panel lines rendered before the first binding row.")
+
+(defun mcg-keybindings--reveal ()
+  "Scroll the panel so the selected row is visible."
+  (when (buffer-live-p mcg-keybindings--panel)
+    (with-current-buffer mcg-keybindings--panel
+      (ignore-errors
+        (save-excursion
+          (goto-char (point-min))
+          (forward-line (+ mcg-keybindings--header-lines mcg-keybindings--index))
+          (recenter))))))
+
+(defun mcg-keybindings--move (delta)
+  "Move the selection by DELTA rows, wrapping around."
+  (let ((total (length (mcg-keybindings--current-rows))))
+    (if (zerop total)
+        (user-error "No binding matches %S" mcg-keybindings--query)
+      (setq mcg-keybindings--index (mod (+ mcg-keybindings--index delta) total))
+      (mcg-keybindings--publish)
+      (mcg-keybindings--reveal))))
+
+(defun mcg-keybindings--run (index)
+  "Close the panel and run the command on row INDEX in the origin buffer."
+  (let* ((row (nth index (mcg-keybindings--current-rows)))
+         (command (nth 1 row))
+         (origin mcg-keybindings--origin)
+         (panel mcg-keybindings--panel))
+    (unless (commandp command)
+      (user-error "No command on that row"))
+    (when (buffer-live-p panel)
+      (etaf-app-close panel))
+    (if (buffer-live-p origin)
+        (with-current-buffer origin
+          (call-interactively command))
+      (call-interactively command))))
+
+(defun mcg-keybindings--click (index)
+  "Select and run row INDEX from a mouse click.
+The run is deferred so the panel is not killed inside its own event."
+  (setq mcg-keybindings--index index)
+  (mcg-keybindings--publish)
+  (run-at-time 0 nil
+               (lambda () (ignore-errors (mcg-keybindings--run index)))))
+
+;;;; Commands
+
+(defun mcg-keybindings ()
+  "Browse the keybindings active in the current buffer."
+  (interactive)
+  (mcg-keybindings--open t))
+
+(defun mcg-keybindings-next (&optional arg)
+  "Select ARG rows forward."
+  (interactive "p")
+  (mcg-keybindings--move (or arg 1)))
+
+(defun mcg-keybindings-previous (&optional arg)
+  "Select ARG rows backward."
+  (interactive "p")
+  (mcg-keybindings--move (- (or arg 1))))
+
+(defun mcg-keybindings-run ()
+  "Run the command of the selected row."
+  (interactive)
+  (mcg-keybindings--run mcg-keybindings--index))
+
+(defun mcg-keybindings-search ()
+  "Set the filter of the browser."
+  (interactive)
+  (let ((query (read-string "Filter keybindings (empty clears): "
+                            mcg-keybindings--query)))
+    (setq mcg-keybindings--query (string-trim query)
+          mcg-keybindings--index 0)
+    (mcg-keybindings--publish)
+    (mcg-keybindings--reveal)
+    (message "%d of %d bindings match %S"
+             (length (mcg-keybindings--current-rows))
+             (length mcg-keybindings--rows)
+             mcg-keybindings--query)))
+
+(defun mcg-keybindings-refresh ()
+  "Recollect bindings from the origin buffer."
+  (interactive)
+  (setq mcg-keybindings--rows
+        (if (buffer-live-p mcg-keybindings--origin)
+            (with-current-buffer mcg-keybindings--origin
+              (mcg-keybindings--collect))
+          (mcg-keybindings--collect))
+        mcg-keybindings--index 0)
+  (mcg-keybindings--publish))
+
+(defun mcg-keybindings-quit ()
+  "Close the browser."
+  (interactive)
+  (when (buffer-live-p mcg-keybindings--panel)
+    (etaf-app-close mcg-keybindings--panel)))
+
+(defvar mcg-keybindings-mode-map
+  (let ((map (make-sparse-keymap)))
+    (keymap-set map "n" #'mcg-keybindings-next)
+    (keymap-set map "p" #'mcg-keybindings-previous)
+    (keymap-set map "TAB" #'mcg-keybindings-next)
+    (keymap-set map "<backtab>" #'mcg-keybindings-previous)
+    (keymap-set map "RET" #'mcg-keybindings-run)
+    (keymap-set map "s" #'mcg-keybindings-search)
+    (keymap-set map "r" #'mcg-keybindings-refresh)
+    (keymap-set map "q" #'mcg-keybindings-quit)
+    map)
+  "Keymap for `mcg-keybindings-mode'.")
+
+(define-minor-mode mcg-keybindings-mode
+  "Navigate the MCG keybinding browser."
+  :lighter " Keybindings"
+  :keymap mcg-keybindings-mode-map)
+
+;; Loading this module requires the ETAF package (see the top of the file), so
+;; it is an idle module: startup never waits for it, and a missing package
+;; surfaces as a module load error instead of a broken panel.
+
+(require 'core-bindings)
+(mcg-bind-module-commands :enhance 'etaf-keys)
+
+(provide 'init-etaf-keys)
+;;; init-etaf-keys.el ends here
+#+end_src

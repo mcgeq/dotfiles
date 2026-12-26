@@ -1,0 +1,217 @@
+#+TITLE: Markdown Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-markdown.el :lexical t
+
+* Markdown Module
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-markdown.el --- Markdown writing support for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024-2026 MCG
+;; Author: mcge <mcgeq@outlook.com>
+;; Keywords: markdown, writing
+;; Compatibility: GNU Emacs 29.0+
+
+;;; Commentary:
+;; Markdown editing setup with safe markdown-ts-mode fallback.
+;;
+;;; Code:
+
+(require 'core-lib)
+(require 'subr-x)
+
+(defun mcg-markdown--add-extension-path (name fallback-relative-path)
+  "Add extension NAME or FALLBACK-RELATIVE-PATH to `load-path' quietly."
+  (let ((path (or (mcg-extension-path name)
+                  (mcg-extension-direct-path name)
+                  (let ((fallback (expand-file-name fallback-relative-path mcg-emacs-dir)))
+                    (and (file-directory-p fallback) fallback)))))
+    (when path
+      (add-to-list 'load-path path))))
+
+(mcg-markdown--add-extension-path "markdown-mode"
+                                  "site-lisp/extensions/lsp/markdown-mode")
+(unless (>= emacs-major-version 31)
+  (mcg-markdown--add-extension-path "markdown-ts-mode"
+                                    "site-lisp/extensions/docs/markdown-ts-mode"))
+(require 'markdown-mode nil t)
+(require 'markdown-ts-mode nil t)
+#+end_src
+
+** Options
+
+#+begin_src emacs-lisp
+(defcustom mcg-markdown-prefer-treesit t
+  "Whether Markdown buffers should prefer `markdown-ts-mode' when available."
+  :type 'boolean
+  :group 'mcg)
+
+(defcustom mcg-markdown-enable-visual-line t
+  "Whether to enable `visual-line-mode' in Markdown buffers."
+  :type 'boolean
+  :group 'mcg)
+
+(defcustom mcg-markdown-preview-backend 'auto
+  "Preferred Markdown preview backend.
+
+`auto' tries the ETAF preview first, then markdown-mode's external
+`markdown-preview' when its renderer command exists, and finally the browser.
+`etaf' requires `etaf-md-preview', `markdown-preview' requires a usable
+`markdown-command', and `browser' opens the visited file directly."
+  :type '(choice (const :tag "Auto (ETAF first)" auto)
+                 (const :tag "ETAF preview" etaf)
+                 (const :tag "markdown-mode preview" markdown-preview)
+                 (const :tag "Browser" browser))
+  :group 'mcg)
+#+end_src
+
+** Mode Dispatch
+
+#+begin_src emacs-lisp
+(defun mcg-markdown--treesit-available-p ()
+  "Return non-nil when the Markdown tree-sitter grammar is available."
+  (and (fboundp 'treesit-language-available-p)
+       (treesit-language-available-p 'markdown)))
+
+(defun mcg-markdown-deferred-mode ()
+  "Select the best available Markdown major mode after deferred loading."
+  (cond
+   ((and mcg-markdown-prefer-treesit
+         (fboundp 'markdown-ts-mode)
+         (mcg-markdown--treesit-available-p))
+    (markdown-ts-mode))
+   ((fboundp 'markdown-mode)
+    (markdown-mode))
+   (t
+    (text-mode))))
+#+end_src
+
+** Editing Setup
+
+#+begin_src emacs-lisp
+(defun mcg-markdown-mode-setup ()
+  "Set up Markdown editing defaults."
+  (setq-local fill-column 80)
+  (setq-local word-wrap t)
+  (when mcg-markdown-enable-visual-line
+    (visual-line-mode 1))
+  (mcg-log "Markdown mode setup complete"))
+
+(add-hook 'markdown-mode-hook #'mcg-markdown-mode-setup)
+(add-hook 'markdown-ts-mode-hook #'mcg-markdown-mode-setup)
+(add-hook 'gfm-mode-hook #'mcg-markdown-mode-setup)
+#+end_src
+
+** Preview Backend Helpers
+
+#+begin_src emacs-lisp
+(defun mcg-markdown-preview--etaf-available-p ()
+  "Return non-nil when `etaf-md-preview' can be loaded."
+  (and (locate-library "etaf-md-preview")
+       (condition-case nil
+           (progn (require 'etaf-md-preview) t)
+         (error nil))))
+
+(defun mcg-markdown-preview--markdown-command-available-p ()
+  "Return non-nil when markdown-mode's external renderer can be executed."
+  (let ((command (and (boundp 'markdown-command) markdown-command)))
+    (cond
+     ((functionp command) t)
+     ((listp command)
+      (and (stringp (car command))
+           (executable-find (car command))))
+     ((stringp command)
+      (let ((program (car (split-string command "[[:space:]]+" t))))
+        (and program (executable-find program))))
+     (t nil))))
+
+(defun mcg-markdown-preview--open-etaf ()
+  "Open the current Markdown document with `etaf-md-preview'."
+  (unless (mcg-markdown-preview--etaf-available-p)
+    (user-error "etaf-md-preview is not installed; run M-x mcg-etaf-install"))
+  (setq etaf-md-preview-theme 'auto
+        etaf-md-preview-flavor 'gfm
+        etaf-md-preview-width-max 100)
+  (call-interactively #'etaf-md-preview))
+
+(defun mcg-markdown-preview--open-markdown-preview ()
+  "Open markdown-mode's external preview when its renderer exists."
+  (unless (mcg-markdown-preview--markdown-command-available-p)
+    (user-error "No Markdown renderer found; install cmark/pandoc or use ETAF preview"))
+  (call-interactively #'markdown-preview))
+
+(defun mcg-markdown-preview--open-browser ()
+  "Open the current Markdown file in the browser."
+  (unless (and buffer-file-name (fboundp 'browse-url-of-file))
+    (user-error "Current buffer is not visiting a Markdown file"))
+  (browse-url-of-file buffer-file-name))
+#+end_src
+
+** Commands
+
+#+begin_src emacs-lisp
+;;;###autoload
+(defun mcg/markdown-preview ()
+  "Preview the current Markdown buffer using the configured backend."
+  (interactive)
+  (pcase mcg-markdown-preview-backend
+    ('etaf
+     (mcg-markdown-preview--open-etaf))
+    ('markdown-preview
+     (mcg-markdown-preview--open-markdown-preview))
+    ('browser
+     (mcg-markdown-preview--open-browser))
+    ('auto
+     (cond
+      ((mcg-markdown-preview--etaf-available-p)
+       (mcg-markdown-preview--open-etaf))
+      ((mcg-markdown-preview--markdown-command-available-p)
+       (mcg-markdown-preview--open-markdown-preview))
+      ((and buffer-file-name (fboundp 'browse-url-of-file))
+       (mcg-markdown-preview--open-browser))
+      (t
+       (user-error "No Markdown preview backend available"))))
+    (_
+     (user-error "Unknown Markdown preview backend: %S"
+                 mcg-markdown-preview-backend))))
+
+;;;###autoload
+(defun mcg/markdown-export ()
+  "Export the current Markdown buffer when markdown-mode provides export."
+  (interactive)
+  (cond
+   ((not (fboundp 'markdown-export))
+    (user-error "No Markdown export command available"))
+   ((not (mcg-markdown-preview--markdown-command-available-p))
+    (user-error "No Markdown renderer found; install cmark/pandoc first"))
+   (t
+    (call-interactively #'markdown-export))))
+#+end_src
+
+** Keybindings
+
+#+begin_src emacs-lisp
+(defvar mcg-markdown-mode-map
+  (let ((map (make-sparse-keymap)))
+    (mcg-bind-key "C-c C-p" #'mcg/markdown-preview "writing/markdown" map)
+    (mcg-bind-key "C-c C-e" #'mcg/markdown-export "writing/markdown" map)
+    map)
+  "Keymap for MCG Markdown commands.")
+
+(defun mcg-markdown-setup-keybindings ()
+  "Set up Markdown-specific keybindings."
+  (use-local-map (make-composed-keymap mcg-markdown-mode-map (current-local-map))))
+
+(add-hook 'markdown-mode-hook #'mcg-markdown-setup-keybindings)
+(add-hook 'markdown-ts-mode-hook #'mcg-markdown-setup-keybindings)
+(add-hook 'gfm-mode-hook #'mcg-markdown-setup-keybindings)
+#+end_src
+
+** Provide Feature
+
+#+begin_src emacs-lisp
+(provide 'init-markdown)
+;;; init-markdown.el ends here
+#+end_src

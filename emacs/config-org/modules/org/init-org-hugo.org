@@ -1,0 +1,335 @@
+#+TITLE: Org Hugo Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-org-hugo.el :lexical t
+
+* Org Hugo Module
+
+Hugo 博客集成配置，整合 easy-hugo、ox-hugo 和 org-capture。
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-org-hugo.el --- Hugo Blog Integration for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024-2026 MCG
+;; Author: mcge <mcgeq@outlook.com>
+;; Keywords: org, hugo, blog, ox-hugo, easy-hugo
+;; Compatibility: GNU Emacs 29.0+
+
+;;; Commentary:
+;; Hugo blog integration module for MCG Emacs, combining:
+;; - easy-hugo for blog management
+;; - ox-hugo for Org to Hugo export
+;; - org-capture templates for Hugo posts
+#+end_src
+
+** Require
+
+#+begin_src emacs-lisp
+;;; Code:
+
+(require 'core-lib)
+(require 'core-modules)  ; mcg-require-module
+(require 'org-capture)
+(unless (mcg-require-module :org 'org-capture)
+  (mcg-log-warning "capture module unavailable; Hugo capture templates skipped"))
+(require 'subr-x)
+#+end_src
+
+** Variables
+
+Hugo 博客相关的配置变量。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Variables
+;;; ============================================================
+
+(defgroup mcg-org-hugo nil
+  "Hugo blog configuration variables."
+  :group 'mcg-org
+  :prefix "mcg-org-hugo-")
+
+(defcustom mcg-blog-base-directory
+  (expand-file-name "~/blog")
+  "Hugo blog root directory."
+  :type 'directory
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-hugo-enable nil
+  "Whether to enable optional Hugo blog integration."
+  :type 'boolean
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-hugo-url "https://www.mcgeq.com/"
+  "Hugo blog URL."
+  :type 'string
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-hugo-postdir "content-org"
+  "Org source directory for Hugo posts, relative to `mcg-blog-base-directory'.
+This is the authoring directory; it is not the Hugo output section written
+into new posts.  See `mcg-org-hugo-section' for the exported section."
+  :type 'string
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-hugo-section "posts"
+  "Hugo content section for captured posts.
+This is the directory name under the Hugo site's `content/' directory where
+ox-hugo exports posts, for example \"posts\"."
+  :type 'string
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-hugo-easy-hugo-postdir "content/posts"
+  "Posts directory used by easy-hugo, relative to the blog root.
+It should live under Hugo's content/ directory and is separate from the Org
+source directory `mcg-org-hugo-postdir'."
+  :type 'string
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-hugo-author "mcge"
+  "Author inserted into Hugo front matter for captured posts."
+  :type 'string
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-hugo-default-ext ".md"
+  "Default file extension for easy-hugo posts."
+  :type 'string
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-blog-development-file
+  (expand-file-name "development.org" (expand-file-name "blog" mcg-org-directory))
+  "Development blog org file."
+  :type 'file
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-blog-emacs-file
+  (expand-file-name "emacs.org" (expand-file-name "blog" mcg-org-directory))
+  "Emacs blog org file."
+  :type 'file
+  :group 'mcg-org-hugo)
+
+(defcustom mcg-org-blog-capture-directory
+  nil
+  "Directory for one-file-per-capture blog posts.
+
+When nil, use `mcg-blog-base-directory' plus `mcg-org-hugo-postdir'."
+  :type '(choice (const :tag "Use Hugo post directory" nil)
+                 directory)
+  :group 'mcg-org-hugo)
+#+end_src
+
+** Easy Hugo Configuration
+
+easy-hugo 配置，用于管理 Hugo 博客。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Easy Hugo Configuration
+;;; ============================================================
+
+(defun mcg-org-hugo-setup-easy-hugo ()
+  "Set up easy-hugo for blog management."
+  (when (and mcg-org-hugo-enable
+             (mcg-require-extension "easy-hugo" t))
+    (setq easy-hugo-postdir mcg-org-hugo-easy-hugo-postdir
+          easy-hugo-default-ext mcg-org-hugo-default-ext
+          easy-hugo-url mcg-org-hugo-url
+          easy-hugo-basedir (file-name-as-directory mcg-blog-base-directory))
+    (mcg-log "Easy Hugo configured: %s" mcg-blog-base-directory)))
+#+end_src
+
+** Ox Hugo Configuration
+
+ox-hugo 配置，用于 Org 到 Hugo 的导出。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Ox Hugo Configuration
+;;; ============================================================
+
+(defun mcg-org-hugo-setup-ox-hugo ()
+  "Set up ox-hugo for Org to Hugo export."
+  (when (and mcg-org-hugo-enable
+             (mcg-require-extension "ox-hugo" t))
+    (setq org-hugo-base-dir (file-name-as-directory mcg-blog-base-directory))
+    (mcg-log "Ox Hugo configured")))
+#+end_src
+
+** Hugo Capture Templates
+
+Hugo 博客的 org-capture 模板。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Hugo Capture Templates
+;;; ============================================================
+
+(defvar mcg-org-hugo-capture--state nil
+  "Metadata collected while resolving a Hugo capture target file.")
+
+(defun mcg-org-hugo-capture-reset-state ()
+  "Clear transient metadata collected during Hugo capture."
+  (setq mcg-org-hugo-capture--state nil))
+
+(defun mcg-org-hugo--slugify (value)
+  "Return a Hugo-friendly slug for VALUE."
+  (cond
+   ((fboundp 'org-hugo-slug) (org-hugo-slug value))
+   ((fboundp 'mcg-org-capture-slugify-filename)
+    (mcg-org-capture-slugify-filename value))
+   (t (replace-regexp-in-string
+       "[^a-z0-9]+" "-" (downcase (format "%s" value))))))
+
+(defun mcg-org-hugo--blank-value-p (value)
+  "Return non-nil when VALUE should be treated as empty."
+  (let ((text (string-trim (format "%s" (or value "")))))
+    (or (string-empty-p text)
+        (string= text "undefined"))))
+
+(defun mcg-org-hugo--clean-value (value fallback)
+  "Return VALUE as a trimmed string, or FALLBACK when VALUE is blank."
+  (if (mcg-org-hugo--blank-value-p value)
+      fallback
+    (string-trim (format "%s" value))))
+
+(defun mcg-org-hugo--read-capture-state ()
+  "Read Hugo capture title and file name, then store them."
+  (let* ((title (mcg-org-hugo--clean-value
+                 (read-string "Post Title: ") "Untitled"))
+         (file-name (mcg-org-hugo--clean-value
+                     (read-string "Slug/File name (empty to auto): ") ""))
+         (slug-source (if (mcg-org-hugo--blank-value-p file-name)
+                          title
+                        file-name))
+         (slug (mcg-org-hugo--slugify slug-source)))
+    (setq mcg-org-hugo-capture--state
+          (list :title title
+                :file-name file-name
+                :slug slug))))
+
+(defun mcg-org-hugo--ensure-capture-state ()
+  "Return current Hugo capture state, prompting when missing."
+  (unless (and (plist-member mcg-org-hugo-capture--state :title)
+               (plist-member mcg-org-hugo-capture--state :slug))
+    (mcg-org-hugo--read-capture-state))
+  mcg-org-hugo-capture--state)
+
+(defun mcg-org-hugo-capture-directory ()
+  "Return the directory where Hugo capture files should be created."
+  (file-name-as-directory
+   (or mcg-org-blog-capture-directory
+       (expand-file-name mcg-org-hugo-postdir mcg-blog-base-directory))))
+
+(defun mcg-org-hugo-capture-post-file ()
+  "Return a new one-file-per-capture Hugo post file."
+  (let* ((state (mcg-org-hugo--ensure-capture-state))
+         (title (plist-get state :title))
+         (file-name (plist-get state :file-name))
+         (file (mcg-org-capture-build-file
+                (mcg-org-hugo-capture-directory) nil title file-name)))
+    (make-directory (file-name-directory file) t)
+    file))
+
+(defun mcg/org-hugo-new-subtree-post-capture-template ()
+  "Return org-capture template string for new Hugo post."
+  (let* ((state (mcg-org-hugo--read-capture-state))
+         (date (format-time-string (org-time-stamp-format :long :inactive)))
+         (title (mcg-org-hugo--clean-value
+                 (plist-get state :title)
+                 "Untitled"))
+         (fname (mcg-org-hugo--clean-value
+                 (plist-get state :slug)
+                 (mcg-org-hugo--slugify title)))
+         (description (mcg-org-hugo--clean-value
+                       (read-from-minibuffer "Description: ") ""))
+         (categories (mcg-org-hugo--clean-value
+                      (read-from-minibuffer "Categories (space separated): ")
+                      ""))
+         (tags (mcg-org-hugo--clean-value
+                (read-from-minibuffer "Tags (space separated): ") "")))
+    (mapconcat #'identity
+               (delq nil
+                     `(,(concat "#+title: " title)
+                       ,(concat "#+date: " date)
+                       ,(concat "#+hugo_base_dir: "
+                                (file-name-as-directory mcg-blog-base-directory))
+                       ,(concat "#+hugo_section: " mcg-org-hugo-section)
+                       ,(concat "#+hugo_auto_set_lastmod: t")
+                       ,(concat "#+hugo_code_fence: nil")
+                       ,(concat "#+hugo_slug: " fname)
+                       ,(unless (string= description "")
+                          (concat "#+description: " description))
+                       ,(unless (string= categories "")
+                          (concat "#+hugo_categories: " categories))
+                       ,(unless (string= tags "")
+                          (concat "#+hugo_tags: " tags))
+                       ,(format "#+hugo_custom_front_matter: :author %S :image \"\" :hideFromHomePage false"
+                                mcg-org-hugo-author)
+                       ""
+                       "* TODO Draft"
+                       "%?\n"))
+               "\n")))
+#+end_src
+
+** Hugo Integration
+
+Hugo 集成配置，包括 capture 模板。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Hugo Integration
+;;; ============================================================
+
+(defun mcg-org-hugo-setup-capture-templates ()
+  "Setup Hugo blog capture templates."
+  (when mcg-org-hugo-enable
+    (mcg-org-register-capture-templates
+     (let ((org-capture-templates nil))
+       ;; Add Hugo post category
+       (add-to-list 'org-capture-templates '("h" "Hugo Post"))
+
+       ;; One-file-per-post blog template. Category and tags are entered
+       ;; during capture, so topic-specific shortcuts are intentionally omitted.
+       (add-to-list 'org-capture-templates
+                    `("hb" "Blog Post"
+                      plain
+                      (file (lambda ()
+                              (mcg-org-hugo-capture-post-file)))
+                      (function mcg/org-hugo-new-subtree-post-capture-template)
+                      :jump-to-captured t
+                      :unnarrowed t))
+       org-capture-templates))
+
+    (add-hook 'org-capture-after-finalize-hook
+              #'mcg-org-hugo-capture-reset-state)
+    (mcg-log "Hugo capture templates configured")))
+#+end_src
+
+** Initialize
+
+模块初始化。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Initialize
+;;; ============================================================
+
+(defun mcg-org-hugo-init ()
+  "Initialize Hugo blog integration."
+  (when mcg-org-hugo-enable
+    (mcg-org-hugo-setup-easy-hugo)
+    (with-eval-after-load 'ox
+      (mcg-org-hugo-setup-ox-hugo))
+    (mcg-org-hugo-setup-capture-templates)))
+
+(mcg-org-hugo-init)
+
+#+end_src
+
+** Provide Feature
+
+#+begin_src emacs-lisp
+(provide 'init-org-hugo)
+;;; init-org-hugo.el ends here
+#+end_src

@@ -1,0 +1,1047 @@
+#+TITLE: Core Modules Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle core-modules.el :lexical t
+
+* Core Modules Module
+
+本模块提供 MCG Emacs 配置系统的模块管理功能，包括模块注册、声明式配置宏、模块加载、延迟加载和空闲加载支持。
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; core-modules.el --- Module system for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024 MCG
+;; Author: MCG
+;; Keywords: configuration, modules
+
+;;; Commentary:
+;; This module provides the module system for MCG Emacs configuration:
+;; - Module registry for tracking enabled/disabled modules
+;; - mcg! macro for declarative module configuration
+;; - Module loading with error handling
+;; - Deferred and idle loading support
+
+;;; Code:
+#+end_src
+
+** Require
+
+#+begin_src emacs-lisp
+(require 'cl-lib)
+(require 'core-bootstrap)
+(require 'core-lib)
+(require 'subr-x)
+
+(declare-function mcg-etaf-modules "init-etaf-modules" ())
+#+end_src
+
+** Module Registry Variables
+
+模块注册表变量，用于跟踪已启用和已禁用的模块。
+
+#+begin_src emacs-lisp
+(defvar mcg-modules-alist nil
+  "Alist of registered modules grouped by category.
+Structure: ((CATEGORY . (MODULE1 MODULE2 ...)) ...)
+Example: ((:ui . (theme modeline)) (:lang . (rust python)))")
+
+(defvar mcg-disabled-modules nil
+  "Alist of disabled modules grouped by category.
+Structure: ((CATEGORY . (MODULE1 MODULE2 ...)) ...)
+Modules prefixed with `-' in mcg! are added here.")
+
+(defvar mcg-loaded-modules nil
+  "List of loaded module keys.
+Each entry is (CATEGORY . MODULE) for modules that have been loaded.")
+
+(defvar mcg-lazy-module-commands nil
+  "Alist mapping module keys to commands whose setup must remain retryable.")
+
+(defvar mcg-module-load-errors nil
+  "Alist of module load errors.
+Structure: (((CATEGORY . MODULE) . ERROR-INFO) ...).
+ERROR-INFO is a plist with keys:
+  :category, :module, :error, :message, :path, :timestamp, :backtrace.")
+
+(defvar mcg-module-load-order nil
+  "List of module keys in the order they should be loaded.
+Populated by mcg! macro based on declaration order.")
+
+(defvar mcg-module-metadata-alist nil
+  "Alist of per-module metadata.
+Structure: (((CATEGORY . MODULE) . PLIST) ...).
+Supported metadata keys include:
+  :load - one of `immediate', `idle', `deferred', or `lazy'.")
+#+end_src
+
+** Deferred Loading Variables
+
+延迟加载相关变量，用于按需加载模块。
+
+#+begin_src emacs-lisp
+(defvar mcg-deferred-modules nil
+  "Alist of deferred modules with their triggers.
+Structure: (((CATEGORY . MODULE) . (PATTERN . MODE)) ...)
+PATTERN is a file pattern, MODE is the major mode.")
+
+(defvar mcg-deferred-mode-functions nil
+  "Alist mapping deferred module keys to the wrapper put in `auto-mode-alist'.
+Kept so a successful load can replace the wrapper with the real major mode
+symbol, restoring normal `auto-mode-alist' semantics.")
+
+(defvar mcg-idle-load-modules nil
+  "List of modules to load during idle time.
+Each entry is (CATEGORY . MODULE).")
+
+(defcustom mcg-idle-load-delay 2.0
+  "Delay in seconds before the first idle load batch runs."
+  :type 'float
+  :group 'mcg)
+
+(defcustom mcg-idle-load-batch-budget 0.08
+  "Maximum seconds a single idle batch may spend loading modules.
+
+The first batch waits `mcg-idle-load-delay' so startup always wins the
+race.  Each later slice is bounded so a heavy idle module cannot freeze the
+UI for long.  A slice always attempts at least one module."
+  :type 'float
+  :group 'mcg)
+
+(defcustom mcg-idle-load-continue-delay 0.05
+  "Idle seconds to wait between two idle load slices."
+  :type 'float
+  :group 'mcg)
+
+(defvar mcg-idle-load-timer nil
+  "Timer for idle loading.")
+
+(defvar mcg-idle-loaded-modules nil
+  "List of modules that have been loaded via idle loading.")
+
+(defvar mcg-module-load-hook nil
+  "Hook run after a module is loaded.
+Functions receive (CATEGORY MODULE) as arguments.")
+#+end_src
+
+** Module Triggers
+
+模块触发器配置，定义文件模式与模块的映射关系。
+
+#+begin_src emacs-lisp
+(defvar mcg-module-triggers
+  '(;; Language modules (only modules that actually exist and are enabled)
+    ((:lang . python) . ("\\.py\\'" . python-ts-mode))
+    ((:lang . web) . ("\\.\\(html?\\|css\\|scss\\|less\\|jsx?\\|tsx?\\|vue\\)\\'" . mcg-web-deferred-mode))
+    ((:lang . zig) . ("\\.zig\\'" . mcg-zig-deferred-mode))
+    ((:lang . cpp) . ("\\.\\(c\\|h\\|cc\\|cpp\\|cxx\\|hpp\\|hh\\|hxx\\)\\'" . mcg-cpp-deferred-mode))
+    ;; Org module: load before the first .org buffer's major mode runs.
+    ((:org . org) . ("\\.org\\'" . org-mode))
+    ;; Writing modules
+    ((:writing . markdown) . ("\\.md\\'" . mcg-markdown-deferred-mode)))
+  "Alist mapping module keys to their file triggers.
+Structure: (((CATEGORY . MODULE) . (PATTERN . MODE)) ...)
+Every deferred module declared in `mcg!' needs exactly one entry here.")
+#+end_src
+
+#+RESULTS:
+: mcg-module-triggers
+
+** Module Path Functions
+
+模块路径函数，用于获取模块文件路径。
+
+#+begin_src emacs-lisp
+(defun mcg-category-dir (category)
+  "Get the directory path for CATEGORY.
+CATEGORY is a keyword like :ui, :editor, :lang."
+  (let ((cat-name (substring (symbol-name category) 1))) ; Remove leading ':'
+    (expand-file-name cat-name mcg-modules-dir)))
+
+(defun mcg--module-symbol (module)
+  "Return MODULE as a symbol."
+  (if (symbolp module) module (intern module)))
+
+(defun mcg--module-key (category module)
+  "Return normalized module key for CATEGORY and MODULE."
+  (cons category (mcg--module-symbol module)))
+
+(defun mcg-module-path (category module)
+  "Get the file path for MODULE in CATEGORY.
+Returns the path to init-MODULE.el file."
+  (let ((cat-dir (mcg-category-dir category))
+        (mod-name (symbol-name (mcg--module-symbol module))))
+    (expand-file-name (format "init-%s.el" mod-name) cat-dir)))
+
+(defun mcg-module-exists-p (category module)
+  "Check if MODULE in CATEGORY exists as a file."
+  (file-exists-p (mcg-module-path category module)))
+#+end_src
+
+** Module Status Functions
+
+模块状态函数，用于检查模块的启用、禁用和加载状态。
+
+#+begin_src emacs-lisp
+(defun mcg-module-enabled-p (category module)
+  "Check if MODULE in CATEGORY is enabled.
+Returns non-nil if the module is in mcg-modules-alist."
+  (let ((cat-modules (cdr (assq category mcg-modules-alist))))
+    (memq (mcg--module-symbol module) cat-modules)))
+
+(defun mcg-module-disabled-p (category module)
+  "Check if MODULE in CATEGORY is disabled.
+Returns non-nil if the module is in mcg-disabled-modules."
+  (let ((cat-disabled (cdr (assq category mcg-disabled-modules))))
+    (memq (mcg--module-symbol module) cat-disabled)))
+
+(defun mcg-module-loaded-p (category module)
+  "Check if MODULE in CATEGORY has been loaded."
+  (member (mcg--module-key category module) mcg-loaded-modules))
+
+(defun mcg-list-enabled-modules ()
+  "Return a list of all enabled modules as (CATEGORY . MODULE) pairs."
+  (let ((result nil))
+    (dolist (cat-entry mcg-modules-alist)
+      (let ((category (car cat-entry))
+            (modules (cdr cat-entry)))
+        (dolist (module modules)
+          (push (cons category module) result))))
+    (nreverse result)))
+
+(defun mcg-module-metadata (category module)
+  "Return metadata plist for MODULE in CATEGORY."
+  (cdr (assoc (mcg--module-key category module) mcg-module-metadata-alist)))
+
+(defun mcg-module-load-strategy (category module)
+  "Return loading strategy for MODULE in CATEGORY.
+The strategy is one of `immediate', `idle', `deferred', or `lazy'.
+`lazy' modules are loaded only when one of their bound commands is invoked."
+  (or (plist-get (mcg-module-metadata category module) :load)
+      'immediate))
+
+(defun mcg-module-submodules (_category module)
+  "Return the sibling modules that MODULE pulls in as a bundle.
+A hub module owns a private dependency list in the variable
+`mcg-<MODULE>-submodules'.  Those siblings are deliberately not
+registry entries: they have no load strategy of their own, are never
+scheduled independently, and are loaded through `mcg-require-module'
+by the hub.  Reading the list here keeps `mcg-list-modules' and
+`mcg-doctor' honest about what a module really brings in without
+adding another scheduling strategy that would have to lie."
+  (let ((variable (intern (format "mcg-%s-submodules"
+                                  (mcg--module-symbol module)))))
+    (and (boundp variable) (symbol-value variable))))
+
+(defun mcg-list-modules-by-load-strategy (strategy)
+  "Return enabled module keys whose `:load' metadata matches STRATEGY."
+  (let ((result nil))
+    (dolist (mod-key mcg-module-load-order)
+      (when (eq (mcg-module-load-strategy (car mod-key) (cdr mod-key))
+                strategy)
+        (push mod-key result)))
+    (nreverse result)))
+#+end_src
+
+** mcg! Macro - Declarative Module Configuration
+
+声明式模块配置宏，用于定义启用的模块。
+
+*** Parse Modules Function
+
+#+begin_src emacs-lisp
+(defun mcg--parse-modules (args)
+  "Parse ARGS from mcg! macro into module alist.
+Returns alist of ((CATEGORY . ((MODULE ENABLED METADATA) ...)) ...).
+Modules prefixed with `-' are marked as disabled.
+Module entries may be bare symbols or lists like (MODULE :load STRATEGY).
+Repeated modules retain their first position and use the last declaration."
+  (let ((result nil)
+        (current-category nil))
+    (dolist (arg args)
+      (cond
+       ;; Category keyword
+       ((keywordp arg)
+        (setq current-category arg)
+        (unless (assq current-category result)
+          (push (cons current-category nil) result)))
+       ;; Module (possibly disabled with - prefix)
+       ((and current-category
+             (or (symbolp arg)
+                 (and (consp arg) (symbolp (car arg)))))
+        (let* ((raw-module (if (consp arg) (car arg) arg))
+               (metadata (if (consp arg) (cdr arg) nil))
+               (name (symbol-name raw-module))
+               (disabled (string-prefix-p "-" name))
+               (module (if disabled
+                           (intern (substring name 1))
+                         raw-module))
+               (cat-entry (assq current-category result))
+               (existing (assq module (cdr cat-entry))))
+          (when cat-entry
+            (if existing
+                (setcdr existing (list (not disabled) metadata))
+              (setcdr cat-entry
+                      (append (cdr cat-entry)
+                              (list (list module (not disabled) metadata))))))))))
+    (nreverse result)))
+#+end_src
+
+*** Normalize Module Metadata Function
+
+#+begin_src emacs-lisp
+(defun mcg--normalize-module-metadata (metadata)
+  "Return normalized module METADATA plist."
+  (let ((metadata (copy-sequence metadata)))
+    (unless (plist-member metadata :load)
+      (setq metadata (plist-put metadata :load 'immediate)))
+    (unless (memq (plist-get metadata :load) '(immediate idle deferred lazy))
+      (setq metadata (plist-put metadata :load 'immediate)))
+    metadata))
+#+end_src
+
+*** Apply Parsed Modules Function
+
+#+begin_src emacs-lisp
+(defun mcg--apply-parsed-modules (parsed)
+  "Apply PARSED module configuration to registry variables.
+PARSED is the output of `mcg--parse-modules'."
+  ;; Clear previous state
+  (setq mcg-modules-alist nil)
+  (setq mcg-disabled-modules nil)
+  (setq mcg-module-load-order nil)
+  (setq mcg-module-metadata-alist nil)
+  
+  ;; Process parsed modules
+  (dolist (cat-entry parsed)
+    (let ((category (car cat-entry))
+          (modules (cdr cat-entry))
+          (enabled-list nil)
+          (disabled-list nil))
+      ;; Separate enabled and disabled modules
+      (dolist (mod-entry modules)
+        (let ((module (nth 0 mod-entry))
+              (enabled (nth 1 mod-entry))
+              (metadata (nth 2 mod-entry)))
+          (if enabled
+              (let ((mod-key (cons category module)))
+                (push module enabled-list)
+                (push mod-key mcg-module-load-order)
+                (push (cons mod-key
+                            (mcg--normalize-module-metadata metadata))
+                      mcg-module-metadata-alist))
+            (push module disabled-list))))
+      ;; Store in registry
+      (when enabled-list
+        (push (cons category (nreverse enabled-list)) mcg-modules-alist))
+      (when disabled-list
+        (push (cons category (nreverse disabled-list)) mcg-disabled-modules))))
+
+  ;; Reverse to maintain declaration order
+  (setq mcg-modules-alist (nreverse mcg-modules-alist))
+  (setq mcg-disabled-modules (nreverse mcg-disabled-modules))
+  (setq mcg-module-load-order (nreverse mcg-module-load-order))
+  (setq mcg-module-metadata-alist (nreverse mcg-module-metadata-alist)))
+#+end_src
+
+*** mcg! Macro
+
+#+begin_src emacs-lisp
+(defmacro mcg! (&rest modules)
+  "Declare enabled modules for MCG Emacs.
+MODULES is a list of :category module ... declarations.
+Modules prefixed with `-' are disabled.
+
+Example:
+  (mcg! :ui theme (modeline :load idle)
+        :editor defaults treesit
+        :lang (rust :load deferred) -lua)"
+  `(mcg--apply-parsed-modules (mcg--parse-modules ',modules)))
+#+end_src
+
+** Module Loading
+
+模块加载功能，包括错误处理和详细追踪。
+
+*** Error Traces Variable
+
+#+begin_src emacs-lisp
+(defvar mcg-module-error-traces nil
+  "Alist of detailed error traces for module load failures.
+Structure: (((CATEGORY . MODULE) . ERROR-PLIST) ...)
+ERROR-PLIST contains :message, :path, :timestamp, :backtrace.")
+
+(defun mcg--make-module-error-info (category module path err-msg &optional backtrace)
+  "Build a normalized module error plist."
+  (list :category category
+        :module module
+        :error err-msg
+        :message err-msg
+        :path path
+        :timestamp (current-time-string)
+        :backtrace backtrace))
+
+(defun mcg--record-module-error (mod-key error-info)
+  "Record ERROR-INFO for MOD-KEY in error registries."
+  (setf (alist-get mod-key mcg-module-load-errors nil nil #'equal) error-info)
+  (setf (alist-get mod-key mcg-module-error-traces nil nil #'equal) error-info))
+
+(defun mcg--clear-module-error (mod-key)
+  "Clear stale error records for MOD-KEY."
+  (setq mcg-module-load-errors
+        (assoc-delete-all mod-key mcg-module-load-errors #'equal))
+  (setq mcg-module-error-traces
+        (assoc-delete-all mod-key mcg-module-error-traces #'equal)))
+
+(defun mcg--load-module-internal (category module &optional include-backtrace)
+  "Load MODULE from CATEGORY.
+When INCLUDE-BACKTRACE is non-nil, record a backtrace on failure.
+Returns t if successful, nil if failed."
+  (let* ((mod-sym (mcg--module-symbol module))
+         (mod-key (mcg--module-key category module))
+         (path (mcg-module-path category module)))
+    (cond
+     ((member mod-key mcg-loaded-modules)
+      (mcg-log "Module %s/%s already loaded" category mod-sym)
+      t)
+     ((not (file-exists-p path))
+      (let* ((err-msg (format "Module file not found: %s" path))
+             (error-info (mcg--make-module-error-info category mod-sym path err-msg)))
+        (mcg--record-module-error mod-key error-info)
+        (mcg-log-warning "%s" err-msg)
+        nil))
+     (t
+      (condition-case err
+          (mcg-profile (format "%s/%s" category mod-sym)
+            ;; Load without the .el suffix so Emacs can pick a compiled
+            ;; .elc (and its .eln) when the build produced one.
+            (load (file-name-sans-extension path) nil t)
+            (push mod-key mcg-loaded-modules)
+            (mcg--clear-module-error mod-key)
+            (run-hook-with-args 'mcg-module-load-hook category mod-sym)
+            (mcg-log "Loaded module %s/%s" category mod-sym)
+            t)
+        (error
+         ;; A post-load hook may fail after the file was evaluated.
+         (setq mcg-loaded-modules (delete mod-key mcg-loaded-modules))
+         (mcg--restore-lazy-module-commands category mod-sym)
+         (let* ((err-msg (error-message-string err))
+                (error-info
+                 (mcg--make-module-error-info
+                  category mod-sym path err-msg
+                  (when include-backtrace
+                    (with-output-to-string (backtrace))))))
+           (mcg--record-module-error mod-key error-info)
+           (mcg-log-error "Failed to load %s/%s: %s" category mod-sym err-msg)
+           nil)))))))
+#+end_src
+
+*** Load Module Function
+
+#+begin_src emacs-lisp
+(defun mcg-load-module (category module)
+  "Load MODULE from CATEGORY.
+Returns t if successful, nil if failed.
+Errors are recorded in `mcg-module-load-errors'."
+  (mcg--load-module-internal category module))
+#+end_src
+
+*** Require Module Function
+
+模块之间互相依赖时，不要用裸 `require'：那样文件虽然被求值，却不会记进
+`mcg-loaded-modules'，之后 idle / deferred 调度再加载一次就会重复执行
+（重复 add-hook、重复 advice）。统一走这个入口。
+
+#+begin_src emacs-lisp
+(defun mcg-require-module (category module)
+  "Ensure MODULE from CATEGORY is loaded through the module registry.
+Returns t when the module is loaded or was already loaded, nil when it
+is disabled or failed to load.
+
+Unlike a bare `require', the load is recorded in `mcg-loaded-modules',
+so a later idle/deferred load of the same module becomes a no-op."
+  (cond
+   ((mcg-module-loaded-p category module)
+    (mcg-log "Module %s/%s already loaded" category module)
+    t)
+   ((mcg-module-disabled-p category module)
+    (mcg-log "Module %s/%s is disabled; skipped" category module)
+    nil)
+   (t (mcg-load-module category module))))
+#+end_src
+
+*** Lazy Command Entry Functions
+
+这些 helper 用于给 idle 模块提供立即可用的命令入口。按键先绑定到真实命令名；命令第一次被调用时，
+先通过模块系统加载对应模块，再交给模块中真正定义的命令执行。这样可以保留 `mcg-loaded-modules' 记录，
+也避免模块加载后再次绑定同一个按键时产生冲突。
+
+#+begin_src emacs-lisp
+(defun mcg--lazy-module-command-stub (category module command)
+  "Return a lazy stub for COMMAND from MODULE in CATEGORY."
+  (let ((stub nil)
+        (original (and (fboundp command) (symbol-function command))))
+    (setq stub
+          (lambda (&rest args)
+            (interactive)
+            ;; Restore autoloads before require so package loading sees them.
+            (if original (fset command original) (fmakunbound command))
+            (condition-case err
+                (progn
+                  (unless (mcg-load-module category module)
+                    (user-error "Failed to load module %s/%s" category module))
+                  (unless (commandp command)
+                    (user-error "Module %s/%s did not define command %s"
+                                category module command)))
+              (error
+               ;; A failed setup may already have loaded the package itself.
+               ;; The loader restores all entries, including sibling commands.
+               (unless (and (fboundp command)
+                            (eq (symbol-function command)
+                                (get command 'mcg-lazy-module-stub)))
+                 (setq original (and (fboundp command) (symbol-function command)))
+                 (fset command stub))
+               (signal (car err) (cdr err))))
+            (if (called-interactively-p 'interactive)
+                (call-interactively command)
+              (apply command args))))
+    stub))
+
+(defun mcg-define-lazy-module-command (category module command)
+  "Define COMMAND as a lazy entry point for MODULE in CATEGORY.
+Existing commands and autoloads still run module setup before execution."
+  (cl-pushnew command
+              (alist-get (mcg--module-key category module)
+                         mcg-lazy-module-commands nil nil #'equal))
+  (unless (or (mcg-module-loaded-p category module)
+              (and (fboundp command)
+                   (eq (symbol-function command)
+                       (get command 'mcg-lazy-module-stub))))
+    (let ((stub (mcg--lazy-module-command-stub category module command)))
+      (put command 'mcg-lazy-module-stub stub)
+      (fset command stub)))
+  command)
+
+(defun mcg--restore-lazy-module-commands (category module)
+  "Restore all lazy command entries after MODULE in CATEGORY fails setup."
+  (dolist (command (alist-get (mcg--module-key category module)
+                             mcg-lazy-module-commands nil nil #'equal))
+    (mcg-define-lazy-module-command category module command)))
+
+(defun mcg-bind-lazy-module-key (key command source category module &optional keymap)
+  "Bind KEY to lazy COMMAND from MODULE in CATEGORY.
+SOURCE and KEYMAP are passed to `mcg-bind-key'."
+  (mcg-define-lazy-module-command category module command)
+  (mcg-bind-key key command source keymap))
+#+end_src
+
+*** Load Module With Trace Function
+
+#+begin_src emacs-lisp
+(defun mcg-load-module-with-trace (category module)
+  "Load MODULE from CATEGORY with detailed error tracing.
+Returns t if successful, nil if failed.
+Errors are recorded with full trace in `mcg-module-error-traces' and
+`mcg-module-load-errors'."
+  (mcg--load-module-internal category module t))
+#+end_src
+
+*** Error Trace Functions
+
+#+begin_src emacs-lisp
+(defun mcg-get-module-error-trace (category module)
+  "Get the error trace for MODULE in CATEGORY.
+Returns the error plist or nil if no error recorded."
+  (let ((mod-key (mcg--module-key category module)))
+    (cdr (assoc mod-key mcg-module-error-traces))))
+
+(defun mcg-format-module-error (category-or-info &optional module)
+  "Format the error for MODULE in CATEGORY as a human-readable string.
+CATEGORY-OR-INFO can be either:
+- A category keyword (with MODULE as second argument)
+- An error-info plist directly"
+  (let ((error-info (if module
+                        (mcg-get-module-error-trace category-or-info module)
+                      category-or-info)))
+    (if error-info
+        (format "Module: %s/%s\nError: %s\nPath: %s\nTime: %s"
+                (plist-get error-info :category)
+                (plist-get error-info :module)
+                (plist-get error-info :error)
+                (plist-get error-info :path)
+                (plist-get error-info :timestamp))
+      (if module
+          (format "No error recorded for %s/%s" category-or-info module)
+        "No error info provided"))))
+#+end_src
+
+*** Batch Loading Functions
+
+#+begin_src emacs-lisp
+(defun mcg-load-modules-by-category (category)
+  "Load all enabled modules in CATEGORY."
+  (let ((modules (cdr (assq category mcg-modules-alist))))
+    (dolist (module modules)
+      (mcg-load-module category module))))
+
+(defun mcg-load-all-modules ()
+  "Load all enabled modules in load order."
+  (dolist (mod-key mcg-module-load-order)
+    (let ((category (car mod-key))
+          (module (cdr mod-key)))
+      (mcg-load-module category module))))
+#+end_src
+
+** Deferred Loading
+
+延迟加载功能，根据文件模式触发模块加载。
+
+#+begin_src emacs-lisp
+(defun mcg-defer-module (category module &optional trigger)
+  "Set up deferred loading for MODULE in CATEGORY.
+TRIGGER is (PATTERN . MODE) or looked up from `mcg-module-triggers'."
+  (let* ((mod-key (mcg--module-key category module))
+         (trigger (or trigger
+                      (cdr (assoc mod-key mcg-module-triggers)))))
+    (when (and trigger
+               (not (member mod-key mcg-loaded-modules))
+               (not (assoc mod-key mcg-deferred-modules)))
+      ;; Add to deferred modules list
+      (push (cons mod-key trigger) mcg-deferred-modules)
+
+      ;; Set up auto-mode-alist entry
+      (let* ((pattern (car trigger))
+             (mode (cdr trigger))
+             (wrapper (lambda ()
+                        (if (mcg--trigger-deferred-load mod-key)
+                            (funcall mode)
+                          (user-error "Failed to load module %s/%s"
+                                      category module)))))
+        (push (cons mod-key wrapper) mcg-deferred-mode-functions)
+        (add-to-list 'auto-mode-alist (cons pattern wrapper)))
+
+      (mcg-log "Deferred module %s/%s with trigger %s" category module trigger))))
+
+(defun mcg--trigger-deferred-load (mod-key)
+  "Trigger loading of deferred module MOD-KEY.
+MOD-KEY is (CATEGORY . MODULE)."
+  (let ((category (car mod-key))
+        (module (cdr mod-key)))
+    ;; Keep failed triggers available for retry on the next visit.
+    (when (mcg-load-module category module)
+      (let* ((entry (assoc mod-key mcg-deferred-modules))
+             (mode (and entry (cddr entry)))
+             (wrapper (cdr (assoc mod-key mcg-deferred-mode-functions)))
+             (cell (and wrapper (rassq wrapper auto-mode-alist))))
+        ;; Replace the dispatch closure with the real mode symbol so later
+        ;; lookups see normal auto-mode-alist data.
+        (when (and cell mode (symbolp mode))
+          (setcdr cell mode))
+        (setq mcg-deferred-mode-functions
+              (assoc-delete-all mod-key mcg-deferred-mode-functions #'equal)))
+      (setq mcg-deferred-modules
+            (assoc-delete-all mod-key mcg-deferred-modules #'equal))
+      t)))
+
+(defun mcg-setup-deferred-loading (&optional categories)
+  "Set up enabled modules declared with the deferred loading strategy.
+When CATEGORIES is non-nil, only modules from those categories are deferred.
+Signal a user error if a selected module has no configured file trigger."
+  (dolist (mod-key (mcg-list-modules-by-load-strategy 'deferred))
+    (let* ((category (car mod-key))
+           (module (cdr mod-key))
+           (trigger (cdr (assoc mod-key mcg-module-triggers))))
+      (when (or (null categories) (memq category categories))
+        (unless trigger
+          (user-error "No file trigger configured for deferred module %s/%s"
+                      category module))
+        (mcg-defer-module category module trigger)))))
+
+(defun mcg-list-deferred-modules ()
+  "Return list of currently deferred modules."
+  (mapcar #'car mcg-deferred-modules))
+#+end_src
+
+** Idle Loading
+
+空闲加载功能，在 Emacs 空闲时加载模块。
+
+#+begin_src emacs-lisp
+(defun mcg-add-idle-load-module (category module)
+  "Add MODULE in CATEGORY to idle load list.
+Skips if module is already loaded or already in the queue."
+  (let ((mod-key (mcg--module-key category module)))
+    ;; Skip if already loaded
+    (unless (or (member mod-key mcg-loaded-modules)
+                (member mod-key mcg-idle-loaded-modules)
+                (member mod-key mcg-idle-load-modules))
+      (push mod-key mcg-idle-load-modules))))
+
+(defun mcg-add-idle-load-category (category)
+  "Add all enabled modules in CATEGORY to idle load list."
+  (let ((modules (cdr (assq category mcg-modules-alist))))
+    (dolist (module modules)
+      (mcg-add-idle-load-module category module))))
+
+(defun mcg--idle-load-next ()
+  "Load the next module from idle load list."
+  (when mcg-idle-load-modules
+    (let* ((mod-key (pop mcg-idle-load-modules))
+           (category (car mod-key))
+           (module (cdr mod-key)))
+      (when (mcg-load-module category module)
+        (cl-pushnew mod-key mcg-idle-loaded-modules :test #'equal))))
+  (mcg--schedule-idle-load))
+
+(defun mcg--idle-load-batch ()
+  "Load idle modules until the batch budget is spent, then reschedule.
+
+An earlier version fired one idle timer per module with a two-second delay,
+so a fifteen-module queue took half a minute of idle time to settle and
+features trickled in at unpredictable moments.  Loading a budgeted slice
+drains the queue shortly after the first idle period while still yielding
+between slices when a module is expensive."
+  (let ((deadline (+ (float-time) mcg-idle-load-batch-budget))
+        (attempted 0))
+    (while (and mcg-idle-load-modules
+                (or (zerop attempted) (< (float-time) deadline)))
+      (let* ((mod-key (pop mcg-idle-load-modules))
+             (category (car mod-key))
+             (module (cdr mod-key)))
+        (setq attempted (1+ attempted))
+        (when (mcg-load-module category module)
+          (cl-pushnew mod-key mcg-idle-loaded-modules :test #'equal))))
+    (when (timerp mcg-idle-load-timer)
+      (cancel-timer mcg-idle-load-timer))
+    (setq mcg-idle-load-timer
+          (when mcg-idle-load-modules
+            (run-with-idle-timer mcg-idle-load-continue-delay
+                                 nil #'mcg--idle-load-batch)))))
+
+(defun mcg--schedule-idle-load ()
+  "Replace the pending idle timer, clearing it when no modules remain."
+  (when (timerp mcg-idle-load-timer)
+    (cancel-timer mcg-idle-load-timer))
+  (setq mcg-idle-load-timer
+        (when mcg-idle-load-modules
+          (run-with-idle-timer mcg-idle-load-delay nil #'mcg--idle-load-batch))))
+
+;; Alias for backward compatibility
+(defalias 'mcg--idle-load-next-module 'mcg--idle-load-next)
+
+(defun mcg-setup-idle-loading ()
+  "Set up one idle timer for modules in `mcg-idle-load-modules'."
+  (mcg--schedule-idle-load)
+  (when mcg-idle-load-modules
+    (mcg-log "Scheduled %d modules for idle loading" (length mcg-idle-load-modules))))
+
+(defun mcg-list-idle-load-modules ()
+  "Return list of modules pending idle loading."
+  mcg-idle-load-modules)
+
+(defun mcg-list-idle-loaded-modules ()
+  "Return list of modules that have been loaded via idle loading."
+  mcg-idle-loaded-modules)
+#+end_src
+
+** mcg-after! Macro
+
+在特性加载后执行代码的宏。
+
+#+begin_src emacs-lisp
+(defmacro mcg-after! (feature &rest body)
+  "Execute BODY after FEATURE is loaded.
+FEATURE can be a symbol (feature name) or a module key (CATEGORY . MODULE)."
+  (declare (indent 1))
+  `(with-eval-after-load ',feature
+     ,@body))
+#+end_src
+
+** Module Query and Management Commands
+
+模块查询和管理命令。
+
+*** Module Snapshot API
+
+模块列表的结构化快照。ETAF 面板和纯文本回退都从这里取数据，避免展示逻辑
+直接读取全局注册表。
+
+#+begin_src emacs-lisp
+(defun mcg--module-snapshot-entry (category module enabled)
+  "Build one snapshot plist for MODULE in CATEGORY.
+ENABLED non-nil means the module is registered in `mcg-modules-alist'."
+  (let* ((mod-key (mcg--module-key category module))
+         (loaded (and enabled (member mod-key mcg-loaded-modules)))
+         (deferred (and enabled (assoc mod-key mcg-deferred-modules)))
+         (error-entry (assoc mod-key mcg-module-load-errors))
+         (status (cond
+                  ((not enabled) 'disabled)
+                  (error-entry 'error)
+                  (loaded 'loaded)
+                  (deferred 'deferred)
+                  (t 'pending))))
+    (list :key mod-key
+          :category category
+          :module (mcg--module-symbol module)
+          :enabled enabled
+          :status status
+          :strategy (and enabled (mcg-module-load-strategy category module))
+          :submodules (and enabled
+                           (mcg-module-submodules category module))
+          :path (mcg-module-path category module)
+          :exists (mcg-module-exists-p category module)
+          :trigger (and deferred (cdr deferred))
+          :error (and error-entry
+                      (or (plist-get (cdr error-entry) :error)
+                          "Unknown error")))))
+
+(defun mcg--module-snapshot ()
+  "Return enabled and disabled modules as a list of snapshot plists.
+Each plist carries :key, :category, :module, :enabled, :status, :strategy,
+:submodules, :path, :exists, :trigger and :error."
+  (let ((entries nil)
+        (seen (make-hash-table :test #'equal)))
+    (dolist (cat-entry mcg-modules-alist)
+      (dolist (module (cdr cat-entry))
+        (let ((mod-key (mcg--module-key (car cat-entry) module)))
+          (puthash mod-key t seen)
+          (push (mcg--module-snapshot-entry (car cat-entry) module t)
+                entries))))
+    (dolist (cat-entry mcg-disabled-modules)
+      (dolist (module (cdr cat-entry))
+        (let ((mod-key (mcg--module-key (car cat-entry) module)))
+          (unless (gethash mod-key seen)
+            (push (mcg--module-snapshot-entry (car cat-entry) module nil)
+                  entries)))))
+    (nreverse entries)))
+
+(defun mcg--module-summary ()
+  "Return summary counts for the module registry as a plist.
+Keys are :enabled, :loaded, :deferred and :errors."
+  (list :enabled (length (mcg-list-enabled-modules))
+        :loaded (length mcg-loaded-modules)
+        :deferred (length mcg-deferred-modules)
+        :errors (length mcg-module-load-errors)))
+
+(defun mcg--module-status-glyph (status)
+  "Return the plain-text status glyph used for STATUS."
+  (pcase status
+    ('loaded "✓")
+    ('deferred "⏳")
+    ('pending "○")
+    ('error "✗")
+    ('disabled "–")
+    (_ "?")))
+#+end_src
+
+*** List Modules Content Function
+
+#+begin_src emacs-lisp
+(defun mcg--list-modules-content ()
+  "Generate modules list content string."
+  (let* ((entries (mcg--module-snapshot))
+         (summary (mcg--module-summary))
+         (enabled (cl-remove-if-not (lambda (entry) (plist-get entry :enabled))
+                                    entries))
+         (disabled (cl-remove-if-not (lambda (entry) (not (plist-get entry :enabled)))
+                                     entries))
+         (errors (cl-remove-if-not (lambda (entry)
+                                     (eq (plist-get entry :status) 'error))
+                                   entries)))
+    (with-temp-buffer
+      (insert "\n")
+      (insert "    ╔═══════════════════════════════════════════╗\n")
+      (insert "    ║           MCG 模块列表                    ║\n")
+      (insert "    ╚═══════════════════════════════════════════╝\n\n")
+      (insert (format "    已启用: %d | 已加载: %d | 延迟: %d | 错误: %d\n\n"
+                      (plist-get summary :enabled)
+                      (plist-get summary :loaded)
+                      (plist-get summary :deferred)
+                      (plist-get summary :errors)))
+      (insert "    ─────────── 已启用模块 ───────────\n\n")
+      (if enabled
+          (dolist (cat-entry mcg-modules-alist)
+            (let* ((category (car cat-entry))
+                  (category-entries
+                   (cl-remove-if-not
+                    (lambda (entry) (eq (plist-get entry :category) category))
+                    enabled)))
+              (when category-entries
+                (insert (format "    【%s】\n"
+                                (substring (symbol-name category) 1)))
+                (dolist (entry category-entries)
+                  (let ((submodules (plist-get entry :submodules)))
+                    (insert (format "      %s %-18s%s\n"
+                                    (mcg--module-status-glyph
+                                     (plist-get entry :status))
+                                    (plist-get entry :module)
+                                    (if submodules
+                                        (format "↳ %d 个子模块: %s"
+                                                (length submodules)
+                                                (mapconcat #'symbol-name
+                                                           submodules " "))
+                                      "")))))
+                (insert "\n"))))
+        (insert "    (无已启用模块)\n\n"))
+      (when disabled
+        (insert "    ─────────── 已禁用模块 ───────────\n\n")
+        (dolist (cat-entry mcg-disabled-modules)
+          (let ((category (car cat-entry))
+                (modules (cdr cat-entry)))
+            (when modules
+              (insert (format "    【%s】 %s\n"
+                              (substring (symbol-name category) 1)
+                              (mapconcat #'symbol-name modules ", "))))))
+        (insert "\n"))
+      (when errors
+        (insert "    ─────────── 加载错误 ───────────\n\n")
+        (dolist (entry errors)
+          (let ((key (plist-get entry :key)))
+            (insert (format "    ✗ %s/%s\n      %s\n"
+                            (car key) (cdr key)
+                            (plist-get entry :error)))))
+        (insert "\n"))
+      (insert "    ───────────────────────────────────\n")
+      (insert "    图例: ✓ 已加载  ⏳ 延迟  ○ 待加载  ✗ 错误\n")
+      (buffer-string))))
+#+end_src
+
+*** List Modules Command
+
+#+begin_src emacs-lisp
+(defun mcg-list-modules ()
+  "Display all registered modules.
+Uses the ETAF panel when it is available, otherwise falls back to a
+plain text popup or help buffer."
+  (interactive)
+  (let ((etaf-panel
+         (and (display-graphic-p)
+              (or (fboundp 'mcg-etaf-modules)
+                  (ignore-errors (require 'init-etaf-modules nil t)))
+              (fboundp 'mcg-etaf-modules))))
+    (if etaf-panel
+        (call-interactively #'mcg-etaf-modules)
+      (if (and (display-graphic-p)
+               (require 'posframe nil t)
+               (fboundp 'mcg-popup-show))
+          ;; Legacy text popup when the ETAF module is not available.
+          (mcg-popup-show "*MCG Modules*" (mcg--list-modules-content) 55 40)
+        ;; Fallback to buffer display
+        (with-help-window "*MCG Modules*"
+          (princ (mcg--list-modules-content)))))))
+#+end_src
+
+*** Reload Module Command
+
+#+begin_src emacs-lisp
+(defun mcg--module-feature (module)
+  "Return the feature symbol provided by MODULE's generated file."
+  (intern (format "init-%s" (mcg--module-symbol module))))
+
+(defun mcg/reload-module (category module)
+  "Reload MODULE in CATEGORY.
+The feature is unloaded first so its hooks, advice and key bindings are
+removed before the file is evaluated again; state that a module registers
+outside of Emacs' feature bookkeeping (timers kept in global variables,
+for example) still needs a restart to be fully clean."
+  (interactive
+   (let* ((categories (mapcar #'car mcg-modules-alist))
+          (category (intern (completing-read "Category: "
+                                             (mapcar #'symbol-name categories)
+                                             nil t)))
+          (modules (cdr (assq category mcg-modules-alist)))
+          (module (intern (completing-read "Module: "
+                                           (mapcar #'symbol-name modules)
+                                           nil t))))
+     (list category module)))
+  (let* ((mod-key (cons category module))
+         (feature (mcg--module-feature module)))
+    ;; Remove from loaded list to allow reload
+    (setq mcg-loaded-modules (delete mod-key mcg-loaded-modules))
+    ;; Clear any previous error
+    (setq mcg-module-load-errors
+          (assoc-delete-all mod-key mcg-module-load-errors #'equal))
+    (setq mcg-module-error-traces
+          (assoc-delete-all mod-key mcg-module-error-traces #'equal))
+    ;; Unload the old feature first: without this, reloading only runs the
+    ;; file again on top of the previous hooks/advice/bindings.
+    (when (featurep feature)
+      (condition-case err
+          (unload-feature feature t)
+        (error
+         (mcg-log-warning "Could not unload feature %s: %s"
+                          feature (error-message-string err)))))
+    ;; Reload
+    (if (mcg-load-module category module)
+        (message "Reloaded module %s/%s" category module)
+      (message "Failed to reload module %s/%s" category module))))
+#+end_src
+
+*** Describe Module Command
+
+#+begin_src emacs-lisp
+(defun mcg/describe-module (category module)
+  "Describe MODULE in CATEGORY.
+Shows module status, file path, and any errors."
+  (interactive
+   (let* ((all-modules (append (mcg-list-enabled-modules)
+                               (let ((result nil))
+                                 (dolist (cat-entry mcg-disabled-modules)
+                                   (dolist (mod (cdr cat-entry))
+                                     (push (cons (car cat-entry) mod) result)))
+                                 result)))
+          (choices (mapcar (lambda (m)
+                             (format "%s/%s" (car m) (cdr m)))
+                           all-modules))
+          (choice (completing-read "Module: " choices nil t))
+          (parts (split-string choice "/")))
+     (list (intern (concat ":" (car parts)))
+           (intern (cadr parts)))))
+  (let* ((mod-key (cons category module))
+         (enabled (mcg-module-enabled-p category module))
+         (disabled (mcg-module-disabled-p category module))
+         (loaded (mcg-module-loaded-p category module))
+         (deferred (assoc mod-key mcg-deferred-modules))
+         (error-entry (assoc mod-key mcg-module-load-errors))
+         (path (mcg-module-path category module))
+         (exists (file-exists-p path)))
+    (with-help-window "*MCG Module Info*"
+      (princ (format "Module: %s/%s\n\n" category module))
+      (princ (format "Status:\n"))
+      (princ (format "  Enabled:  %s\n" (if enabled "yes" "no")))
+      (princ (format "  Disabled: %s\n" (if disabled "yes" "no")))
+      (princ (format "  Loaded:   %s\n" (if loaded "yes" "no")))
+      (princ (format "  Deferred: %s\n" (if deferred "yes" "no")))
+      (princ (format "\nFile:\n"))
+      (princ (format "  Path:   %s\n" path))
+      (princ (format "  Exists: %s\n" (if exists "yes" "no")))
+      (when deferred
+        (princ (format "\nTrigger:\n"))
+        (princ (format "  Pattern: %s\n" (car (cdr deferred))))
+        (princ (format "  Mode:    %s\n" (cdr (cdr deferred)))))
+      (when error-entry
+        (princ (format "\nError:\n"))
+        (princ (format "  %s\n"
+                       (or (plist-get (cdr error-entry) :error)
+                           "Unknown error")))
+        (when-let* ((trace (plist-get (cdr error-entry) :backtrace)))
+          (princ "  Backtrace: available via `mcg-get-module-error-trace`\n"))))))
+#+end_src
+
+** Module System Initialization
+
+模块系统初始化函数。
+
+#+begin_src emacs-lisp
+(defun mcg-modules-init ()
+  "Initialize the module system.
+Called during bootstrap to set up module loading."
+  (mcg-log "Module system initialized"))
+#+end_src
+
+** Provide Feature
+
+#+begin_src emacs-lisp
+(provide 'core-modules)
+;;; core-modules.el ends here
+#+end_src

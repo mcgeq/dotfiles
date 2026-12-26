@@ -1,0 +1,190 @@
+#+TITLE: Dirvish Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-dirvish.el :lexical t
+
+* Dirvish Module
+
+本模块配置 Dirvish 文件管理器，提供现代化的 dired 替代方案。
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-dirvish.el --- Dirvish configuration for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024-2026 MCG
+;; Author: mcge <mcgeq@outlook.com>
+;; Keywords: dired, dirvish
+;; Compatibility: GNU Emacs 29.0+
+
+(require 'core-lib)
+
+;; Dirvish's `extensions/' directory (dirvish-vc, dirvish-icons,
+;; dirvish-side, ...) is added to `load-path' by `mcg-setup-load-path';
+;; resolving it from `locate-library' would point at the .cache/ext-elc mirror.
+
+(require 'dirvish-vc nil t)  ; dirvish-vc 是 dirvish 的子模块
+(require 'dirvish-icons nil t)  ; dirvish-icons 提供图标支持
+;; `C-c e' 绑定到 dirvish-side，它是 extensions/ 下的独立文件；不显式 require
+;; 的话 lazy command stub 加载完模块仍找不到这个命令
+(require 'dirvish-side nil t)
+#+end_src
+
+** Variables
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Variables
+;;; ============================================================
+
+;;; ============================================================
+;;; Dired Settings
+;;; ============================================================
+
+;; GNU ls switches.  `insert-directory-program' is pinned to Git's GNU ls in
+;; early-init; without it ls-lisp ignores the long options below.
+;; `--time-style=long-iso' pins the date column to a fixed 16 characters, so
+;; names start at the same column no matter how old a file is.
+(setq dired-listing-switches
+      "-l --almost-all --human-readable --group-directories-first --no-group --time-style=long-iso")
+(put 'dired-find-alternate-file 'disabled nil)
+
+;; Dirvish opens a parent-directory pane, which makes dwim-target cheap and
+;; makes one-buffer-per-directory the default annoyance.
+(setq dired-dwim-target t
+      dired-kill-when-opening-new-dired-buffer t
+      dired-auto-revert-buffer t
+      dired-create-destination-dirs 'ask)
+
+;;; ============================================================
+;;; Dirvish Settings
+;;; ============================================================
+
+;; Applied after Dirvish defines its defcustoms, so Customize sees these values
+;; and the :type declarations actually run.
+(with-eval-after-load 'dirvish
+  ;; On this Emacs `~' resolves to %APPDATA% (Roaming), not the user profile,
+  ;; so the shortcuts have to be built from USERPROFILE; entries whose target
+  ;; does not exist are dropped instead of becoming dead links.
+  (let ((home (file-name-as-directory (or (getenv "USERPROFILE")
+                                          (expand-file-name "~")))))
+    (setq dirvish-quick-access-entries
+          (seq-filter
+           (lambda (entry) (file-directory-p (nth 1 entry)))
+           `(("h" ,home "Home")
+             ("d" ,(expand-file-name "Downloads/" home) "Downloads")
+             ("p" ,(expand-file-name "projects/" home) "Projects")
+             ("c" "C:/" "Drives")))))
+
+  (setq dirvish-mode-line-format
+        '(:left (sort symlink) :right (omit yank index)))
+
+  ;; 属性配置（顺序很重要）
+  ;; `collapse' 去掉：它的 `{}' / `[]' 折叠标记宽度不定，会把文件名起始列
+  ;; 顶歪，是列表看起来参差的主因。
+  ;; `file-time' / `file-size' 去掉：ls 已经输出这两列，再叠一层只会重复。
+  (setq dirvish-attributes
+        '(vc-state subtree-state nerd-icons git-msg))
+
+  ;; 三值含义：(DEPTH MAX-PARENT-WIDTH PREVIEW-WIDTH)。
+  ;; 预览默认占 55%，纯 bin 目录里只剩一行灰字，把宽度还给列表。
+  (setq dirvish-default-layout '(1 0.11 0.35))
+
+  (setq dirvish-large-directory-threshold 20000)
+
+  ;; 显示详细信息（默认为 t 会隐藏详情）
+  (setq dirvish-hide-details nil)
+
+  ;; 预览缓存上限；默认 nil 会让 ~/.emacs.d/dirvish 无限增长
+  (setq dirvish-cache-max-size (* 800 1024 1024))
+
+  ;; 视频/电子书缩略图依赖 mtn、epub-thumbnailer，本平台拿不到；保留的
+  ;; dispatcher 都有对应工具，避免每次打开目录都打印 "install ... to
+  ;; preview" 提示。
+  (setq dirvish-preview-dispatchers '(image gif pdf archive font audio)))
+
+#+end_src
+
+** Dirvish Core Configuration
+
+Dirvish 核心配置，包括基本设置、快速访问、属性配置和快捷键绑定。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Dirvish Core Configuration
+;;; ============================================================
+
+(defun mcg--setup-dirvish ()
+  "Setup Dirvish file manager."
+  (when (mcg-require-extension "dirvish")
+    (dirvish-override-dired-mode)
+
+    (require 'core-bindings)
+    (mcg-bind-module-commands :editor 'dirvish)
+    (mcg-bind-key ";" 'dired-up-directory "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "?" 'dirvish-dispatch "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "a" 'dirvish-setup-menu "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "f" 'dirvish-file-info-menu "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "o" 'dirvish-quick-access "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "s" 'dirvish-quicksort "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "r" 'dirvish-history-jump "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "l" 'dirvish-ls-switches-menu "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "v" 'dirvish-vc-menu "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "*" 'dirvish-mark-menu "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "y" 'dirvish-yank-menu "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "N" 'dirvish-narrow "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "^" 'dirvish-history-last "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "TAB" 'dirvish-subtree-toggle "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "M-f" 'dirvish-history-go-forward "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "M-b" 'dirvish-history-go-backward "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "M-e" 'dirvish-emerge-menu "editor/dirvish" dirvish-mode-map)
+
+    (mcg-log "Dirvish configured")))
+#+end_src
+
+** Dirvish Extras Configuration
+
+扩展功能配置，包括 dired-x、nerd-icons 和鼠标操作支持。TRAMP 设置在
+=tools/init-tramp.org= 中单独维护。
+
+#+begin_src emacs-lisp
+(defun mcg--setup-dirvish-extras ()
+  "Setup Dirvish extra features."
+  (when (featurep 'dirvish)
+    ;; dired-x 是 Emacs 内置包；它的 `M-o' 绑定安装在 dired-mode-hook 里，
+    ;; 这里显式绑一次，第一个 dired buffer 之前就可用
+    (when (require 'dired-x nil t)
+      (setq dired-omit-files
+            (concat dired-omit-files "\\|^\\..*$"))
+      (mcg-bind-key "M-o" #'dired-omit-mode "editor/dirvish" dired-mode-map))
+
+    ;; nerd-icons 需要单独安装
+    (when (require 'nerd-icons nil t)
+      (mcg-log "nerd-icons loaded"))
+
+    (setq dired-mouse-drag-files t)
+    (setq mouse-drag-and-drop-region-cross-program t)
+    (setq mouse-1-click-follows-link nil)
+    (mcg-bind-key "<mouse-1>" 'dirvish-subtree-toggle-or-open "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "<mouse-2>" 'dired-mouse-find-file-other-window "editor/dirvish" dirvish-mode-map)
+    (mcg-bind-key "<mouse-3>" 'dired-mouse-find-file "editor/dirvish" dirvish-mode-map)
+
+    (setq delete-by-moving-to-trash t)
+
+    (mcg-log "Dirvish extras configured")))
+
+(with-eval-after-load 'dirvish
+  (mcg--setup-dirvish-extras))
+#+end_src
+
+** Initialize
+
+#+begin_src emacs-lisp
+(mcg--setup-dirvish)
+#+end_src
+
+** Provide Feature
+
+#+begin_src emacs-lisp
+(provide 'init-dirvish)
+;;; init-dirvish.el ends here
+#+end_src

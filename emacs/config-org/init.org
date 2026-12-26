@@ -1,0 +1,364 @@
+#+TITLE: Init Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init.el :lexical t
+
+* Init Module
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init.el --- Main initialization for MCG Emacs -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2024 MCG
+;; Author: MCG
+;; Keywords: configuration, init
+
+;;; Commentary:
+;; This is the main entry point for MCG Emacs configuration.
+;; It loads core modules in order, sets up the module system,
+;; and orchestrates the loading of all enabled modules.
+;;
+
+;;; Code:
+
+;; Prefer freshly tangled sources over stale .elc left by previous builds.
+(setq load-prefer-newer t)
+#+end_src
+
+** Bootstrap: Load Core Modules
+
+*** Determine Configuration Directory
+
+#+begin_src emacs-lisp
+;; Determine the configuration directory
+(defvar mcg-init-file-dir
+  (file-name-directory (or load-file-name buffer-file-name))
+  "Directory containing init.el.")
+
+;; Add core directory to load-path first
+(add-to-list 'load-path (expand-file-name "core" mcg-init-file-dir))
+#+end_src
+
+*** Load core-bootstrap
+
+#+begin_src emacs-lisp
+;; Load core modules in order
+;; 1. core-bootstrap: paths, GC optimization, logging
+(require 'core-bootstrap)
+
+;; Initialize paths based on init.el location
+;; init.el is at: emacs/site-lisp/config/init.el
+;; We need to go up two levels to get emacs/ directory
+;; config/ -> site-lisp/ -> emacs/
+(let* ((config-dir (file-name-as-directory mcg-init-file-dir))
+       ;; Remove trailing slash, then get parent directory
+       (site-lisp-dir (file-name-directory (directory-file-name config-dir)))
+       (emacs-dir (file-name-directory (directory-file-name site-lisp-dir))))
+  (mcg-init-paths emacs-dir))
+
+;; Setup load-path for all modules and extensions
+(mcg-setup-load-path)
+
+;; Setup GC optimization
+(mcg-setup-gc-optimization)
+
+;; Load user customizations saved by Customize.  `custom-file' is directed
+;; at custom.el by `mcg-init-paths', so the file survives regeneration.
+(when (and custom-file (file-exists-p custom-file))
+  (load custom-file nil t))
+#+end_src
+
+*** Load core-lib
+
+#+begin_src emacs-lisp
+;; 2. core-lib: extension cache, keybinding registry
+(require 'core-lib)
+(mcg-lib-init)
+#+end_src
+
+*** Load core-modules
+
+#+begin_src emacs-lisp
+;; 3. core-modules: module system, mcg! macro
+(require 'core-modules)
+(mcg-modules-init)
+(require 'core-bindings)
+#+end_src
+
+*** Load core-doctor
+
+#+begin_src emacs-lisp
+;; 4. core-doctor: configuration diagnostics
+(require 'core-doctor)
+#+end_src
+
+*** Load core-autoload
+
+#+begin_src emacs-lisp
+;; 5. core-autoload: load cached extension autoloads (build with `make autoloads')
+(declare-function mcg-load-autoloads "core-autoload" (&optional regenerate))
+(when (locate-library "core-autoload")
+  (require 'core-autoload nil t)
+  (mcg-load-autoloads))
+#+end_src
+
+** Module Declaration: Define Enabled Modules
+
+#+begin_src emacs-lisp
+  ;; Declare which modules to enable using mcg! macro
+  ;; Modules prefixed with `-' are disabled
+  ;; Modules can declare loading strategy with `:load':
+  ;;   immediate - load during startup after private options
+  ;;   idle      - load after the first frame when Emacs is idle
+  ;;   deferred  - load on file trigger from `mcg-module-triggers'
+  ;;
+  ;; Categories:
+  ;;   :ui         - Theme, modeline, fonts, icons
+  ;;   :editor     - Editor defaults, navigation, editing tools
+  ;;   :completion - Vertico, snippets
+  ;;   :tools      - Git, search, input method, tabs, shell
+  ;;   :enhance    - Auto-save, which-key, helpful, recentf
+  ;;   :org        - Org-mode configuration
+  ;;   :writing    - Markdown, grammar checking
+   ;;   :lang       - LSP and language-specific modules
+   ;;   :org        - Org-mode configuration
+
+  (mcg!
+   ;; UI modules
+   :ui
+   font
+   ef-themes
+   mode-line
+   nerd-icons
+   dashboard
+   (pulsar :load idle)
+   (holo-layer :load idle)
+
+   ;; Editor modules
+   :editor
+   defaults
+   (hl-todo :load idle)
+   ibuffer
+   (vundo :load idle)
+   mwim
+   treesit
+   format
+   (dirvish :load idle)
+
+   ;; Org
+   :org
+   (org :load deferred)
+
+   ;; Completion modules
+   :completion
+   consult
+   marginalia
+   vertico
+   orderless
+   cape
+   avy
+   (embark :load idle)
+   pinyinlib
+   nerd-icons-completion
+   (yasnippet :load idle)
+
+   ;; Tools modules
+   :tools
+   project
+   etaf
+   (compile :load idle)
+   diagnostics
+   posframe
+   (pyim :load idle)
+   sort-tab
+   auto-save
+   (tramp :load idle)
+   (blink-search :load idle)
+   (magit :load lazy)
+   diff-hl
+   (clutch :load lazy)
+   (lsp-bridge :load idle)
+   (color-rg :load idle)
+   (majutsu :load lazy)
+
+   ;; Enhance
+   :enhance
+   help
+   recentf
+   (etaf-keys :load idle)
+   (etaf-modules :load idle)
+
+   ;; Writing
+   :writing
+   (markdown :load deferred)
+   (vale :load idle)
+
+   ;; Lang
+   :lang
+   (python :load deferred)
+   (cpp :load deferred)
+   (zig :load deferred)
+   (web :load deferred)
+   )
+#+end_src
+
+** Module Loading Strategy
+
+#+begin_src emacs-lisp
+;; Loading strategy is declared per module in `mcg!' with `:load'.
+;; Bare module declarations default to `immediate'.
+;;
+;; A hub module (e.g. `org') bundles private dependencies that are never
+;; scheduled on their own.  Those are not declared here: the hub lists them in
+;; `mcg-<MODULE>-submodules' and loads them via `mcg-require-module', which is
+;; what `mcg-list-modules' and `mcg-doctor' read to show what a module really
+;; pulls in.  Declaring a bundle member here would force it into one of the
+;; load strategies above and either load it eagerly or lie about its trigger.
+#+end_src
+
+** Setup Lazy Command Entries
+
+#+begin_src emacs-lisp
+(defun mcg-setup-idle-module-command-entries ()
+  "Expose declared commands from enabled lazy modules immediately.
+Idle, deferred, and lazy modules all keep their shared keys usable
+before the module file itself loads: invoking the key loads the module
+through `mcg-define-lazy-module-command' first.  For `lazy' modules this
+command invocation is the only load trigger."
+  (dolist (entry mcg-module-command-bindings)
+    (let ((category (nth 0 entry)) (module (nth 1 entry)))
+      (when (and (mcg-module-enabled-p category module)
+                 (memq (mcg-module-load-strategy category module)
+                       '(idle deferred lazy)))
+        (mcg-bind-module-commands category module t)))))
+#+end_src
+
+** Load Immediate Modules
+
+#+begin_src emacs-lisp
+(defun mcg-load-immediate-modules ()
+  "Load all modules declared with `:load immediate'."
+  (dolist (mod-key (mcg-list-modules-by-load-strategy 'immediate))
+    (mcg-load-module (car mod-key) (cdr mod-key))))
+#+end_src
+
+** Setup Idle Loading
+
+#+begin_src emacs-lisp
+(defun mcg-setup-idle-modules ()
+  "Set up idle loading for modules declared with `:load idle'."
+  (dolist (mod-key (reverse (mcg-list-modules-by-load-strategy 'idle)))
+    (mcg-add-idle-load-module (car mod-key) (cdr mod-key)))
+  (mcg-setup-idle-loading))
+#+end_src
+
+** Setup Deferred Loading
+
+#+begin_src emacs-lisp
+(defun mcg-setup-deferred-modules ()
+  "Set up trigger-based loading for modules declared with `:load deferred'."
+  (mcg-setup-deferred-loading))
+#+end_src
+
+** Load Private Configuration
+
+#+begin_src emacs-lisp
+(defun mcg-load-private-file (filename profile-name)
+  "Load private FILENAME under `mcg-private-dir' using PROFILE-NAME."
+  (let ((private-file (expand-file-name filename mcg-private-dir)))
+    (when (file-exists-p private-file)
+      (condition-case err
+          (progn
+            (mcg-profile profile-name
+              (load private-file nil t))
+            (mcg-log "Loaded %s" profile-name))
+        (error
+         (mcg-log-error "Failed to load %s: %s"
+                        profile-name
+                        (error-message-string err)))))))
+
+(defun mcg-load-private-config ()
+  "Load private options before feature modules are initialized."
+  (mcg-load-private-file "config.el" "private/config"))
+
+(defvar mcg-after-init-hook nil
+  "Hook run after immediate modules and lazy entry points are initialized.
+Register post-module customization here from private/config.el.
+Use `with-eval-after-load' for idle or deferred modules.")
+#+end_src
+
+** Startup Statistics
+
+#+begin_src emacs-lisp
+(defun mcg-display-startup-stats ()
+  "Display startup statistics after Emacs is ready."
+  (let ((loaded-count (length mcg-loaded-modules))
+        (deferred-count (length mcg-deferred-modules))
+        (idle-count (length mcg-idle-load-modules))
+        (error-count (length mcg-module-load-errors)))
+    (mcg-log "Startup complete: %d loaded, %d deferred, %d idle, %d errors"
+             loaded-count deferred-count idle-count error-count)
+    ;; Show errors if any
+    (when (> error-count 0)
+      (mcg-log-warning "Module load errors occurred. Run M-x mcg-list-modules to see details."))))
+#+end_src
+
+** Main Initialization Sequence
+
+#+begin_src emacs-lisp
+(defun mcg-init ()
+  "Main initialization function.
+Called to set up the complete MCG Emacs configuration."
+  ;; Options must be available before any feature module consumes them.
+  (mcg-load-private-config)
+
+  ;; Configuration file entry points under `C-c f', available immediately.
+  (mcg-setup-config-keybindings)
+
+  ;; Expose selected idle-module commands without paying their startup cost.
+  (mcg-setup-idle-module-command-entries)
+
+  ;; Load immediate modules (UI, editor, tools, org)
+  (mcg-load-immediate-modules)
+
+  ;; Any extension command still autoloaded belongs to an idle/deferred
+  ;; module; make invoking it run that module's setup first.
+  (when (fboundp 'mcg-autoload-wrap-lazy-module-commands)
+    (mcg-autoload-wrap-lazy-module-commands))
+
+  ;; Setup idle loading for completion and enhance modules
+  (mcg-setup-idle-modules)
+
+  ;; Setup deferred loading for writing and language modules
+  (mcg-setup-deferred-modules)
+
+  ;; Apply customizations that need initialized immediate modules.
+  (run-hooks 'mcg-after-init-hook)
+
+  ;; Display startup statistics
+  (add-hook 'emacs-startup-hook #'mcg-display-startup-stats 95))
+
+;; Run initialization
+(mcg-init)
+#+end_src
+
+** Post-Startup Hooks
+
+#+begin_src emacs-lisp
+;; Additional setup after Emacs is fully started
+(add-hook 'emacs-startup-hook
+          (lambda ()
+            ;; Restore GC settings (handled by core-bootstrap)
+            ;; Display startup time (handled by core-bootstrap)
+
+            ;; Any additional post-startup setup can go here
+            (mcg-log "MCG Emacs ready"))
+          100)
+#+end_src
+
+** Provide Feature
+
+#+begin_src emacs-lisp
+(provide 'init)
+;;; init.el ends here
+#+end_src
