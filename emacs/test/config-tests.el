@@ -2377,7 +2377,7 @@
                          "(defcustom mcg-lsp-enable-completion-in-string nil"
                          "(defcustom mcg-lsp-enable-completion-in-minibuffer nil"
                          "(defcustom mcg-lsp-enable-document-highlight t"
-                         "(defcustom mcg-lsp-enable-breadcrumb t"
+                         "(defcustom mcg-lsp-enable-breadcrumb nil"
                          "(setq lsp-bridge-enable-mode-line nil)"
                          "(setq lsp-bridge-enable-document-highlight mcg-lsp-enable-document-highlight)"
                          "(setq acm-backend-lsp-enable-auto-import t)"
@@ -2408,7 +2408,7 @@
       (insert-file-contents example-source)
       (dolist (snippet '("(setq mcg-lsp-enable-with-tramp t)"
                          "(setq mcg-lsp-enable-document-highlight nil)"
-                         "(setq mcg-lsp-enable-breadcrumb nil)"))
+                         "(setq mcg-lsp-enable-breadcrumb t)"))
         (goto-char (point-min))
         (should (search-forward snippet nil t))))))
 

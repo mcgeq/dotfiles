@@ -109,10 +109,12 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 
 ;; LSP Bridge UI enhancements
 ;; Default: t
-;; Document highlight uses the theme's highlight face; breadcrumb is shown
-;; in programming buffers only (skipped in Org/Markdown/text modes).
+;; Document highlight uses the theme's highlight face.
 ;; (setq mcg-lsp-enable-document-highlight nil)
-;; (setq mcg-lsp-enable-breadcrumb nil)
+
+;; Symbol breadcrumb in the header line
+;; Default: nil (the mode line already shows the current function)
+;; (setq mcg-lsp-enable-breadcrumb t)
 
 ;; Enable inlay hints
 ;; Default: nil

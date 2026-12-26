@@ -62,8 +62,11 @@
     :type 'boolean
     :group 'mcg)
 
-  (defcustom mcg-lsp-enable-breadcrumb t
-    "Whether lsp-bridge shows a symbol breadcrumb in the header line."
+  (defcustom mcg-lsp-enable-breadcrumb nil
+    "Whether lsp-bridge shows a symbol breadcrumb in the header line.
+Off by default because the mode line already shows the current
+function via `which-function-mode'; enable this only when the full
+symbol path is worth an extra top line."
     :type 'boolean
     :group 'mcg)
 
