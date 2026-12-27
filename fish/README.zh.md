@@ -16,6 +16,5 @@
 - **Git 缩写**：`gad`、`gpl`、`gplr`、`gph`、`gst`、`gsi`、`gsh`、`gsm`
 - **Starship**：仅在已安装 `starship` 时初始化提示符
 - **pnpm**：`PNPM_HOME` 默认 `$HOME/.local/share/pnpm` 并加入 PATH
-- **tmux**：仅在交互式 TTY 且不在 tmux 中时自动启动会话 `main`；非交互调用及设置 `NO_TMUX=1` 时不启动
 
 详见 [config.fish](config.fish)。
