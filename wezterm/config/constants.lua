@@ -9,8 +9,6 @@ local M = {}
 -- Window & Layout Constants
 -- ============================================================================
 M.WINDOW = {
-  INITIAL_COLS = 90,
-  INITIAL_ROWS = 48,
   PADDING = {
     left = 5,
     right = 10,

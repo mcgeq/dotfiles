@@ -99,21 +99,18 @@ def jjMerge [revision: string] {
 }
 
 # Initialize oh-my-posh prompt if available
-# 设置主题路径
-let posh_theme = "D:/config/dotfiles/ohmyposh"
+# 主题路径可通过 DOTFILES_DIR 覆盖（默认 D:/config/dotfiles）
+let dotfiles_dir = ($env.DOTFILES_DIR? | default "D:/config/dotfiles")
+let posh_theme = ($dotfiles_dir | path join "ohmyposh" "mcgeq.omp.toml")
 
-# 正确的主提示符配置（单行写法）
-$env.PROMPT_COMMAND = { oh-my-posh print primary --config $"($posh_theme)/mcgeq.omp.toml" --shell nushell }
-
-# 或者多行写法（使用括号包裹）
-$env.PROMPT_COMMAND = {(
-    oh-my-posh print primary
-        --config $"($posh_theme)/mcgeq.omp.toml"
-        --shell nushell
-)}
+$env.PROMPT_COMMAND = {
+    oh-my-posh print primary --config $posh_theme --shell nushell
+}
 
 # 可选的右侧提示符
-$env.PROMPT_COMMAND_RIGHT = { oh-my-posh print right --config $"($posh_theme)/mcgeq.omp.toml" --shell nushell }
+$env.PROMPT_COMMAND_RIGHT = {
+    oh-my-posh print right --config $posh_theme --shell nushell
+}
 
 # 提示符指示器
 $env.PROMPT_INDICATOR = $"(ansi green)〉(ansi reset) "

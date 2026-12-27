@@ -1,6 +1,17 @@
+# Link map used by deploy.ps1
+# Format: <link path> <target path>
+# Placeholders in the link path: USERPROFILE, APPDATA, DATALOCAL (LOCALAPPDATA)
+# Targets inside this repository are managed by default; external targets need -IncludeExternal.
 [DIR]
-USERPROFILE\.config\scoop D:\config\dotfiles\mcge-scoop
-USERPROFILE\.config\wezterm D:\config\dotfiles\mcge-wezterm
+USERPROFILE\.config\wezterm D:\config\dotfiles\wezterm
+USERPROFILE\.config\scoop D:\config\dotfiles\scoop
+USERPROFILE\Documents\PowerShell D:\config\dotfiles\powershell
+APPDATA\alacritty D:\config\dotfiles\alacritty
+APPDATA\Zed D:\config\dotfiles\Zed
+APPDATA\jj D:\config\dotfiles\jj
+APPDATA\nushell D:\config\dotfiles\nushell
+DATALOCAL\lf D:\config\dotfiles\lf
+DATALOCAL\lazygit D:\config\dotfiles\lazygit
 USERPROFILE\.rustup D:\devTools\rust\.rustup
 USERPROFILE\.cargo D:\devTools\rust\.cargo
 USERPROFILE\.ctags.d D:\config\.ctags.d
@@ -11,12 +22,9 @@ USERPROFILE\.local D:\config\.local
 USERPROFILE\.gradle G:\registory\gradle
 USERPROFILE\.bun D:\bin\.bun
 APPDATA\.emacs.d D:\config\.emacs.d
-APPDATA\alacritty D:\config\dotfiles\alacritty
 APPDATA\Code D:\devTools\Roaming\Code
 APPDATA\fnm G:\registory\nodejs\fnm
-APPDATA\nushell D:\config\dotfiles\mcge-nushell
 APPDATA\pip D:\config\pip
-DATALOCAL\lf D:\config\dotfiles\mcge-lf
 DATALOCAL\npm-cache G:\registory\nodejs\node_cache
 DATALOCAL\nvim D:\config\nvim
 DATALOCAL\nvim-data D:\config\nvim-data
@@ -25,5 +33,6 @@ DATALOCAL\pip D:\Local\pip
 DATALOCAL\tauri G:\registory\tauri
 DATALOCAL\fnm_multishells G:\registory\nodejs\fnm_multishells
 [FILE]
+USERPROFILE\.config\starship.toml D:\config\dotfiles\starship\starship.toml
+USERPROFILE\.gitconfig D:\config\dotfiles\gitconfig\gitconfig
 USERPROFILE\.bunfig.toml G:\registory\bun\bunfig.toml
-USERPROFILE\.config\starship.toml D:\config\dotfiles\mcge-starship\starship.toml

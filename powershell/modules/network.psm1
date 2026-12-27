@@ -6,24 +6,32 @@
 function Set-SystemProxy {
     <#
     .SYNOPSIS
-        设置系统代理
+        为当前 PowerShell 会话设置代理（环境变量 + .NET 默认代理）
+    .DESCRIPTION
+        只影响当前会话，不会修改 Windows 系统代理或 WinHTTP 设置。
     .PARAMETER ProxyUrl
         代理地址，如 http://localhost:7897
+    .PARAMETER NoProxy
+        不经过代理的地址列表
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
-        [string]$ProxyUrl
+        [string]$ProxyUrl,
+
+        [string]$NoProxy = 'localhost,127.0.0.1,::1'
     )
-    
+
     try {
         $proxy = New-Object System.Net.WebProxy($ProxyUrl)
         [System.Net.WebRequest]::DefaultWebProxy = $proxy
-        
-        $webclient = New-Object System.Net.WebClient
-        $webclient.Proxy = $proxy
-        
-        Write-Host "✓ System proxy set to: $ProxyUrl" -ForegroundColor Green
+
+        $env:HTTP_PROXY = $ProxyUrl
+        $env:HTTPS_PROXY = $ProxyUrl
+        $env:ALL_PROXY = $ProxyUrl
+        $env:NO_PROXY = $NoProxy
+
+        Write-Host "✓ Session proxy set to: $ProxyUrl" -ForegroundColor Green
     }
     catch {
         Write-Error "Failed to set proxy: $_"
@@ -33,11 +41,17 @@ function Set-SystemProxy {
 function Remove-SystemProxy {
     <#
     .SYNOPSIS
-        移除系统代理设置
+        移除当前 PowerShell 会话的代理设置
     #>
     try {
         [System.Net.WebRequest]::DefaultWebProxy = $null
-        Write-Host "✓ System proxy removed" -ForegroundColor Green
+
+        Remove-Item Env:HTTP_PROXY -ErrorAction SilentlyContinue
+        Remove-Item Env:HTTPS_PROXY -ErrorAction SilentlyContinue
+        Remove-Item Env:ALL_PROXY -ErrorAction SilentlyContinue
+        Remove-Item Env:NO_PROXY -ErrorAction SilentlyContinue
+
+        Write-Host "✓ Session proxy removed" -ForegroundColor Green
     }
     catch {
         Write-Error "Failed to remove proxy: $_"
@@ -57,7 +71,7 @@ function Get-ActiveIPv4Routes {
     .SYNOPSIS
         获取活动的 IPv4 路由
     #>
-    Get-NetRoute -AddressFamily IPv4 | 
+    Get-NetRoute -AddressFamily IPv4 |
         Where-Object { $_.NextHop -ne '0.0.0.0' } |
         Format-Table
 }
@@ -67,7 +81,7 @@ function Get-ActiveIPv6Routes {
     .SYNOPSIS
         获取活动的 IPv6 路由
     #>
-    Get-NetRoute -AddressFamily IPv6 | 
+    Get-NetRoute -AddressFamily IPv6 |
         Where-Object { $_.NextHop -ne '::' } |
         Format-Table
 }
@@ -83,7 +97,7 @@ function Test-InternetConnection {
     param(
         [string]$Target = "8.8.8.8"
     )
-    
+
     try {
         $result = Test-Connection -ComputerName $Target -Count 4 -ErrorAction Stop
         Write-Host "✓ Connected to $Target" -ForegroundColor Green

@@ -1,23 +1,15 @@
 {
-	"name": "mcge",
+	"name": "dotfiles-commit-config",
 	"private": true,
 	"version": "0.0.0",
+	"description": "Shared commit / lint tooling templates for other projects",
 	"type": "module",
 	"scripts": {
-		"dev": "vite",
-		"build": "tsc && vite build",
-		"lint": "eslint src --fix --ext .ts,.tsx,.js,.jsx --report-unused-disable-directives --max-warnings 0",
-		"preview": "vite preview",
-		"format": "prettier --write 'src/**/*.{js|ts|jsx|tsx}'",
 		"prepare": "husky",
-		"commit": "git add . && cz",
-		"lint:stylelint": "stylelint --cache --fix 'src/**/*.{css,scss,html,vue}'",
+		"commit": "cz",
+		"format": "prettier --write \"src/**/*.{js,ts,jsx,tsx}\"",
+		"lint:stylelint": "stylelint --cache --fix \"src/**/*.{css,scss,html,vue}\"",
 		"lint:lint-staged": "lint-staged"
-	},
-	"dependencies": {
-		"classnames": "^2.5.1",
-		"react": "^18.3.1",
-		"react-dom": "^18.3.1"
 	},
 	"devDependencies": {
 		"@commitlint/config-conventional": "^19.2.2",
@@ -25,11 +17,8 @@
 		"@eslint/js": "^9.4.0",
 		"@types/eslint__js": "^8.42.3",
 		"@types/node": "^20.14.2",
-		"@types/react": "^18.3.3",
-		"@types/react-dom": "^18.3.0",
 		"@typescript-eslint/eslint-plugin": "8.0.0-alpha.30",
 		"@typescript-eslint/parser": "8.0.0-alpha.30",
-		"@vitejs/plugin-react": "^4.3.1",
 		"commitizen": "^4.3.0",
 		"commitlint": "^19.3.0",
 		"commitlint-config-gitmoji": "^2.3.1",
@@ -39,7 +28,6 @@
 		"eslint-plugin-html": "^8.1.1",
 		"eslint-plugin-prettier": "^5.1.3",
 		"eslint-plugin-react": "^7.34.2",
-		"eslint-plugin-react-refresh": "^0.4.7",
 		"globals": "^15.4.0",
 		"husky": "^9.0.11",
 		"lint-staged": "^15.2.5",
@@ -57,8 +45,7 @@
 		"stylelint-order": "^6.0.4",
 		"stylelint-prettier": "^5.0.0",
 		"typescript": "^5.4.5",
-		"typescript-eslint": "8.0.0-alpha.30",
-		"vite": "^5.2.13"
+		"typescript-eslint": "8.0.0-alpha.30"
 	},
 	"config": {
 		"commitizen": {

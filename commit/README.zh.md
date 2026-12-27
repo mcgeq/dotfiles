@@ -1,33 +1,28 @@
 [English](README.md)
 
-# 提交规范化
+# 提交规范
 
-Commitizen + commitlint + husky，用于在项目中实现标准化的 Git 提交信息。
+Commitizen + commitlint + husky，用于在项目中统一 Git 提交信息。
 
 ## 文件
 
-- `package.json` — 依赖（commitizen、cz-customizable、commitlint）
-- `.cz-config.cjs` — Commitizen 适配器配置（提交类型、范围）
-- `commitlint.config.js` — Commitlint 规则
-- `.lintstagedrc.cjs` — Lint-staged 配置
-- `.husky/` — Git 钩子（commit-msg、pre-commit）
-- `.editorconfig` — 编辑器格式化规则
-- `eslint.config.js` / `.eslintrc.cjs` — ESLint 配置（支持 ESLint 8 & 9）
+- `package.json` — 工具依赖与脚本（`commit`、`prepare`、`lint:lint-staged`、`format`、`lint:stylelint`）
+- `.cz-config.cjs` — Commitizen 适配器配置（提交类型、scope）
+- `commitlint.config.js` — Commitlint 规则（类型列表与 `.cz-config.cjs` 保持一致）
+- `.lintstagedrc.cjs` — lint-staged 配置
+- `.husky/commit-msg` — 执行 `commitlint`
+- `.husky/pre-commit` — 执行 `lint-staged`
+- `eslint.config.js` — ESLint 9 flat config
 - `.prettierrc` / `.prettierignore` — Prettier 配置
-- `tsconfig.json` — TypeScript 配置
-- `vite.config.ts` — Vite 配置
+- `.stylelintrc.json` / `.stylelintignore` — Stylelint 配置
 
-## 分支
+`node_modules/` 与 `pnpm-lock.yaml` 已 gitignore — 复制到项目后请先执行 `pnpm install`。
 
-- `main` — ESLint 8
-- `feature/eslint9` — ESLint 9
+## 用法
 
-## 使用
-
-将所需文件复制到项目中即可启用标准化提交：
-
-```
-npx cz                    # Commitizen 交互式提交
-npx commitlint            # 验证提交信息
-npx lint-staged           # 对暂存文件运行 linter
+```sh
+pnpm install
+pnpm run commit        # Commitizen 交互式提交
+pnpm exec commitlint   # 校验提交信息
+pnpm exec lint-staged  # 对暂存文件运行检查
 ```

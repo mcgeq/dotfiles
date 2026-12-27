@@ -10,4 +10,6 @@
 
 - `lfrc` — lf 配置和快捷键
 
+注意：预览相关绑定依赖 `~/.config/lf/cleaner`、`scope` 等辅助脚本，请与配置一并部署。
+
 详见 [lfrc](lfrc)。

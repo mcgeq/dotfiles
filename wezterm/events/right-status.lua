@@ -65,13 +65,13 @@ end
 local last_battery_check = 0
 local cached_charge = "N/A"
 local cached_icon = "?"
-local BATTERY_REFRESH_MS = 30000
+local BATTERY_REFRESH_SECONDS = 30
 
 ---Update battery status in status bar
 ---@see https://wezfurlong.org/wezterm/config/lua/wezterm/battery_info.html
 function M.set_battery()
   local now = wezterm.time_now()
-  if now - last_battery_check < BATTERY_REFRESH_MS then
+  if now - last_battery_check < BATTERY_REFRESH_SECONDS then
     M.push(cached_charge, cached_icon, M.colors.battery_fg, M.colors.battery_bg, false)
     return
   end

@@ -33,6 +33,7 @@ $time\n  \
 """
 
 
+# 可选: rose-pine-dawn / rose-pine / rose-pine-moon
 palette = "rose-pine-dawn"
 
 [palettes.rose-pine-dawn]
@@ -44,6 +45,23 @@ pine = '#286983'
 foam = '#56949f'
 iris = '#907aa9'
 
+[palettes.rose-pine]
+overlay = '#26233a'
+love = '#eb6f92'
+gold = '#f6c177'
+rose = '#ebbcba'
+pine = '#31748f'
+foam = '#9ccfd8'
+iris = '#c4a7e7'
+
+[palettes.rose-pine-moon]
+overlay = '#393552'
+love = '#eb6f92'
+gold = '#f6c177'
+rose = '#ea9a97'
+pine = '#3e8fb0'
+foam = '#9ccfd8'
+iris = '#c4a7e7'
 [directory]
 format = "[](fg:overlay)[ $path ]($style)[](fg:overlay) "
 style = "bg:overlay fg:pine"

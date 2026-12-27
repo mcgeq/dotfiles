@@ -14,7 +14,7 @@
 ## Features
 
 - 🧩 **Modular architecture** — Functions organized by module
-- 📦 **Auto-loading** — Modules load on demand for performance
+- 📦 **Modular loading** — Modules are imported at startup according to `config/settings.psd1`
 - 🎨 **Starship prompt** — Beautiful and highly customizable
 - 🔧 **Rich toolset** — Git, Jujutsu, system admin, network tools
 - ⚡ **Smart completion** — PSReadLine predictive history
@@ -126,6 +126,7 @@ scoop install scoop-search      # Scoop search enhancement
 | `Get-NetworkAdapters` | `getnic` | Network adapters |
 | `Get-ActiveIPv4Routes` | `getip` | IPv4 routes |
 | `Get-ActiveIPv6Routes` | `getip6` | IPv6 routes |
+| `Test-InternetConnection` | — | Test connectivity to 8.8.8.8 |
 | `Get-PublicIP` | `myip` | Public IP |
 
 ---

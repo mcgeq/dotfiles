@@ -1,5 +1,4 @@
 local wezterm = require("wezterm")
-local platform = require("utils.platform")
 
 -- local font = 'FiraCode Nerd Font'
 local font = "JetBrainsMono Nerd Font Mono"

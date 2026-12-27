@@ -2,7 +2,7 @@
 
 # oh-my-posh 配置
 
-PowerShell 自定义提示符主题，使用菱形块布局。
+Nushell 自定义提示符主题（目前仅 `nushell/config.nu` 引用），使用菱形块布局。
 
 ## 文件
 

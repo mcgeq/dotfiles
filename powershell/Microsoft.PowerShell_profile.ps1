@@ -38,7 +38,7 @@ $customModules = @(
 foreach ($module in $customModules) {
     $modulePath = Join-Path $ModulesDir "$module.psm1"
     if (Test-Path $modulePath) {
-        Import-Module $modulePath -Force
+        Import-Module $modulePath
     } else {
         Write-Warning "Module not found: $modulePath"
     }
@@ -86,8 +86,10 @@ if ($Config.Modules.PSReadLine) {
 
 #region 环境变量
 
-# Python 可执行扩展名
-$env:PATHEXT += ";.PY"
+# Python 可执行扩展名（避免重复加载 profile 时反复追加）
+if ($env:PATHEXT -notmatch '(^|;)\.PY(;|$)') {
+    $env:PATHEXT += ";.PY"
+}
 
 #endregion
 
@@ -158,7 +160,9 @@ Set-Alias -Name myip -Value Get-PublicIP
 
 #region 启动信息
 
-Write-Host "`n✨ PowerShell Profile Loaded (Modular Edition)" -ForegroundColor Green
-Write-Host "   Type 'Get-Command -Module git,jujutsu,utilities,system,network' to see available commands`n" -ForegroundColor Yellow
+if ($Host.Name -eq 'ConsoleHost' -and -not $env:DOTFILES_NO_BANNER) {
+    Write-Host "`n✨ PowerShell Profile Loaded (Modular Edition)" -ForegroundColor Green
+    Write-Host "   Type 'Get-Command -Module git,jujutsu,utilities,system,network' to see available commands`n" -ForegroundColor Yellow
+}
 
 #endregion

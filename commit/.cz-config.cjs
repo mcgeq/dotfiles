@@ -41,7 +41,7 @@ module.exports = {
       name: "🔒️security    安全: 解决安全或隐私问题",
     },
     {
-      value: ":closed_lock_with_key secrets:",
+      value: ":closed_lock_with_key: secrets",
       name: "🔐 secrets     机密: 添加或更新机密",
     },
     {
@@ -114,11 +114,11 @@ module.exports = {
 
 	scopes: ['config', 'frontend', 'backend', 'build', 'docs', 'style', 'cli'],
 	allowCustomScopes: true,
-	allowBreakingChanges: ['feat', 'fix'],
+	allowBreakingChanges: ['feature', 'fix'],
 
 	allowTicketNumber: false,
 	isTicketNumberRequired: false,
-	ticketNumberPrefix: 'RICKET-',
+	ticketNumberPrefix: 'TICKET-',
 	ticketNumberRegExp: '\\d{1,5}',
 
 	skipEmptyScopes: true,

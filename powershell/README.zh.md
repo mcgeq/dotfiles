@@ -14,7 +14,7 @@
 ## 特性
 
 - 🧩 **模块化架构** — 功能按模块组织，易于维护
-- 📦 **自动加载** — 模块按需加载，提升性能
+- 📦 **模块化加载** — 启动时按 `config/settings.psd1` 加载模块
 - 🎨 **Starship 提示符** — 美观且高度可定制
 - 🔧 **丰富的工具集** — Git、Jujutsu、系统管理、网络工具
 - ⚡ **智能补全** — PSReadLine 历史预测
@@ -126,6 +126,7 @@ scoop install scoop-search      # Scoop 搜索增强
 | `Get-NetworkAdapters` | `getnic` | 网络适配器 |
 | `Get-ActiveIPv4Routes` | `getip` | IPv4 路由 |
 | `Get-ActiveIPv6Routes` | `getip6` | IPv6 路由 |
+| `Test-InternetConnection` | — | 测试到 8.8.8.8 的连通性 |
 | `Get-PublicIP` | `myip` | 公网 IP |
 
 ---

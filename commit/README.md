@@ -6,28 +6,23 @@ Commitizen + commitlint + husky for standardized Git commit messages across proj
 
 ## Files
 
-- `package.json` — Dependencies (commitizen, cz-customizable, commitlint)
+- `package.json` — Tooling dependencies and scripts (`commit`, `prepare`, `lint:lint-staged`, `format`, `lint:stylelint`)
 - `.cz-config.cjs` — Commitizen adapter config (commit types, scopes)
-- `commitlint.config.js` — Commitlint rules
+- `commitlint.config.js` — Commitlint rules (type list kept in sync with `.cz-config.cjs`)
 - `.lintstagedrc.cjs` — Lint-staged config
-- `.husky/` — Git hooks (commit-msg, pre-commit)
-- `.editorconfig` — Editor formatting rules
-- `eslint.config.js` / `.eslintrc.cjs` — ESLint config (supports ESLint 8 & 9)
+- `.husky/commit-msg` — runs `commitlint`
+- `.husky/pre-commit` — runs `lint-staged`
+- `eslint.config.js` — ESLint 9 flat config
 - `.prettierrc` / `.prettierignore` — Prettier config
-- `tsconfig.json` — TypeScript config
-- `vite.config.ts` — Vite config
+- `.stylelintrc.json` / `.stylelintignore` — Stylelint config
 
-## Branches
-
-- `main` — ESLint 8
-- `feature/eslint9` — ESLint 9
+`node_modules/` and `pnpm-lock.yaml` are gitignored — run `pnpm install` after copying these files into a project.
 
 ## Usage
 
-Copy these files to any project to enable standardized commits:
-
-```
-npx cz                    # Commitizen interactive commit
-npx commitlint            # Validate commit message
-npx lint-staged           # Run linters on staged files
+```sh
+pnpm install
+pnpm run commit        # Commitizen interactive commit
+pnpm exec commitlint   # Validate commit message
+pnpm exec lint-staged  # Run linters on staged files
 ```

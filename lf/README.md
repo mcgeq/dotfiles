@@ -10,4 +10,6 @@ Terminal file manager with custom keybindings and preview support.
 
 - `lfrc` — lf configuration and keybindings
 
+Note: preview bindings expect helper scripts such as `~/.config/lf/cleaner` and `scope`; keep them alongside the linked config.
+
 See [lfrc](lfrc) for the full config.

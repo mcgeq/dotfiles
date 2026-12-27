@@ -1,5 +1,5 @@
 # Catppuccin Mocha Theme for Alacritty
-# 与 Wezterm 颜色配置一致
+# 注意：WezTerm 使用的是 Gruvbox dark (base16)，两者配色并不相同
 
 [colors.primary]
 foreground = "#cdd6f4"

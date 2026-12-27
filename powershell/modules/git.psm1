@@ -3,6 +3,18 @@
 # 作者: mcge <mcgeq@outlook.com>
 # ============================================================================
 
+$script:SettingsPath = Join-Path (Split-Path -Parent $PSScriptRoot) 'config\settings.psd1'
+
+function Get-GitModuleSettings {
+    if (Test-Path -LiteralPath $script:SettingsPath) {
+        $settings = Import-PowerShellDataFile -Path $script:SettingsPath
+        if ($settings.ContainsKey('Git')) {
+            return $settings.Git
+        }
+    }
+    return @{}
+}
+
 #region 基础 Git 操作
 
 function Invoke-GitAdd {
@@ -31,11 +43,11 @@ function Invoke-GitPush {
         [switch]$All,
         [switch]$Force
     )
-    
+
     $params = @()
     if ($All) { $params += "--all" }
-    if ($Force) { $params += "--force" }
-    
+    if ($Force) { $params += "--force-with-lease" }
+
     git push @params
 }
 
@@ -48,7 +60,7 @@ function Invoke-GitPull {
     param(
         [switch]$Rebase
     )
-    
+
     if ($Rebase) {
         git pull --rebase
     } else {
@@ -66,7 +78,7 @@ function Invoke-GitCommit {
         [Parameter(Mandatory)]
         [string]$Message
     )
-    
+
     git commit -m $Message
 }
 
@@ -84,7 +96,7 @@ function New-GitBranch {
         [Parameter(Mandatory)]
         [string]$BranchName
     )
-    
+
     git checkout -b $BranchName
 }
 
@@ -98,7 +110,7 @@ function Switch-GitBranch {
         [Parameter(Mandatory)]
         [string]$BranchName
     )
-    
+
     git checkout $BranchName
 }
 
@@ -112,11 +124,11 @@ function Get-GitBranches {
         [switch]$All,
         [switch]$Remote
     )
-    
+
     $params = @()
     if ($All) { $params += "-a" }
     if ($Remote) { $params += "-r" }
-    
+
     git branch @params
 }
 
@@ -130,37 +142,29 @@ function Merge-GitBranch {
         [Parameter(Mandatory)]
         [string]$BranchName
     )
-    
+
     git merge --no-ff $BranchName
 }
 
 function Sync-AllBranches {
     <#
     .SYNOPSIS
-        拉取所有远程分支
+        拉取所有远程分支信息（只 fetch + prune，不会改动本地分支）
     #>
     [CmdletBinding()]
     param(
         [string]$RepositoryPath = $PWD
     )
-    
+
     Push-Location $RepositoryPath
     try {
-        Write-Host "Fetching all branches..." -ForegroundColor Cyan
-        git fetch --all
-        
-        $remoteBranches = git branch -r | Where-Object { $_ -notmatch 'HEAD' }
-        
-        foreach ($branch in $remoteBranches) {
-            $branchName = $branch.Trim() -replace '^origin/', ''
-            Write-Host "Pulling branch: $branchName" -ForegroundColor Yellow
-            git checkout -B $branchName "origin/$branchName"
+        Write-Host "Fetching all remotes (prune)..." -ForegroundColor Cyan
+        git fetch --all --prune
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "✓ Remote refs updated; local branches were not modified." -ForegroundColor Green
+        } else {
+            Write-Warning "git fetch failed with exit code $LASTEXITCODE"
         }
-        
-        Write-Host "✓ All branches synced successfully!" -ForegroundColor Green
-    }
-    catch {
-        Write-Error "Failed to sync branches: $_"
     }
     finally {
         Pop-Location
@@ -188,20 +192,27 @@ function Update-GitSubmoduleBranches {
     #>
     [CmdletBinding()]
     param(
-        [string[]]$Branches = @("main", "master", "trunk")
+        [string[]]$Branches
     )
-    
+
+    if (-not $Branches -or $Branches.Count -eq 0) {
+        $Branches = (Get-GitModuleSettings).SubmoduleBranches
+    }
+    if (-not $Branches -or $Branches.Count -eq 0) {
+        $Branches = @("main", "master", "trunk")
+    }
+
     Write-Host "Step 2: Switching all submodules to main branch..." -ForegroundColor Cyan
-    
+
     # 使用 sh/bash 语法（git submodule foreach 使用 sh 执行）
     $branchChecks = $Branches | ForEach-Object {
         "git show-ref --verify --quiet refs/remotes/origin/$_ && { git checkout $_ && exit 0; }"
     } | Join-String -Separator " || "
-    
+
     git submodule foreach "
         $branchChecks || echo '⚠ No suitable branch found for' `$name
     "
-    
+
     Write-Host "✓ Submodules branch switched!" -ForegroundColor Green
 }
 
@@ -221,16 +232,16 @@ function Sync-GitSubmodules {
         一键同步所有子模块（初始化 + 切换分支 + 更新）
     #>
     Write-Host "`n=== Syncing All Submodules ===" -ForegroundColor Magenta
-    
+
     Initialize-GitSubmodules
     Write-Host ""
-    
+
     Update-GitSubmoduleBranches
     Write-Host ""
-    
+
     Update-GitSubmodules
     Write-Host ""
-    
+
     Write-Host "=== ✓ All Done! ===" -ForegroundColor Magenta
 }
 
@@ -261,8 +272,13 @@ function Push-AllGitBranches {
 function Invoke-ConventionalCommit {
     <#
     .SYNOPSIS
-        使用 commitizen 进行规范提交
+        使用 commitizen 进行规范提交（需当前项目已引入 commit/ 下的配置）
     #>
+    if (-not (Test-Path -LiteralPath "package.json")) {
+        Write-Warning "当前目录没有 package.json；请先按 commit/README.md 将提交规范配置复制到项目中，或手动执行 npx cz。"
+        return
+    }
+
     if (Get-Command pnpm -ErrorAction SilentlyContinue) {
         pnpm run commit
     } else {
@@ -276,25 +292,25 @@ function Invoke-ConventionalCommit {
 Export-ModuleMember -Function @(
     # 基础操作
     'Invoke-GitAdd',
-    'Invoke-GitStatus', 
+    'Invoke-GitStatus',
     'Invoke-GitPush',
     'Invoke-GitPull',
     'Invoke-GitCommit',
-    
+
     # 分支管理
     'New-GitBranch',
     'Switch-GitBranch',
     'Get-GitBranches',
     'Merge-GitBranch',
     'Sync-AllBranches',
-    
+
     # Submodule 管理
     'Initialize-GitSubmodules',
     'Update-GitSubmoduleBranches',
     'Update-GitSubmodules',
     'Sync-GitSubmodules',
     'Reset-GitSubmodules',
-    
+
     # 高级功能
     'Push-AllGitBranches',
     'Invoke-ConventionalCommit'

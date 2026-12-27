@@ -63,6 +63,6 @@ if status is-interactive
     # `fish -c ...`, WSL command invocation, IDE terminals and Emacs shell
     # buffers from trying to attach tmux; set NO_TMUX=1 to skip explicitly.
     if not set -q TMUX; and not set -q NO_TMUX; and test -t 0; and test -t 1; and type -q tmux
-        tmux new-session -A -D -s main
+        tmux new-session -A -s main
     end
 end

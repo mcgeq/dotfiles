@@ -9,8 +9,9 @@ local mod = {}
 if platform.is_mac then
   mod.SUPER = "SUPER"
   mod.SUPER_REV = "SUPER|CTRL"
-elseif platform.is_win then
-  mod.SUPER = "ALT" -- to not conflict with Windows key shortcuts
+else
+  -- Windows / Linux: use ALT to avoid conflict with OS shortcuts
+  mod.SUPER = "ALT"
   mod.SUPER_REV = "ALT|CTRL"
 end
 

@@ -36,7 +36,7 @@ git:
   commitPrefix:
     - pattern: "" # 用于匹配分支名等，从分支名提取前缀
       replace: "" # 替换或生成 commit 前缀
-  branchLogCmd: "git log --graph --color=always --abbrev-commit --decorate --date=relative --pretty=medium --oneline {{branchName}} --"
+  branchLogCmd: "git log --graph --color=always --oneline --decorate {{branchName}} --"
 keybinding:
   universal:
     quit: "q" # 通用退出键

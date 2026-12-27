@@ -2,7 +2,7 @@
 
 # oh-my-posh Configuration
 
-Custom prompt theme for PowerShell with diamond-shaped block layout.
+Custom prompt theme for Nushell (currently referenced only by `nushell/config.nu`) with diamond-shaped block layout.
 
 ## File
 

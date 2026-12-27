@@ -121,6 +121,13 @@ wezterm/user.lua
 # jj 仓库本地状态（运行 jj 时生成，非配置）
 jj/repos/
 
+# lazygit / lf 运行时状态（这些目录会被链接为 ~/.config 下的目录）
+lazygit/state.yml
+lazygit/state.yml.*
+lf/log
+lf/marks
+lf/tags
+
 # Git 自带的 hook 示例文件（git init 默认模板，不需要随配置分发）
 gitconfig/hooks/*.sample
 
@@ -130,3 +137,7 @@ gitconfig/hooks/*.sample
 # 子模块内部的 node_modules/、target/、__pycache__/ 等产物由上面的通用规则或
 # 子模块自身的 .gitignore 处理。
 # ------------------------------------------------------------
+
+
+# 本地 agent 工作目录
+.workbuddy/

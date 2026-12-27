@@ -8,7 +8,7 @@ function Initialize-JujutsuRepo {
     .SYNOPSIS
         初始化 Jujutsu 仓库
     #>
-    jj init
+    jj git init
 }
 
 function Get-JujutsuStatus {
@@ -53,7 +53,7 @@ function Invoke-JujutsuCommit {
         [Parameter(Mandatory)]
         [string]$Message
     )
-    
+
     jj commit -m $Message
 }
 
@@ -66,7 +66,7 @@ function Get-JujutsuLog {
     param(
         [int]$Limit
     )
-    
+
     if ($Limit) {
         jj log -n $Limit
     } else {
@@ -85,15 +85,15 @@ function Get-JujutsuDiff {
 function Switch-JujutsuRevision {
     <#
     .SYNOPSIS
-        切换到指定修订版本
+        编辑指定修订版本（jj edit）
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)]
         [string]$Revision
     )
-    
-    jj checkout $Revision
+
+    jj edit $Revision
 }
 
 function Merge-JujutsuRevision {
@@ -106,8 +106,8 @@ function Merge-JujutsuRevision {
         [Parameter(Mandatory)]
         [string]$Revision
     )
-    
-    jj merge $Revision
+
+    jj new "@" $Revision
 }
 
 function Set-JujutsuBookmark {
@@ -120,7 +120,7 @@ function Set-JujutsuBookmark {
         [string]$BookmarkName = "main",
         [string]$Revision = '@-'
     )
-    
+
     jj bookmark set $BookmarkName -r $Revision
 }
 
@@ -131,9 +131,9 @@ function Invoke-JujutsuRebase {
     #>
     [CmdletBinding()]
     param(
-        [string]$Target = "main@origin"
+        [string]$Target = "trunk()"
     )
-    
+
     jj rebase -d $Target
 }
 
@@ -144,10 +144,10 @@ function Sync-JujutsuMain {
     #>
     Write-Host "Fetching from remote..." -ForegroundColor Cyan
     Invoke-JujutsuFetch
-    
+
     Write-Host "Rebasing to main..." -ForegroundColor Cyan
     Invoke-JujutsuRebase
-    
+
     Write-Host "✓ Synced with main!" -ForegroundColor Green
 }
 

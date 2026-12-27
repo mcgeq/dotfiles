@@ -1,3 +1,18 @@
+# Normalize line endings in the index. Windows-only scripts keep CRLF.
+* text=auto
+
 *.org text eol=lf
 *.el text eol=lf
+*.lua text eol=lf
+*.ps1 text eol=lf
+*.psm1 text eol=lf
+*.sh text eol=lf
+*.fish text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
 tmux/*.conf text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary

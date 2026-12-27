@@ -34,6 +34,7 @@ wezterm/
 │   └── launch.lua           # Shell launch configurations
 ├── events/                   # Event handlers
 │   ├── right-status.lua     # Right status bar
+│   ├── window-position.lua  # Initial window size/position on gui-startup
 │   ├── tab-title.lua        # Tab title formatting
 │   └── new-tab-button.lua   # New tab button behavior
 ├── utils/                    # Utility functions
@@ -51,7 +52,7 @@ wezterm/
 - Easy to locate and modify specific features
 
 ### 2. Constants Management
-- All magic values (colors, sizes, etc.) are centralized in `config/constants.lua`
+- Appearance constants (colors, sizes, etc.) are centralized in `config/constants.lua`
 - Easy to maintain and update appearance settings
 - No hardcoded values scattered across files
 
@@ -118,7 +119,7 @@ Modifier legend (Windows): `ALT` = Super, `ALT|CTRL` = Super+Ctrl. On macOS `SUP
 
 ### Leader Key Tables
 
-Press `LEADER` (default `CTRL-a`) then:
+Press `LEADER` (`CTRL+SHIFT+Space`) then:
 
 | Sequence | Action |
 |----------|--------|
@@ -161,7 +162,7 @@ Press `LEADER` (default `CTRL-a`) then:
 
 ### Changing Appearance Constants
 1. Open `config/constants.lua`
-2. Modify the relevant constant (e.g., `WINDOW.INITIAL_COLS`, `COLORS.WINDOW_FRAME`)
+2. Modify the relevant constant (e.g., `WINDOW.SIZE`, `COLORS.WINDOW_FRAME`)
 3. Changes will automatically apply to all modules using these constants
 
 ### Personal Overrides (user.lua)

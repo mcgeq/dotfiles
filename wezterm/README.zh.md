@@ -34,6 +34,7 @@ wezterm/
 │   └── launch.lua           # Shell 启动配置
 ├── events/                   # 事件处理
 │   ├── right-status.lua     # 右侧状态栏
+│   ├── window-position.lua  # gui-startup 时的初始窗口尺寸/位置
 │   ├── tab-title.lua        # 标签页标题格式
 │   └── new-tab-button.lua   # 新标签按钮行为
 ├── utils/                    # 工具函数
@@ -51,7 +52,7 @@ wezterm/
 - 易于定位和修改特定功能
 
 ### 2. 常量管理
-- 所有魔法值（颜色、尺寸等）集中在 `config/constants.lua`
+- 外观常量（颜色、尺寸等）集中在 `config/constants.lua`
 - 便于维护和更新外观设置
 - 无硬编码值散落在各文件中
 
@@ -118,7 +119,7 @@ wezterm/
 
 ### 引导键（Leader Key）快捷键表
 
-按 `LEADER`（默认为 `CTRL-a`）后：
+按 `LEADER`（`CTRL+SHIFT+Space`）后：
 
 | 按键 | 功能 |
 |------|------|
@@ -161,7 +162,7 @@ wezterm/
 
 ### 修改外观常量
 1. 打开 `config/constants.lua`
-2. 修改相关常量（如 `WINDOW.INITIAL_COLS`、`COLORS.WINDOW_FRAME`）
+2. 修改相关常量（如 `WINDOW.SIZE`、`COLORS.WINDOW_FRAME`）
 3. 修改会自动应用到所有使用这些常量的模块
 
 ### 个人覆盖 (user.lua)

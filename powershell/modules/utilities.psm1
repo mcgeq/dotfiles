@@ -8,16 +8,18 @@ function New-Directory {
     .SYNOPSIS
         创建目录（类似 mkdir -p）
     .PARAMETER Path
-        目录路径
+        一个或多个目录路径
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)]
-        [string]$Path
+        [Parameter(Mandatory, Position = 0, ValueFromRemainingArguments)]
+        [string[]]$Path
     )
-    
-    New-Item -ItemType Directory -Path $Path -Force | Out-Null
-    Write-Host "✓ Created directory: $Path" -ForegroundColor Green
+
+    foreach ($item in $Path) {
+        New-Item -ItemType Directory -Path $item -Force | Out-Null
+        Write-Host "✓ Created directory: $item" -ForegroundColor Green
+    }
 }
 
 function New-File {
@@ -25,20 +27,22 @@ function New-File {
     .SYNOPSIS
         创建文件或更新时间戳（类似 touch）
     .PARAMETER Path
-        文件路径
+        一个或多个文件路径
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)]
-        [string]$Path
+        [Parameter(Mandatory, Position = 0, ValueFromRemainingArguments)]
+        [string[]]$Path
     )
-    
-    if (-not (Test-Path $Path)) {
-        New-Item -ItemType File -Path $Path -Force | Out-Null
-        Write-Host "✓ Created file: $Path" -ForegroundColor Green
-    } else {
-        (Get-Item $Path).LastWriteTime = Get-Date
-        Write-Host "✓ Updated timestamp: $Path" -ForegroundColor Yellow
+
+    foreach ($item in $Path) {
+        if (-not (Test-Path -LiteralPath $item)) {
+            New-Item -ItemType File -Path $item -Force | Out-Null
+            Write-Host "✓ Created file: $item" -ForegroundColor Green
+        } else {
+            (Get-Item -LiteralPath $item).LastWriteTime = Get-Date
+            Write-Host "✓ Updated timestamp: $item" -ForegroundColor Yellow
+        }
     }
 }
 
@@ -47,7 +51,7 @@ function Remove-ItemSafe {
     .SYNOPSIS
         安全删除文件或目录
     .PARAMETER Path
-        要删除的路径
+        要删除的一个或多个路径
     .PARAMETER Force
         强制删除
     .PARAMETER Recurse
@@ -55,28 +59,30 @@ function Remove-ItemSafe {
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
-        [Parameter(Mandatory, Position = 0)]
-        [string]$Path,
-        
+        [Parameter(Mandatory, Position = 0, ValueFromRemainingArguments)]
+        [string[]]$Path,
+
         [switch]$Force,
         [switch]$Recurse
     )
-    
-    if (-not (Test-Path $Path)) {
-        Write-Warning "Path does not exist: $Path"
-        return
-    }
-    
-    $params = @{
-        Path = $Path
-    }
-    
-    if ($Force) { $params['Force'] = $true }
-    if ($Recurse) { $params['Recurse'] = $true }
-    
-    if ($PSCmdlet.ShouldProcess($Path, "Delete")) {
-        Remove-Item @params
-        Write-Host "✓ Deleted: $Path" -ForegroundColor Green
+
+    foreach ($item in $Path) {
+        if (-not (Test-Path -LiteralPath $item)) {
+            Write-Warning "Path does not exist: $item"
+            continue
+        }
+
+        $params = @{
+            LiteralPath = $item
+        }
+
+        if ($Force) { $params['Force'] = $true }
+        if ($Recurse) { $params['Recurse'] = $true }
+
+        if ($PSCmdlet.ShouldProcess($item, "Delete")) {
+            Remove-Item @params
+            Write-Host "✓ Deleted: $item" -ForegroundColor Green
+        }
     }
 }
 
@@ -91,9 +97,9 @@ function Open-ExplorerHere {
     param(
         [string]$Path = '.'
     )
-    
-    if (Test-Path $Path) {
-        Invoke-Item $Path
+
+    if (Test-Path -LiteralPath $Path) {
+        Invoke-Item -LiteralPath $Path
     } else {
         Write-Error "Path does not exist: $Path"
     }
@@ -102,10 +108,28 @@ function Open-ExplorerHere {
 function Get-DirectoryList {
     <#
     .SYNOPSIS
-        列出目录内容（简化版）
+        列出目录内容（仅名称，类似简洁版 ls）
+    .PARAMETER Path
+        要列出的一个或多个目录，默认当前目录
     #>
-    (Get-ChildItem).Name
-    Write-Host ""
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0, ValueFromRemainingArguments)]
+        [string[]]$Path
+    )
+
+    if (-not $Path -or $Path.Count -eq 0) {
+        $Path = @('.')
+    }
+
+    foreach ($item in $Path) {
+        if (-not (Test-Path -LiteralPath $item)) {
+            Write-Warning "Path does not exist: $item"
+            continue
+        }
+
+        Get-ChildItem -LiteralPath $item | ForEach-Object { $_.Name }
+    }
 }
 
 function Invoke-PdmPython {
@@ -118,7 +142,7 @@ function Invoke-PdmPython {
         [Parameter(ValueFromRemainingArguments)]
         [string[]]$Arguments
     )
-    
+
     if (Get-Command pdm -ErrorAction SilentlyContinue) {
         pdm run python @Arguments
     } else {
@@ -136,7 +160,7 @@ function Invoke-UvPython {
         [Parameter(ValueFromRemainingArguments)]
         [string[]]$Arguments
     )
-    
+
     if (Get-Command uv -ErrorAction SilentlyContinue) {
         uv run python @Arguments
     } else {
