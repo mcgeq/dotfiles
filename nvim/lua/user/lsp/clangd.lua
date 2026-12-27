@@ -54,6 +54,31 @@ local function unique(list)
   return result
 end
 
+local function is_windows() return vim.fn.has "win32" == 1 or vim.fn.has "win64" == 1 end
+
+-- Clangd's fallback command on Windows targets MSVC by default.  When a MinGW
+-- toolchain is available, target its GNU triple instead so standalone C/C++
+-- files see POSIX headers (pthread.h, unistd.h, ...) and libstdc++.
+-- On Linux (including WSL) clangd already probes the native toolchain.
+local function windows_mingw_target()
+  if not is_windows() then return nil end
+  if not first_executable { "g++", "x86_64-w64-mingw32-g++", "aarch64-w64-mingw32-g++" } then return nil end
+
+  local machine = (vim.uv.os_uname().machine or ""):lower()
+  if machine:find "arm64" or machine:find "aarch64" then return "aarch64-w64-windows-gnu" end
+  if vim.fn.has "win64" ~= 1 then return "i686-w64-windows-gnu" end
+  return "x86_64-w64-windows-gnu"
+end
+
+local function fallback_flags()
+  local flags = { "-std=c++23", "-xc++" }
+  local target = windows_mingw_target()
+  if target then table.insert(flags, 1, "--target=" .. target) end
+  return flags
+end
+
+local FALLBACK_FLAGS = fallback_flags()
+
 local function build_cmd()
   local clangd = system_clangd() or mason_clangd() or "clangd"
   local drivers = unique {
@@ -61,6 +86,8 @@ local function build_cmd()
     normalize(vim.fn.exepath "clang-cl"),
     normalize(vim.fn.exepath "clang"),
     normalize(vim.fn.exepath "cl"),
+    normalize(vim.fn.exepath "g++"),
+    normalize(vim.fn.exepath "gcc"),
   }
 
   local cmd = {
@@ -102,7 +129,7 @@ return {
     },
     init_options = {
       clangdFileStatus = true,
-      fallbackFlags = { "-std=c++23", "-xc++" },
+      fallbackFlags = FALLBACK_FLAGS,
     },
   },
 }

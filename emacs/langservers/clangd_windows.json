@@ -1,0 +1,20 @@
+{
+  "name": "clangd",
+  "languageId": "c++",
+  "command": [
+    "clangd",
+    "--all-scopes-completion",
+    "--clang-tidy",
+    "--enable-config",
+    "--header-insertion-decorators=0",
+    "--query-driver=**/g++.exe,**/gcc.exe,**/clang++.exe,**/clang-cl.exe"
+  ],
+  "initializationOptions": {
+    "fallbackFlags": [
+      "--target=x86_64-w64-windows-gnu",
+      "-std=c++23",
+      "-xc++"
+    ]
+  },
+  "settings": {}
+}
