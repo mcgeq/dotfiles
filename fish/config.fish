@@ -51,7 +51,8 @@ if status is-interactive
     abbr gph  "git push"
     abbr gsi  "git submodule update --init --recursive"
     abbr gsh  "git submodule foreach git reset --hard"
-    abbr gsm  "git submodule foreach 'git checkout $(git symbolic-ref --short HEAD)'"
+    # 用单引号，避免启动时立刻执行 $(...)（会报 fatal: not a git repository）
+    abbr gsm  'git submodule foreach \'git checkout $(git symbolic-ref --short HEAD)\''
     abbr gst  "git status"
 
     # starship (optional: skip cleanly when it is not installed)
