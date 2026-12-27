@@ -399,6 +399,95 @@ Can be overridden in private/config.el."
 
 #+end_src
 
+** C/C++ Function Completion Semicolon
+
+#+begin_src emacs-lisp
+  (defcustom mcg-lsp-enable-function-completion-semicolon t
+    "Append a semicolon when accepting function-like LSP completions at statement ends.
+  clangd returns only the call signature (e.g. `foo()'), leaving statement
+  termination to the editor.  Enable this to insert `;' automatically for
+  C/C++ function, method and constructor completions only where a `;' ends a
+  statement (not inside conditions, argument lists or expressions)."
+    :type 'boolean
+    :group 'mcg)
+
+  (defcustom mcg-lsp-function-completion-semicolon-modes
+    '(c-mode c-ts-mode c++-mode c++-ts-mode)
+    "Major modes where `mcg-lsp-enable-function-completion-semicolon' applies."
+    :type '(repeat symbol)
+    :group 'mcg)
+
+  (defun mcg-lsp--cpp-block-brace-p (pos)
+    "Return non-nil if the `{' at POS opens a C/C++ statement block.
+  Braced initializer lists such as `T v{...}' or `return {...}' are not
+  statement blocks."
+    (save-excursion
+      (goto-char pos)
+      (let ((before (buffer-substring-no-properties
+                     (line-beginning-position) pos)))
+        (string-match-p
+         "\\(?:[=,({]\\|[ \t]\\<return\\>\\|\\_<\\(?:class\\|struct\\|union\\|enum\\|namespace\\|extern\\|else\\|do\\|try\\)\\>\\|[:)][ \t]*\\'\\)"
+         before))))
+
+  (defun mcg-lsp--cpp-statement-end-p ()
+    "Return non-nil if point is where a `;' would terminate a C/C++ statement.
+  Parenthesized contexts (if/while/for/switch conditions, call arguments),
+  brackets, braced initializer lists, preprocessor directives, strings and
+  comments are excluded; being inside a `{}' block is fine."
+    (let* ((ppss (syntax-ppss))
+           (stack (nth 9 ppss))
+           (innermost (car (last stack))))
+      (and (not (nth 8 ppss))          ; not in string/comment
+           (or (null innermost)
+               (and (eq (char-after innermost) ?{)
+                    (mcg-lsp--cpp-block-brace-p innermost)))
+           (not (save-excursion
+                  (beginning-of-line)
+                  (looking-at-p "[ \t]*#")))
+           ;; Already followed by a terminator or an operator that continues
+           ;; the expression; comments are fine, the statement ends there.
+           (not (save-excursion
+                  (skip-chars-forward " \t")
+                  (looking-at-p "[;,.:?&|+%<>=^!~-]\\|/[^*/]")))
+           (not (save-excursion
+                  (string-match-p "\\<case\\>[ \t]+[^ \t]*\\'"
+                                  (buffer-substring-no-properties
+                                   (line-beginning-position) (point))))))))
+
+  (defun mcg-lsp--candidate-expand-add-semicolon
+      (orig-fun candidate-info bound-start &optional preview)
+    "Append `;' to function-like LSP completions at C/C++ statement ends.
+  Only a copy of CANDIDATE-INFO passed to ORIG-FUN is changed, so cached
+  candidates are never mutated and cannot accumulate duplicate `;'."
+    (if (and mcg-lsp-enable-function-completion-semicolon
+             (not preview)
+             (apply #'derived-mode-p mcg-lsp-function-completion-semicolon-modes)
+             (member (plist-get candidate-info :icon)
+                     '("function" "method" "constructor"))
+             (mcg-lsp--cpp-statement-end-p))
+        (let* ((info (copy-sequence candidate-info))
+               (text-edit (plist-get info :textEdit))
+               (insert-text (plist-get info :insertText)))
+          (cond
+           (text-edit
+            (let ((new-text (plist-get text-edit :newText)))
+              (when (and (stringp new-text)
+                         (not (string-suffix-p ";" new-text)))
+                (plist-put info :textEdit
+                           (plist-put (copy-sequence text-edit)
+                                      :newText (concat new-text ";"))))))
+           ((and (stringp insert-text)
+                 (not (string-suffix-p ";" insert-text)))
+            (plist-put info :insertText (concat insert-text ";")))
+           (t
+            (let ((label (plist-get info :label)))
+              (when (and (stringp label)
+                         (not (string-suffix-p ";" label)))
+                (plist-put info :label (concat label ";"))))))
+          (funcall orig-fun info bound-start preview))
+      (funcall orig-fun candidate-info bound-start preview)))
+#+end_src
+
 ** Setup
 
 #+begin_src emacs-lisp
@@ -553,6 +642,11 @@ Can be overridden in private/config.el."
                                        'acm-update-candidates)
                 (advice-add 'acm-update-candidates :filter-return
                             #'mcg-lsp--acm-dedupe-candidates)))
+            (when (fboundp 'acm-backend-lsp-candidate-expand)
+              (unless (advice-member-p #'mcg-lsp--candidate-expand-add-semicolon
+                                       'acm-backend-lsp-candidate-expand)
+                (advice-add 'acm-backend-lsp-candidate-expand :around
+                            #'mcg-lsp--candidate-expand-add-semicolon)))
 
             (global-lsp-bridge-mode)
             ;; Catch buffers whose mode hook ran before this module loaded.
