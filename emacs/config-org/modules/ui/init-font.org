@@ -50,7 +50,9 @@ Microsoft YaHei UI's."
   :group 'mcg)
 
 (defcustom mcg-font-icon-candidates
-  '("JetBrainsMonoNL NF" "FiraCode Nerd Font" "Symbols Nerd Font Mono")
+  '("JetBrainsMonoNL NF" "JetBrainsMonoNL Nerd Font" "JetBrainsMono Nerd Font"
+    "FiraCode Nerd Font" "FiraMono Nerd Font" "Hack Nerd Font"
+    "Symbols Nerd Font Mono")
   "Nerd icons font candidates.
 
 Preferring the Nerd build of the text font keeps inline icons on the
@@ -111,14 +113,18 @@ Three pixels at 12.5pt gives the same visual breathing room for less work."
   "Get the configured emoji font family."
   (mcg--pick-font mcg-font-emoji-candidates))
 
+(defun mcg--available-icon-font ()
+  "Return an installed Nerd icons font family, or nil."
+  (or (and (mcg--font-available-p mcg-ui-icon-font-family)
+           mcg-ui-icon-font-family)
+      (mcg--pick-font mcg-font-icon-candidates)))
+
 (defun mcg-get-icon-font ()
   "Get the configured icon font family.
 
 Falls back through `mcg-font-icon-candidates' when the preferred family
 is not installed, then through the text fonts as a last resort."
-  (or (and (mcg--font-available-p mcg-ui-icon-font-family)
-           mcg-ui-icon-font-family)
-      (mcg--pick-font mcg-font-icon-candidates)
+  (or (mcg--available-icon-font)
       (mcg--pick-font mcg-font-default-candidates)))
 
 (defun mcg-get-serif-font ()
@@ -158,8 +164,8 @@ glyph in the frame to be re-resolved.  Run it at startup only, never from
         (set-fontset-font t charset (font-spec :family cjk) nil 'prepend)))
     (when-let* ((emoji (mcg-get-emoji-font)))
       (set-fontset-font t 'emoji (font-spec :family emoji) nil 'prepend))
-    (if (mcg--font-available-p mcg-ui-icon-font-family)
-        (mcg-log "font configured, icon font: %s" mcg-ui-icon-font-family)
+    (if-let* ((icon (mcg--available-icon-font)))
+        (mcg-log "font configured, icon font: %s" icon)
       (mcg-log-warning "icon font not found: %s (icons may be garbled)"
                        mcg-ui-icon-font-family))))
 

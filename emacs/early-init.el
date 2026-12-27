@@ -147,6 +147,15 @@ simply finds nothing there and the platform default stays untouched."
   ;; Set compilation speed (2 = maximum optimization)
   (setq native-comp-speed 2))
 
+;; The extension cache only holds byte-compiled .elc files without their
+;; .el sources, so Emacs 31 warns when it cannot look up native .eln files
+;; for them.  Suppress that warning category (async compiler warnings are
+;; already disabled above).  Do not set
+;; `native-comp-warning-on-missing-source' to nil: Emacs 31.1 then still
+;; hashes the missing .el.gz source and fails to load the cached .elc.
+(require 'warnings)
+(add-to-list 'warning-suppress-log-types '(native-compiler))
+
 ;; Prefer loading newer files
 (setq load-prefer-newer t)
 

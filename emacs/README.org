@@ -124,12 +124,15 @@ and generated configuration can be rebuilt from this repo.
 
 **** Option B: Manual Load
      #+begin_src emacs-lisp
+     ;;; .emacs --- Thin loader for MCG Emacs -*- lexical-binding: t; -*-
      (load-file "~/dotfiles/emacs/init.el")
      #+end_src
 
      If you keep a plain =~/.emacs=, make it a thin loader that points at this
-     repo's =init.el=. The symlinked =~/.emacs.d= layout is still preferred
-     because it also loads =early-init.el=.
+     repo's =init.el=. Include the =lexical-binding= cookie on its first line to
+     avoid the Emacs 31 =Missing ‘lexical-binding’ cookie= warning. The
+     symlinked =~/.emacs.d= layout is still preferred because it also loads
+     =early-init.el=.
 
 *** Step 6: First Launch
     #+begin_src bash

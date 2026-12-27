@@ -118,12 +118,14 @@
 
 **** 方式 B: 手动加载
      #+begin_src emacs-lisp
+     ;;; .emacs --- Thin loader for MCG Emacs -*- lexical-binding: t; -*-
      (load-file "~/dotfiles/emacs/init.el")
      #+end_src
 
      如果你还保留一个纯 =~/.emacs=，请让它只做一层薄加载，指向这个仓库的
-     =init.el=。优先推荐的是把 =emacs/= 直接链接成 =~/.emacs.d=，这样
-     =early-init.el= 也会一起生效。
+     =init.el=。薄加载文件第一行需要带 =lexical-binding= cookie，以避免
+     Emacs 31 报 =Missing ‘lexical-binding’ cookie= 警告。优先推荐的是把
+     =emacs/= 直接链接成 =~/.emacs.d=，这样 =early-init.el= 也会一起生效。
 
 *** 步骤 6: 首次启动
     #+begin_src bash
