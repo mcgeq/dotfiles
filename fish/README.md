@@ -2,20 +2,20 @@
 
 # Fish Shell Configuration
 
-Minimal fish config as a cross-platform fallback shell, primarily used on Arch Linux (WSL).
+Lightweight fish configuration used as a fallback shell, primarily on Arch Linux (WSL).
 
 ## File
 
-- `config.fish` — Interactive shell configuration
+- `config.fish` — shell configuration
 
 ## Features
 
-- **Emacs**: `e` → `emacs -nw`, path includes `~/emacs/bin`
+- **PATH**: deduplicated with `fish_add_path` for existing `~/.cargo/bin`, `$PNPM_HOME`, and `~/emacs/bin` directories
+- **Emacs**: `e` → `emacs -nw`; sets `EDITOR`/`VISUAL` to `emacsclient -t -a emacs` when `emacsclient` is available
 - **Arch package management**: `pry` (paru update), `prs` (search), `pri` (install), `prr` (remove)
-- **Git abbreviations**: `gad`, `gpl`, `gph`, `gst`, `gsi`, `gsh`, `gsm`
-- **Cargo**: `~/.cargo/bin` in PATH
-- **Starship**: Prompt initialized
-- **pnpm**: `PNPM_HOME` in PATH
-- **tmux**: Auto-start tmux session `main` on login (if not already in tmux)
+- **Git abbreviations**: `gad`, `gpl`, `gplr`, `gph`, `gst`, `gsi`, `gsh`, `gsm`
+- **Starship**: prompt initialized only when `starship` is installed
+- **pnpm**: `PNPM_HOME` defaults to `$HOME/.local/share/pnpm` and is added to PATH
+- **tmux**: auto-starts session `main` only in an interactive TTY outside tmux; skipped for non-interactive shells and when `NO_TMUX=1`
 
 See [config.fish](config.fish) for full details.
