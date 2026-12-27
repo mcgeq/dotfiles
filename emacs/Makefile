@@ -93,8 +93,8 @@ ifeq ($(IS_UNIX),1)
 	@echo Copying early-init.el to ~/.emacs.d/
 	@mkdir -p ~/.emacs.d && cp -f $(DST_DIR)/early-init.el ~/.emacs.d/early-init.el
 else
-	@echo Copying early-init.el to %APPDATA%\.emacs.d/
-	@powershell -Command "if (-not (Test-Path \"$$env:APPDATA\\.emacs.d\")) { New-Item -ItemType Directory -Path \"$$env:APPDATA\\.emacs.d\" -Force | Out-Null }; Copy-Item '$(DST_DIR)/early-init.el' \"$$env:APPDATA\\.emacs.d\\early-init.el\" -Force"
+	@echo Copying early-init.el to $(APPDATA)/.emacs.d/
+	@powershell -NoProfile -Command "if (-not (Test-Path '$(APPDATA)/.emacs.d')) { New-Item -ItemType Directory -Path '$(APPDATA)/.emacs.d' -Force | Out-Null }; Copy-Item '$(DST_DIR)/early-init.el' '$(APPDATA)/.emacs.d/early-init.el' -Force"
 endif
 
 $(DST_DIR)/private/config-example.el: $(SRC_DIR)/private/config-example.org
@@ -255,7 +255,7 @@ endif
 # 初始化所有 Git Submodules (gsb = git submodule bootstrap)
 gsb:
 	@echo Step 1: Initializing all submodules...
-	git -C $(ROOT_DIR) submodule update --init --recursive
+	git -C $(ROOT_DIR) submodule update --init --recursive --force
 	@echo [OK] Submodules initialized!
 
 # 切换所有子模块到主分支 (gsbr = git submodule branch)
