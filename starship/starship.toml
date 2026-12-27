@@ -28,13 +28,22 @@ $rust\
 $scala\
 $conda\
 $python\
-$time\n  \
-[󱞪](fg:iris) \
+$time\n\
+[❯](fg:iris) \
 """
 
 
-# 可选: rose-pine-dawn / rose-pine / rose-pine-moon
-palette = "rose-pine-dawn"
+# 与 win-terminal 的 Catppuccin Mocha 主题同源；可选: catppuccin-mocha / rose-pine-dawn / rose-pine / rose-pine-moon
+palette = "catppuccin-mocha"
+
+[palettes.catppuccin-mocha]
+overlay = '#313244'   # surface0，胶囊底色（与激活标签页同色）
+love = '#f38ba8'
+gold = '#f9e2af'
+rose = '#f5e0dc'
+pine = '#89b4fa'
+foam = '#94e2d5'
+iris = '#cba6f7'
 
 [palettes.rose-pine-dawn]
 overlay = '#f2e9e1'

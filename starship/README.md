@@ -10,9 +10,10 @@ Cross-shell prompt configuration. Minimal, fast, and informative.
 
 ## Palettes
 
-The file bundles three Rosé Pine palettes. Switch by editing `palette` near the top of `starship.toml`:
+The file bundles four palettes: a Catppuccin Mocha palette matching the Windows Terminal theme, and three Rosé Pine palettes. Switch by editing `palette` near the top of `starship.toml`:
 
-- `rose-pine-dawn` (default, light)
+- `catppuccin-mocha` (default, dark — matches `win-terminal/settings.json`)
+- `rose-pine-dawn` (light)
 - `rose-pine` (dark)
 - `rose-pine-moon` (dark, softer contrast)
 

@@ -1,0 +1,216 @@
+{
+    "$help": "https://aka.ms/terminal-documentation",
+    "$schema": "https://aka.ms/terminal-profiles-schema-preview",
+    "actions": [],
+    "copyFormatting": "none",
+    "copyOnSelect": false,
+    "defaultProfile": "{2cd27abc-4568-480d-83ab-c3fa4bc985ef}",
+    "experimental":
+    {
+        "useBackgroundImageForWindow": true
+    },
+    "initialCols": 110,
+    "initialPosition": "780,8",
+    "initialRows": 46,
+    "keybindings":
+    [
+        {
+            "id": "Terminal.CopyToClipboard",
+            "keys": "ctrl+c"
+        },
+        {
+            "id": "Terminal.PasteFromClipboard",
+            "keys": "ctrl+v"
+        },
+        {
+            "id": "Terminal.DuplicatePaneAuto",
+            "keys": "alt+shift+d"
+        }
+    ],
+    "newTabMenu":
+    [
+        {
+            "type": "remainingProfiles"
+        },
+        {
+            "allowEmpty": false,
+            "entries":
+            [
+                {
+                    "commandline": null,
+                    "name": null,
+                    "source": "Windows.Terminal.SSH",
+                    "type": "matchProfiles"
+                }
+            ],
+            "icon": "\ue969",
+            "inline": "auto",
+            "name": "SSH",
+            "type": "folder"
+        }
+    ],
+    "profiles":
+    {
+        "defaults":
+        {
+            "adjustIndistinguishableColors": "indexed",
+            "backgroundImage": "D:\\config\\dotfiles\\wezterm\\backdrops\\space.jpg",
+            "backgroundImageAlignment": "center",
+            "backgroundImageOpacity": 0.35,
+            "backgroundImageStretchMode": "uniformToFill",
+            "colorScheme": "Catppuccin Mocha (mcgeq)",
+            "cursorShape": "bar",
+            "font":
+            {
+                "face": "JetBrainsMono Nerd Font Mono",
+                "features":
+                {
+                    "calt": 1,
+                    "liga": 1
+                },
+                "size": 12,
+                "weight": "normal"
+            },
+            "intenseTextStyle": "all",
+            "opacity": 92,
+            "padding": "10, 8, 10, 8",
+            "scrollbarState": "hidden",
+            "useAcrylic": true
+        },
+        "list":
+        [
+            {
+                "commandline": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+                "guid": "{61c54bbd-c2c6-5271-96e7-009a87ff44bf}",
+                "hidden": true,
+                "name": "Windows PowerShell"
+            },
+            {
+                "commandline": "%SystemRoot%\\System32\\cmd.exe",
+                "guid": "{0caa0dad-35be-5f56-a8ff-afceeeaa6101}",
+                "hidden": false,
+                "name": "命令提示符"
+            },
+            {
+                "guid": "{b453ae62-4e3d-5e58-b989-0a998ec441b8}",
+                "hidden": true,
+                "name": "Azure Cloud Shell",
+                "source": "Windows.Terminal.Azure"
+            },
+            {
+                "guid": "{9fb98fb0-1984-585c-8ff9-0448b99ba110}",
+                "hidden": true,
+                "name": "Developer Command Prompt for VS 2022",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{c08a7943-0b13-516e-9f9a-541d6f60afcc}",
+                "hidden": true,
+                "name": "Developer PowerShell for VS 2022",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "altGrAliasing": true,
+                "antialiasingMode": "grayscale",
+                "closeOnExit": "automatic",
+                "commandline": "D:\\scoop\\ScoopGlobalApp\\shims\\pwsh.exe -NoLogo",
+                "guid": "{2cd27abc-4568-480d-83ab-c3fa4bc985ef}",
+                "hidden": false,
+                "historySize": 9001,
+                "icon": "ms-appx:///ProfileIcons/{61c54bbd-c2c6-5271-96e7-009a87ff44bf}.png",
+                "name": "pwsh",
+                "snapOnInput": true,
+                "startingDirectory": "%USERPROFILE%"
+            },
+            {
+                "guid": "{faccebb3-58c5-570b-a21b-fb9d5527b31f}",
+                "hidden": true,
+                "name": "Arch (duplicate)",
+                "source": "Microsoft.WSL"
+            },
+            {
+                "guid": "{5983a92f-7073-5973-8e81-ac788213d47d}",
+                "hidden": false,
+                "name": "Arch",
+                "source": "Microsoft.WSL"
+            },
+            {
+                "guid": "{99229bcf-015a-5c4f-816d-892e413200b7}",
+                "hidden": true,
+                "name": "Developer Command Prompt for VS 18",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{3cf05667-6ece-5fc2-a8d0-0a0ca5e3c077}",
+                "hidden": true,
+                "name": "Developer PowerShell for VS 18",
+                "source": "Windows.Terminal.VisualStudio"
+            },
+            {
+                "guid": "{16208362-94fc-5b1f-a491-5b2624d5ab56}",
+                "hidden": true,
+                "name": "Visual Studio Debug Console",
+                "source": "VSDebugConsole"
+            },
+            {
+                "guid": "{d83b884d-8731-575a-83d6-c6554ff098e6}",
+                "hidden": false,
+                "name": "SSH - github.com",
+                "source": "Windows.Terminal.SSH"
+            }
+        ]
+    },
+    "schemes":
+    [
+        {
+            "background": "#1f1f28",
+            "black": "#45475a",
+            "blue": "#89b4fa",
+            "brightBlack": "#585b70",
+            "brightBlue": "#89b4fa",
+            "brightCyan": "#94e2d5",
+            "brightGreen": "#a6e3a1",
+            "brightPurple": "#cba6f7",
+            "brightRed": "#f38ba8",
+            "brightWhite": "#ffffff",
+            "brightYellow": "#f9e2af",
+            "cursorColor": "#f5e0dc",
+            "cyan": "#94e2d5",
+            "foreground": "#cdd6f4",
+            "green": "#a6e3a1",
+            "name": "Catppuccin Mocha (mcgeq)",
+            "purple": "#cba6f7",
+            "red": "#f38ba8",
+            "selectionBackground": "#585b70",
+            "white": "#cdd6f4",
+            "yellow": "#f9e2af"
+        }
+    ],
+    "theme": "mcgeq-acrylic",
+    "themes":
+    [
+        {
+            "name": "mcgeq-acrylic",
+            "tab":
+            {
+                "background": "#313244",
+                "showCloseButton": "hover",
+                "unfocusedBackground": "#00000000"
+            },
+            "tabRow":
+            {
+                "background": "#181825",
+                "unfocusedBackground": "#181825"
+            },
+            "window":
+            {
+                "applicationTheme": "dark",
+                "frame": "#313244",
+                "unfocusedFrame": "#00000000",
+                "useMica": false
+            }
+        }
+    ],
+    "tabWidthMode": "compact",
+    "newTabPosition": "afterCurrentTab"
+}

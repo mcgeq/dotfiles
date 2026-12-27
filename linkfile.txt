@@ -36,3 +36,4 @@ DATALOCAL\fnm_multishells G:\registory\nodejs\fnm_multishells
 USERPROFILE\.config\starship.toml D:\config\dotfiles\starship\starship.toml
 USERPROFILE\.gitconfig D:\config\dotfiles\gitconfig\gitconfig
 USERPROFILE\.bunfig.toml G:\registory\bun\bunfig.toml
+D:\scoop\ScoopGlobalApp\apps\windows-terminal-preview\current\settings\settings.json D:\config\dotfiles\win-terminal\settings.json
