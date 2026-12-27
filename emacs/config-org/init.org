@@ -164,6 +164,7 @@
 
    ;; Tools modules
    :tools
+   server
    project
    etaf
    (compile :load idle)
@@ -278,8 +279,14 @@ command invocation is the only load trigger."
                         (error-message-string err)))))))
 
 (defun mcg-load-private-config ()
-  "Load private options before feature modules are initialized."
-  (mcg-load-private-file "config.el" "private/config"))
+  "Load private options before feature modules are initialized.
+Under WSL prefer `config-wsl.el' over `config.el' when it exists, because
+the main private file commonly holds Windows drive paths and executables
+that do not apply inside WSL."
+  (if (and mcg-is-wsl
+           (file-exists-p (expand-file-name "config-wsl.el" mcg-private-dir)))
+      (mcg-load-private-file "config-wsl.el" "private/config-wsl")
+    (mcg-load-private-file "config.el" "private/config")))
 
 (defvar mcg-after-init-hook nil
   "Hook run after immediate modules and lazy entry points are initialized.

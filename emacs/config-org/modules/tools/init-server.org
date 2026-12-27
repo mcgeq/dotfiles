@@ -1,0 +1,69 @@
+#+TITLE: Server Module
+#+AUTHOR: mcge
+#+PROPERTY: header-args:emacs-lisp :tangle init-server.el :lexical t
+
+* Server Module
+
+启动 Emacs server，让 tmux/WSL 里的 =emacsclient -t= 以及 GUI + TTY 混合帧
+接入同一个 Emacs 实例（共享 buffer、kill-ring、undo 历史）。
+
+WSL 注意：socket 与 auth 文件必须位于 tmpfs（=$XDG_RUNTIME_DIR= 或 =/tmp=），
+不能放在 =/mnt/d= 等 DrvFs 目录上——DrvFs 不支持 AF_UNIX，且 0600 权限不可靠，
+server 会拒绝启动。daemon 常驻建议配合 WSL 的 =systemd=true= 与 user unit，
+环境变量（PATH/LANG）需要在 unit 里显式给出。
+
+** File Header
+
+#+begin_src emacs-lisp
+;;; init-server.el --- Emacs server support -*- lexical-binding: t; -*-
+;;; Commentary:
+;; Start the Emacs server for `emacsclient -t' in tmux/WSL and mixed
+;; GUI/TTY sessions.  Under WSL keep sockets off DrvFs (`/mnt/*').
+;;; Code:
+
+(require 'core-lib)
+(require 'server)
+#+end_src
+
+** Socket Location
+
+#+begin_src emacs-lisp
+(defun mcg--server-runtime-dir ()
+  "Return a tmpfs directory suitable for the Emacs server under WSL.
+Prefer `$XDG_RUNTIME_DIR' and fall back to `temporary-file-directory'.
+Returns nil on non-WSL systems so the built-in defaults apply."
+  (when mcg-is-wsl
+    (let ((runtime (getenv "XDG_RUNTIME_DIR")))
+      (cond
+       ((and runtime
+             (file-directory-p runtime)
+             (not (string-prefix-p "/mnt/" (expand-file-name runtime))))
+        runtime)
+       (t temporary-file-directory)))))
+
+(defun mcg--server-setup-socket-dir ()
+  "Keep the server socket/auth directory on tmpfs under WSL."
+  (let ((runtime (mcg--server-runtime-dir)))
+    (when runtime
+      (setq server-socket-dir (expand-file-name "emacs-server" runtime)
+            server-auth-dir server-socket-dir))))
+#+end_src
+
+** Start Server
+
+#+begin_src emacs-lisp
+(mcg--server-setup-socket-dir)
+
+;; `emacs --daemon' starts the server itself after loading the init files;
+;; only plain sessions (GUI or `emacs -nw') need an explicit start.  Then
+;; `emacsclient -t' can attach a TTY frame to this instance from tmux.
+(unless (or noninteractive (daemonp) (server-running-p))
+  (server-start))
+#+end_src
+
+** Provide Feature
+
+#+begin_src emacs-lisp
+(provide 'init-server)
+;;; init-server.el ends here
+#+end_src

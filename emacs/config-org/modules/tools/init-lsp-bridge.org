@@ -46,6 +46,19 @@
 ** Custom Options
 
 #+begin_src emacs-lisp
+  (defcustom mcg-lsp-bridge-acm-terminal-policy 'auto
+    "When to load acm-terminal, the TTY completion UI for lsp-bridge.
+`auto' loads it only in a pure TTY session (no daemon), `always' loads
+it even under a daemon (only if every client frame is a TTY), and
+`never' disables it.
+
+acm-terminal activates its advices globally at load time when
+`window-system' is nil.  Loading it in a daemon session would therefore
+hijack completion rendering in later GUI frames, which is why `auto'
+skips daemon sessions."
+    :type '(choice (const auto) (const always) (const never))
+    :group 'mcg)
+
   (defcustom mcg-lsp-enable-with-tramp nil
     "Whether lsp-bridge should be enabled for TRAMP buffers.
   When non-nil, lsp_bridge.py must already be deployed and started on
@@ -408,9 +421,15 @@ Can be overridden in private/config.el."
       (setq lsp-bridge-enable-mode-line nil)
       (if (require 'lsp-bridge nil t)
           (progn
-            ;; Load acm-terminal in terminal (non-graphical environment)
-            (unless (display-graphic-p)
-              (mcg-require-extension 'acm-terminal t))
+            ;; Load acm-terminal in terminal sessions; see
+            ;; `mcg-lsp-bridge-acm-terminal-policy' for the daemon caveat.
+            (pcase mcg-lsp-bridge-acm-terminal-policy
+              ('always
+               (mcg-require-extension 'acm-terminal t))
+              ('never nil)
+              (_
+               (when (and (not (daemonp)) (mcg-tty-frame-p))
+                 (mcg-require-extension 'acm-terminal t))))
 
             ;; ===== Basic Options =====
             (setq lsp-bridge-enable-with-tramp mcg-lsp-enable-with-tramp)

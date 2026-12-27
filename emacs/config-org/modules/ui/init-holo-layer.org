@@ -56,10 +56,17 @@
 ;;; Holo-Layer Configuration
 ;;; ============================================================
 
+(defvar mcg--holo-layer-ready nil
+  "Non-nil once holo-layer has been enabled in this session.")
+
 (defun mcg-holo-layer-setup ()
-  "Setup holo-layer."
+  "Setup holo-layer.
+holo-layer draws external overlays and only works on GUI frames; skip it
+in TTY sessions (Windows `emacs -nw' included)."
   (when (and mcg-holo-layer-enabled
+             (mcg-graphic-frame-p)
              (mcg-require-extension "holo-layer"))
+    (setq mcg--holo-layer-ready t)
     (setq holo-layer-enable-window-border mcg-holo-layer-enable-window-border)
     (setq holo-layer-active-window-color "#cc2444")
     (setq holo-layer-inactive-window-color "#000000")
@@ -148,6 +155,15 @@
 ;;; ============================================================
 
 (mcg-holo-layer-setup)
+
+;; `emacs --daemon' 启动时没有帧（`mcg-graphic-frame-p' 为 nil），
+;; 等第一个 GUI 帧出现后再尝试启用一次。
+(add-hook 'server-after-make-frame-hook
+          (lambda (&rest _)
+            (when (and mcg-holo-layer-enabled
+                       (not mcg--holo-layer-ready)
+                       (mcg-graphic-frame-p))
+              (mcg-holo-layer-setup))))
 #+end_src
 
 ** Provide Feature

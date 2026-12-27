@@ -27,7 +27,15 @@
   "Setup nerd-icons-completion."
   (when (and (mcg-require-extension "nerd-icons")
              (mcg-require-extension "nerd-icons-completion"))
-    (nerd-icons-completion-mode 1)
+    ;; TTY 下只有终端本身用 Nerd Font（`mcg-tty-use-nerd-icons'）才开图标，
+    ;; 否则补全列表里是 tofu 且占位宽度错乱。
+    (when (mcg-ui-icons-enabled-p)
+      (nerd-icons-completion-mode 1))
+    (add-hook 'server-after-make-frame-hook
+              (lambda (&rest _)
+                (when (and (mcg-ui-icons-enabled-p)
+                           (fboundp 'nerd-icons-completion-mode))
+                  (nerd-icons-completion-mode 1))))
     (with-eval-after-load 'marginalia
       (add-hook 'marginalia-mode-hook #'nerd-icons-completion-marginalia-setup))
     (mcg-log "nerd-icons-completion configured")))

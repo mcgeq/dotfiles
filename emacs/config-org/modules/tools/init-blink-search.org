@@ -43,8 +43,15 @@
             "python3"))
 
     ;; Display settings
-    (setq blink-search-enable-icon t)
-    (setq blink-search-enable-posframe t)
+    (setq blink-search-enable-icon (mcg-ui-icons-enabled-p))
+    ;; posframe 需要子帧：GUI 帧可以，Emacs 31+ 的 TTY 子帧（tty-child-frames）
+    ;; 也可以；只有更老的 Emacs 在终端下退回分屏窗口。
+    (setq blink-search-enable-posframe (mcg-popup-capable-p))
+    ;; Emacs < 31 的 daemon 在加载本模块时还没有帧，等帧出现后重算一次。
+    (add-hook 'server-after-make-frame-hook
+              (lambda (&rest _)
+                (when (boundp 'blink-search-enable-posframe)
+                  (setq blink-search-enable-posframe (mcg-popup-capable-p)))))
     (setq blink-search-posframe-width-ratio 0.8)
     (setq blink-search-posframe-height-ratio 0.6)
     (setq blink-search-posframe-standalone nil)

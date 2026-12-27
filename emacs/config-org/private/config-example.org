@@ -442,6 +442,25 @@ Do not add source copies of ETAF dependencies alongside package.el versions.
 ;;           ("local-sqlite" . (:backend sqlite
 ;;                              :database "~/.config/myapp/data.db"))))
 
+;; Experimental Org for a WSL-only Emacs session.  A separate private config
+;; is needed because `site-lisp/config/private/config.el' usually holds
+;; Windows paths (D:/...) that are meaningless inside WSL.  Create
+;; `site-lisp/config/private/config-wsl.el' (gitignored like config.el):
+;; when running under WSL and this file exists, the loader prefers it over
+;; config.el instead of merging both.  Examples:
+;;
+;;   ;; Use the Zig server from PATH instead of Windows zig-analyzer:
+;;   (setq mcg-zig-lsp-server 'zls)
+;;   ;; WSL paths (or keep them on the Windows mount):
+;;   (mcg-org-set-storage-root "/mnt/d/workspaces/org")
+;;   (setq mcg-blog-base-directory "/mnt/d/workspaces/blog/mcge-blog")
+;;   ;; Terminal without a Nerd Font: keep icons off everywhere:
+;;   (setq mcg-tty-use-nerd-icons nil)
+;;
+;; If Emacs runs as a daemon under WSL (`systemd=true' + user unit), make
+;; sure PATH/LANG for LSP servers and CJK locale are set inside the unit,
+;; since systemd services do not inherit interactive-shell environment.
+
 #+end_src
 
 ** Provide

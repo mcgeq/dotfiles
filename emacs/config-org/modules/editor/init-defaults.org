@@ -413,11 +413,118 @@ Git 冲突解决配置：打开含冲突标记（`<<<<<<< `）的文件时自动
 ;;; Pixel Scroll Configuration
 ;;; ============================================================
 
-(defun mcg-editor-setup-pixel-scroll ()
-  "Enable pixel-level smooth scrolling on graphical displays."
-  (when (and mcg-is-gui (fboundp 'pixel-scroll-precision-mode))
-    (pixel-scroll-precision-mode 1)
+(defun mcg-editor-setup-pixel-scroll (&optional frame)
+  "Enable pixel-level smooth scrolling when FRAME (or selected frame) is GUI.
+
+With no FRAME argument the startup constant `mcg-is-gui' is consulted,
+which keeps the initial startup path and its unit test unchanged.  A
+frame argument is passed by `after-make-frame-functions', so a daemon
+session enables pixel scrolling as soon as a graphical frame appears."
+  (when (and (if frame (mcg-graphic-frame-p frame) mcg-is-gui)
+             (fboundp 'pixel-scroll-precision-mode))
+    (unless (bound-and-true-p pixel-scroll-precision-mode)
+      (pixel-scroll-precision-mode 1))
     (mcg-log "Enabled pixel-scroll-precision-mode")))
+
+(add-hook 'after-make-frame-functions #'mcg-editor-setup-pixel-scroll)
+#+end_src
+
+** Terminal (TTY) Configuration
+
+终端帧（`emacs -nw`、WSL、tmux/screen 内）的补充设置。
+
+- `xterm-mouse-mode`：`term/xterm.el` 只在宿主终端能应答 XTVERSION 时自动开启
+  （WezTerm 直连会匹配）；在 tmux/screen 内 TERM 是 `screen-*`/`tmux-*`，不会走
+  该探测，因此需要手动开启。开启时机要早于任何 TTY 子帧（posframe/tty-tip）
+  出现，避免 Emacs 31 上隐藏子帧被鼠标状态重新显示的问题。
+- `tty-tip-mode`：Emacs 31+ 用 TTY 子帧显示 help-echo。它从终端帧开启时会改
+  全局 `show-help-function'，所以只在纯 TTY 启动的会话里启用；daemon 或
+  GUI+TTY 混合会话不启用，避免影响 GUI 帧。
+- 依赖 `mouse-position'，所以必须先有 `xterm-mouse-mode' 才有定位信息。
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; Terminal (TTY) Configuration
+;;; ============================================================
+
+(defun mcg--tty-frame-setup (&optional frame)
+  "Apply terminal-only settings to FRAME when it is a TTY frame."
+  (when (mcg-tty-frame-p frame)
+    (when (fboundp 'xterm-mouse-mode)
+      (xterm-mouse-mode 1))))
+
+(defun mcg-editor-setup-tty ()
+  "Set up terminal support after startup."
+  (unless noninteractive
+    (mcg--tty-frame-setup)
+    (when (and (not (daemonp))
+               (mcg-tty-frame-p)
+               (featurep 'tty-child-frames)
+               (fboundp 'tty-tip-mode))
+      (tty-tip-mode 1))))
+
+(add-hook 'server-after-make-frame-hook #'mcg--tty-frame-setup)
+(add-hook 'after-init-hook #'mcg-editor-setup-tty)
+#+end_src
+
+** WSL Configuration
+
+WSL 下的宿主集成：浏览器、终端剪贴板读取、剪贴板截图。
+（写入剪贴板的 OSC 52 能力在 `early-init.org' 配置，由 `term/xterm.el' 与
+`term/tmux.el' 在帧创建时读取。）
+
+#+begin_src emacs-lisp
+;;; ============================================================
+;;; WSL Configuration
+;;; ============================================================
+
+(defvar browse-url-browser-function)
+(defvar browse-url-generic-program)
+(defvar interprogram-paste-function)
+
+(defun mcg--wsl-browse-url (url &rest _)
+  "Open URL with the Windows default browser from WSL."
+  (call-process "powershell.exe" nil 0 nil
+                "-NoProfile" "-Command"
+                (format "Start-Process '%s'"
+                        (replace-regexp-in-string "'" "''" url))))
+
+(defun mcg--wsl-get-clipboard ()
+  "Return the system clipboard text from WSL, or nil.
+Prefers wl-paste (WSLg/Wayland) and falls back to powershell.exe."
+  (let ((program (cond
+                  ((executable-find "wl-paste")
+                   '("wl-paste" "--no-newline"))
+                  ((executable-find "powershell.exe")
+                   '("powershell.exe" "-NoProfile" "-Command"
+                     "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard -Raw"))
+                  (t nil))))
+    (when program
+      (with-temp-buffer
+        (when (zerop (or (ignore-errors
+                           (apply #'call-process (car program) nil t nil
+                                  (cdr program)))
+                         -1))
+          (let ((text (replace-regexp-in-string
+                       "[\r\n]+\\'" "" (buffer-string))))
+            (unless (string-empty-p text)
+              text)))))))
+
+(defun mcg-editor-setup-wsl ()
+  "Configure WSL-specific integrations."
+  (when mcg-is-wsl
+    (cond
+     ((executable-find "wslview")
+      (setq browse-url-browser-function 'browse-url-generic
+            browse-url-generic-program "wslview"))
+     ((executable-find "powershell.exe")
+      (setq browse-url-browser-function #'mcg--wsl-browse-url)))
+    ;; Let `C-y' read the Windows clipboard in TTY frames.  The terminal's
+    ;; paste key (bracketed paste) remains the fast path; spawning a helper
+    ;; process on each yank is noticeably slower for large selections.
+    (when (or (executable-find "wl-paste")
+              (executable-find "powershell.exe"))
+      (setq interprogram-paste-function #'mcg--wsl-get-clipboard))))
 #+end_src
 
 ** Whitespace Configuration
@@ -878,6 +985,8 @@ prefer it can turn it on from their private config."
 (mcg-editor-setup-so-long)
 (mcg-editor-setup-smerge)
 (mcg-editor-setup-pixel-scroll)
+(mcg-editor-setup-tty)
+(mcg-editor-setup-wsl)
 (mcg-editor-setup-whitespace)
 (mcg-editor-setup-autorevert)
 (mcg-editor-setup-hideshow)

@@ -239,7 +239,8 @@ unit instead of producing negative numbers."
 Directories take the folder glyph; anything else takes the file glyph.
 Every failure mode collapses to an empty string so a missing font or a
 half-loaded nerd-icons never breaks the page."
-  (if (not (fboundp 'nerd-icons-icon-for-file))
+  (if (or (not (fboundp 'nerd-icons-icon-for-file))
+          (not (mcg-ui-icons-enabled-p)))
       ""
     (condition-case nil
         (if (file-directory-p path)
@@ -313,6 +314,17 @@ Computed on each render from `window-width' rather than pinned with
 start at an odd place, while leading spaces keep the text and the
 `hl-line' bar sharing the same origin.")
 
+(defvar-local mcg-dashboard--width 68
+  "Rendered content width for the current dashboard buffer.
+`mcg-dashboard-width' is the maximum; narrow windows (tmux panes,
+vertical splits) shrink the column so the clock and age rails stay on
+screen instead of being clipped by `truncate-lines'.")
+
+(defun mcg-dashboard--effective-width (&optional window)
+  "Return the content width that fits WINDOW, capped by `mcg-dashboard-width'."
+  (let ((win (or window (selected-window))))
+    (max 44 (min mcg-dashboard-width (- (window-body-width win) 2)))))
+
 (defvar-local mcg-dashboard--rendered-height 0
   "Window body height the current render was laid out for.
 
@@ -334,7 +346,7 @@ leave rows rendered against two different indents."
     (with-current-buffer (window-buffer win)
       (when (and (derived-mode-p 'mcg-dashboard-mode)
                  (or (> (abs (- (window-body-width win)
-                                (+ mcg-dashboard-width (* 2 mcg-dashboard--indent))))
+                                (+ mcg-dashboard--width (* 2 mcg-dashboard--indent))))
                         2)
                      (> (abs (- (window-body-height win)
                                 mcg-dashboard--rendered-height))
@@ -354,7 +366,7 @@ edge of the column closes the row."
          (bar (propertize "\u258d " 'face 'mcg-dashboard-section))
          (label (propertize spaced 'face 'mcg-dashboard-section))
          (count-str (if (and count (> count 0)) (number-to-string count) ""))
-         (pad (max 1 (- mcg-dashboard-width
+         (pad (max 1 (- mcg-dashboard--width
                         (string-width bar) (string-width label)
                         (string-width count-str)))))
     (insert (mcg-dashboard--lead) bar label
@@ -433,7 +445,7 @@ before it actually rendered."
          (file (directory-file-name path))
          (dir (or (file-name-directory file) ""))
          (name (file-name-nondirectory file))
-         (budget (max 8 (- mcg-dashboard-width
+         (budget (max 8 (- mcg-dashboard--width
                            4                    ; lead space + icon columns
                            1                    ; minimum gap before the rail
                            mcg-dashboard--age-width)))
@@ -451,7 +463,7 @@ before it actually rendered."
                       "")))
          (age (mcg-dashboard--age path))
          (rail (+ mcg-dashboard--indent
-                  (- mcg-dashboard-width mcg-dashboard--age-width)))
+                  (- mcg-dashboard--width mcg-dashboard--age-width)))
          (row-start (point)))
     (insert (mcg-dashboard--lead) "  " icon)
     (when (> (string-width dir-fit) 0)
@@ -479,7 +491,7 @@ before it actually rendered."
 (defun mcg-dashboard--centre-pad (text)
   "Return the leading whitespace that centres TEXT in the column."
   (make-string (+ mcg-dashboard--indent
-                  (max 0 (/ (- mcg-dashboard-width (string-width text)) 2)))
+                  (max 0 (/ (- mcg-dashboard--width (string-width text)) 2)))
                ?\s))
 
 (defun mcg-dashboard--centre (text &optional width-scale)
@@ -493,7 +505,7 @@ however, grows with the face, so it has to be multiplied into the
 centring calculation or the title drifts right of the logotype axis."
   (let* ((scale (or width-scale 1))
          (width (* (string-width text) scale))
-         (pad (max 0 (round (/ (- mcg-dashboard-width width) 2.0)))))
+         (pad (max 0 (round (/ (- mcg-dashboard--width width) 2.0)))))
     (concat (make-string (+ mcg-dashboard--indent pad) ?\s) text)))
 
 (defun mcg-dashboard--hl-range ()
@@ -504,7 +516,7 @@ row reads as a full-width banner that fights the centred block."
   (let* ((bol (line-beginning-position))
          (eol (line-end-position))
          (beg (min eol (+ bol mcg-dashboard--indent)))
-         (end (min eol (+ bol mcg-dashboard--indent mcg-dashboard-width))))
+         (end (min eol (+ bol mcg-dashboard--indent mcg-dashboard--width))))
     (cons beg (max beg end))))
 
 (defun mcg-dashboard--insert-identity ()
@@ -544,7 +556,7 @@ the block glyphs stack into one solid wordmark instead of drifting apart."
   ;; 左对齐的列表在同一片底色上直接相接，眼睛找不到分界，整页读起来
   ;; 像一堆等价的段落。
   (insert (mcg-dashboard--lead)
-          (propertize (make-string mcg-dashboard-width ?\u2500)
+          (propertize (make-string mcg-dashboard--width ?\u2500)
                       'face 'mcg-dashboard-rule)
           "\n\n"))
 
@@ -562,7 +574,7 @@ logotype and the date row instead of sitting flush left."
                                         (+ 3 1 (string-width (cdr pair))))
                                       items))
                    (* 2 (1- (length items)))))
-         (pad (max 0 (/ (- mcg-dashboard-width total) 2))))
+         (pad (max 0 (/ (- mcg-dashboard--width total) 2))))
     (insert "\n\n" (mcg-dashboard--lead) (make-string pad ?\s))
     (let ((first t))
       (dolist (pair items)
@@ -605,8 +617,9 @@ on and pulls it into the upper part of the window where the eye enters."
   "Rebuild the dashboard buffer from scratch."
   (let ((inhibit-read-only t))
     (setq mcg-dashboard--first-entry nil)
+    (setq mcg-dashboard--width (mcg-dashboard--effective-width))
     (setq mcg-dashboard--indent
-          (max 0 (/ (- (truncate (window-body-width)) mcg-dashboard-width) 2)))
+          (max 0 (/ (- (truncate (window-body-width)) mcg-dashboard--width) 2)))
     (setq mcg-dashboard--rendered-height (window-body-height))
     (erase-buffer)
 
@@ -640,14 +653,14 @@ on and pulls it into the upper part of the window where the eye enters."
                               '("周日" "周一" "周二" "周三" "周四" "周五" "周六"))))
            (time (format-time-string "%H:%M" now))
            (rail (+ mcg-dashboard--indent
-                    (- mcg-dashboard-width (string-width time)))))
+                    (- mcg-dashboard--width (string-width time)))))
       (insert (mcg-dashboard--lead)
               (propertize date 'face 'mcg-dashboard-date)
               (propertize " " 'display `(space :align-to ,rail))
               (propertize time 'face 'mcg-dashboard-clock)))
     (insert "\n\n"
             (mcg-dashboard--lead)
-            (propertize (make-string mcg-dashboard-width ?\u2500)
+            (propertize (make-string mcg-dashboard--width ?\u2500)
                         'face 'mcg-dashboard-rule)
             "\n")
 

@@ -268,6 +268,43 @@ frame looks cramped; a same-color border reads as padding.")
 (setq frame-inhibit-implied-resize t)
 #+end_src
 
+** Terminal Capabilities (TTY)
+
+WSL / tmux 等文本终端下的能力补齐。终端初始化函数（=term/xterm.el=、
+=term/tmux.el=、=term/screen.el=）在创建终端帧时才读取这些变量，因此放在
+=early-init= 里最稳妥，也同时覆盖 GUI server 之后通过 =emacsclient -t= 接入的
+终端帧。
+
+- tmux/screen 默认只启用 =modifyOtherKeys=，不打开 OSC 52 写剪贴板；
+  这里把 =setSelection= 补进两张能力表。只补写入，读取走终端的 bracketed
+  paste，避免 =getSelection= 在不支持查询的终端/tmux 里挂起。
+- =allow-passthrough= 与剪贴板无关（它只透传 DCS 序列）；复制依赖 tmux 的
+  =set-clipboard on=。
+- =xterm-update-cursor= 是 Emacs 31.1 新增的 defcustom，旧版本会忽略该变量。
+
+#+begin_src emacs-lisp
+;;; Terminal Capabilities (TTY)
+
+;; `term/tmux.el' / `term/screen.el' are not loaded yet during early-init.
+(defvar xterm-tmux-extra-capabilities)
+(defvar xterm-screen-extra-capabilities)
+(defvar xterm-set-window-title)
+(defvar xterm-update-cursor)
+(defvar xterm-max-cut-length)
+
+(setq xterm-tmux-extra-capabilities '(modifyOtherKeys setSelection)
+      xterm-screen-extra-capabilities '(modifyOtherKeys setSelection))
+
+;; Emacs 31.1+：把 cursor-type（如 bar）映射为终端光标形状（DECSCUSR）。
+(setq xterm-update-cursor 'type)
+
+;; 让 Emacs 把 frame title 写给终端，tmux 的 pane title / set-titles 可读取。
+(setq xterm-set-window-title t)
+
+;; OSC 52 单次上限（默认 100000 字节 base64，约 75KB）。
+(setq xterm-max-cut-length 1000000)
+#+end_src
+
 ** Startup Screen
 
 禁用启动屏幕和消息。

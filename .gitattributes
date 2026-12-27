@@ -1,2 +1,3 @@
 *.org text eol=lf
 *.el text eol=lf
+tmux/*.conf text eol=lf

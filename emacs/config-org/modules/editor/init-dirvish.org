@@ -62,18 +62,46 @@
 ;; Applied after Dirvish defines its defcustoms, so Customize sees these values
 ;; and the :type declarations actually run.
 (with-eval-after-load 'dirvish
-  ;; On this Emacs `~' resolves to %APPDATA% (Roaming), not the user profile,
-  ;; so the shortcuts have to be built from USERPROFILE; entries whose target
-  ;; does not exist are dropped instead of becoming dead links.
-  (let ((home (file-name-as-directory (or (getenv "USERPROFILE")
-                                          (expand-file-name "~")))))
+  ;; Windows: `~' resolves to %APPDATA% (Roaming), not the user profile, so
+  ;; shortcuts are built from USERPROFILE there.  WSL has no USERPROFILE and
+  ;; no `C:/'; use XDG user dirs and the Windows mount (via wslpath) instead.
+  ;; Entries whose
+  ;; target does not exist are dropped instead of becoming dead links.
+  (let* ((wsl mcg-is-wsl)
+         (home (file-name-as-directory
+                (or (and (not wsl) (getenv "USERPROFILE"))
+                    (expand-file-name "~"))))
+         (downloads
+          (or (and wsl
+                   (executable-find "xdg-user-dir")
+                   (let ((dir (string-trim
+                               (shell-command-to-string
+                                "xdg-user-dir DOWNLOAD 2>/dev/null"))))
+                     (and (not (string-empty-p dir)) dir)))
+              (expand-file-name "Downloads/" home)))
+         (drives (cond
+                  ((not mcg-is-linux) "C:/")
+                  ((and mcg-is-wsl (executable-find "wslpath")
+                        (with-temp-buffer
+                          (when (zerop (or (ignore-errors
+                                             (call-process "wslpath" nil t nil
+                                                           "-u" "C:/"))
+                                           -1))
+                            (let ((dir (string-trim (buffer-string))))
+                              (and (not (string-empty-p dir)) dir)))))
+                   => (lambda (dir)
+                        (and (file-directory-p dir)
+                             (file-name-as-directory dir))))
+                  (t nil))))
     (setq dirvish-quick-access-entries
           (seq-filter
-           (lambda (entry) (file-directory-p (nth 1 entry)))
+           (lambda (entry)
+             (and (stringp (nth 1 entry))
+                  (file-directory-p (nth 1 entry))))
            `(("h" ,home "Home")
-             ("d" ,(expand-file-name "Downloads/" home) "Downloads")
+             ("d" ,downloads "Downloads")
              ("p" ,(expand-file-name "projects/" home) "Projects")
-             ("c" "C:/" "Drives")))))
+             ("c" ,drives "Drives")))))
 
   (setq dirvish-mode-line-format
         '(:left (sort symlink) :right (omit yank index)))
@@ -83,7 +111,9 @@
   ;; 顶歪，是列表看起来参差的主因。
   ;; `file-time' / `file-size' 去掉：ls 已经输出这两列，再叠一层只会重复。
   (setq dirvish-attributes
-        '(vc-state subtree-state nerd-icons git-msg))
+        (if (mcg-ui-icons-enabled-p)
+            '(vc-state subtree-state nerd-icons git-msg)
+          '(vc-state subtree-state git-msg)))
 
   ;; 三值含义：(DEPTH MAX-PARENT-WIDTH PREVIEW-WIDTH)。
   ;; 预览默认占 55%，纯 bin 目录里只剩一行灰字，把宽度还给列表。

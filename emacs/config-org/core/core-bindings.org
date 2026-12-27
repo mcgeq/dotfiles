@@ -58,7 +58,10 @@ Keys expressed as symbols resolve private options at binding time.
      ("C-c s T" . mcg/hl-todo-search-project))
     (:completion embark "completion/embark"
      ("C-." . embark-act)
-     ("C-;" . embark-dwim))
+     ("C-;" . embark-dwim)
+     ;; 终端通常发不出 C-. / C-;；这两个别名避开 Org 的 C-c .（org-timestamp）。
+     ("C-c ;" . embark-act)
+     ("C-c ," . embark-dwim))
     (:tools clutch "tools/clutch"
      ("C-c q c" . clutch-query-console)
      ("C-c q j" . clutch-jump)
@@ -78,6 +81,8 @@ Keys expressed as symbols resolve private options at binding time.
      ("C-x u" . vundo)
      ("C-c u" . vundo)
      ("C-/" . vundo)
+     ;; TTY 下 C-/ 与 C-_ 发送同一字节，Emacs 看到的是 C-_。
+     ("C-_" . vundo)
      ("C-?" . undo-redo))
     (:enhance etaf-keys "enhance/etaf-keys"
      ("C-c k" . mcg-keybindings)))

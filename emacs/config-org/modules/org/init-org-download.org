@@ -47,7 +47,10 @@ Org Download - download images to org files.
     (when (mcg-require-extension "org-download" t)
       (add-hook 'dired-mode-hook 'org-download-enable)
       (add-hook 'org-mode-hook 'org-download-enable)
-      (setq org-download-display-inline-images 'posframe)
+      ;; TTY 帧（包括 Emacs 31+ 的 TTY child frame）无法渲染图片，
+      ;; 行内图片只在图形帧启用。
+      (setq org-download-display-inline-images
+            (and (mcg-graphic-frame-p) 'posframe))
       (mcg-log "Org download configured"))))
 #+end_src
 
@@ -109,6 +112,16 @@ non-empty image."
       (user-error "Clipboard screenshot failed (exit %s); command: %s"
                   exit-code command))))
 
+(defun mcg-org-download--wsl-windows-path (path)
+  "Convert WSL PATH to a Windows path using `wslpath -w', or nil."
+  (when (executable-find "wslpath")
+    (with-temp-buffer
+      (when (zerop (or (ignore-errors
+                         (call-process "wslpath" nil t nil "-w" path))
+                       -1))
+        (let ((win (string-trim (buffer-string))))
+          (and (not (string-empty-p win)) win))))))
+
 (defun mcg-org-download-screenshot-method (image-file)
   "Return clipboard screenshot command writing to IMAGE-FILE."
   (let ((quoted-file (shell-quote-argument image-file)))
@@ -116,7 +129,28 @@ non-empty image."
      ((eq system-type 'windows-nt)
       (format "magick clipboard: %s" quoted-file))
      ((eq system-type 'gnu/linux)
-      (format "xclip -selection clipboard -t image/png -o > %s" quoted-file))
+      (cond
+       ;; WSL：优先 wl-paste（WSLg / Wayland）；没有时退回 Windows
+       ;; PowerShell 读取宿主剪贴板位图（图片路径先 wslpath -w 转为
+       ;; Windows 路径，否则 PowerShell 不认识 /home 或挂载路径）；
+       ;; 最后才试 X11 的 xclip。
+       (mcg-is-wsl
+        (cond
+         ((executable-find "wl-paste")
+          (format "wl-paste --type image/png > %s" quoted-file))
+         ((executable-find "powershell.exe")
+          (let ((win-file (or (mcg-org-download--wsl-windows-path image-file)
+                              image-file)))
+            (format "powershell.exe -NoProfile -Command \"Add-Type -AssemblyName System.Windows.Forms; \\$img = [System.Windows.Forms.Clipboard]::GetImage(); if (\\$img) { \\$img.Save('%s') } else { exit 1 }\""
+                    (replace-regexp-in-string "'" "''" win-file))))
+         ((executable-find "xclip")
+          (format "xclip -selection clipboard -t image/png -o > %s" quoted-file))
+         (t
+          (user-error "No clipboard image tool found (need wl-paste, powershell.exe or xclip)"))))
+       ((and (getenv "WAYLAND_DISPLAY") (executable-find "wl-paste"))
+        (format "wl-paste --type image/png > %s" quoted-file))
+       (t
+        (format "xclip -selection clipboard -t image/png -o > %s" quoted-file))))
      ((eq system-type 'darwin)
       (format "pngpaste %s" quoted-file))
      (t

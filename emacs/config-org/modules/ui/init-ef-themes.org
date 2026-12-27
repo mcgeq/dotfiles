@@ -56,21 +56,28 @@
 line into a soft band; no extra package required.")
 
 (defun mcg--apply-theme-faces (&rest _)
-  "Re-apply MCG's visual overrides after a theme is enabled."
+  "Re-apply MCG's visual overrides after a theme is enabled.
+
+The mode-line band uses a pixel-based `:box' padding, which is
+meaningless on text-terminal frames (and can turn into a visible border
+there); only apply it when the current frame is graphical."
   (let ((active-bg mcg-ui-color-mode-line-background)
-        (inactive-bg mcg-ui-color-frame-background))
+        (inactive-bg mcg-ui-color-frame-background)
+        (graphic (mcg-graphic-frame-p)))
     ;; mode line：激活窗口是一条比背景略亮的柔带，未激活窗口完全融进背景。
     (dolist (face '(mode-line mode-line-active))
       (set-face-attribute face nil
                           :background active-bg
                           :foreground mcg-ui-color-mode-line-foreground
-                          :box (list :line-width mcg-ui-mode-line-padding
-                                     :color active-bg)))
+                          :box (and graphic
+                                    (list :line-width mcg-ui-mode-line-padding
+                                          :color active-bg))))
     (set-face-attribute 'mode-line-inactive nil
                         :background inactive-bg
                         :foreground mcg-ui-color-mode-line-inactive-foreground
-                        :box (list :line-width mcg-ui-mode-line-padding
-                                   :color inactive-bg))
+                        :box (and graphic
+                                  (list :line-width mcg-ui-mode-line-padding
+                                        :color inactive-bg)))
     ;; 1px 窗口分隔线
     (set-face-attribute 'window-divider nil
                         :foreground active-bg
@@ -126,6 +133,12 @@ line into a soft band; no extra package required.")
 (mcg--setup-ef-themes)
 (mcg--apply-theme-faces)
 (add-hook 'enable-theme-functions #'mcg--apply-theme-faces)
+;; daemon 启动时没有帧（`mcg-graphic-frame-p' 为 nil），`:box' 不会应用；
+;; GUI 帧通过 emacsclient 出现后重新应用一次。
+(add-hook 'server-after-make-frame-hook
+          (lambda (&rest _)
+            (when (mcg-graphic-frame-p)
+              (mcg--apply-theme-faces))))
 ;; 时钟由 `init-mode-line.el' 在 mode line 右端渲染，这里不再往
 ;; `global-mode-string' 里塞一份，否则两处都会显示。
 (mcg-bind-key "C-c T" #'mcg-ui-switch-theme "ui/theme")

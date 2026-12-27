@@ -45,8 +45,46 @@
 (defconst mcg-is-mac (eq system-type 'darwin)
   "Non-nil if running on macOS.")
 
+(defconst mcg-is-wsl
+  (and mcg-is-linux
+       (or (getenv "WSL_DISTRO_NAME")
+           (getenv "WSL_INTEROP")
+           (and (file-readable-p "/proc/version")
+                (with-temp-buffer
+                  (insert-file-contents "/proc/version")
+                  (string-match-p "Microsoft\\|WSL" (buffer-string)))))
+       t)
+  "Non-nil if running inside WSL (Windows Subsystem for Linux).")
+
 (defconst mcg-is-gui (display-graphic-p)
-  "Non-nil if running in GUI mode.")
+  "Non-nil if Emacs was started in GUI mode.
+This is sampled once at load time and is only accurate for the initial
+session; use `mcg-graphic-frame-p' for per-frame decisions (daemon and
+mixed GUI/TTY sessions attach frames of both kinds at runtime).")
+
+(defun mcg-graphic-frame-p (&optional frame)
+  "Return non-nil when FRAME (default: selected frame) is a graphical frame.
+Unlike `mcg-is-gui', this reflects the frame at call time, so it is also
+correct under `emacs --daemon' and in mixed GUI/TTY sessions created via
+`emacsclient'."
+  (let ((frame (or frame (selected-frame))))
+    (and frame (display-graphic-p frame))))
+
+(defun mcg-tty-frame-p (&optional frame)
+  "Return non-nil when FRAME (default: selected frame) is a text-terminal frame."
+  (let ((frame (or frame (selected-frame))))
+    (and frame (not (display-graphic-p frame)))))
+
+(defun mcg-popup-capable-p (&optional frame)
+  "Return non-nil when popup child frames can be displayed for FRAME.
+
+Graphical frames always support child frames.  Emacs 31+ also supports
+child frames on text terminals (`tty-child-frames'), which posframe and
+friends detect through `posframe-workable-p'.  Images are still
+unavailable on TTY frames, so image display must keep checking
+`mcg-graphic-frame-p'."
+  (or (mcg-graphic-frame-p frame)
+      (featurep 'tty-child-frames)))
 
 (defconst mcg-emacs-29+ (>= emacs-major-version 29)
   "Non-nil if Emacs version is 29 or higher.")
@@ -131,6 +169,22 @@ This is restored after Emacs finishes starting up."
 This prevents GC during startup for faster loading."
   :type 'integer
   :group 'mcg)
+
+(defcustom mcg-tty-use-nerd-icons nil
+  "Whether to render nerd-icons glyphs in text-terminal frames.
+
+Nerd Font glyphs only show correctly when the terminal emulator itself
+uses a Nerd Font; otherwise they render as tofu and break column widths.
+Leave nil by default and enable it in private config for terminals such
+as WezTerm configured with `JetBrainsMono Nerd Font Mono'."
+  :type 'boolean
+  :group 'mcg)
+
+(defun mcg-ui-icons-enabled-p (&optional frame)
+  "Return non-nil when nerd-icons glyphs should be used for FRAME."
+  (or (mcg-graphic-frame-p frame)
+      (and mcg-tty-use-nerd-icons
+           (mcg-tty-frame-p frame))))
 #+end_src
 
 ** Startup Time Tracking

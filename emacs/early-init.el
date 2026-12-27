@@ -220,6 +220,27 @@ frame looks cramped; a same-color border reads as padding.")
 (setq frame-resize-pixelwise t)
 (setq frame-inhibit-implied-resize t)
 
+;;; Terminal Capabilities (TTY)
+
+;; `term/tmux.el' / `term/screen.el' are not loaded yet during early-init.
+(defvar xterm-tmux-extra-capabilities)
+(defvar xterm-screen-extra-capabilities)
+(defvar xterm-set-window-title)
+(defvar xterm-update-cursor)
+(defvar xterm-max-cut-length)
+
+(setq xterm-tmux-extra-capabilities '(modifyOtherKeys setSelection)
+      xterm-screen-extra-capabilities '(modifyOtherKeys setSelection))
+
+;; Emacs 31.1+：把 cursor-type（如 bar）映射为终端光标形状（DECSCUSR）。
+(setq xterm-update-cursor 'type)
+
+;; 让 Emacs 把 frame title 写给终端，tmux 的 pane title / set-titles 可读取。
+(setq xterm-set-window-title t)
+
+;; OSC 52 单次上限（默认 100000 字节 base64，约 75KB）。
+(setq xterm-max-cut-length 1000000)
+
 ;;; Startup Screen
 
 ;; Disable startup screen and messages

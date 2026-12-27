@@ -35,6 +35,8 @@ Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.
 | C-. | embark-act | completion/embark |
 | C-; | embark-dwim | completion/embark |
 | C-M-# | consult-register | completion/consult |
+| C-c , | embark-dwim | completion/embark |
+| C-c ; | embark-act | completion/embark |
 | C-c b | mcg-consult-buffer-map | completion/consult |
 | C-c s | mcg-search-map | completion/consult |
 | C-c s i | consult-imenu | completion/consult |
@@ -171,6 +173,7 @@ Do not edit it by hand; change the =mcg-bind-key= calls and regenerate.
 |-----+---------+--------|
 | C-/ | vundo | editor/vundo |
 | C-? | undo-redo | editor/vundo |
+| C-_ | vundo | editor/vundo |
 | C-c t f | sort-tab-select-first-tab | tools/sort-tab |
 | C-c t k | sort-tab-close-current-tab | tools/sort-tab |
 | C-c t l | sort-tab-select-last-tab | tools/sort-tab |
