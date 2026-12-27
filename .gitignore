@@ -81,6 +81,7 @@ vimrc/tmp/*
 vimrc/pack/mcge/start/ultisnips/tags
 # helptags 生成
 vimrc/doc/tags
+nvim/nvim-pack-lock.json
 
 # ============================================================
 # Emacs
